@@ -1,0 +1,56 @@
+; Установщик TorrentClient. Версия передаётся ключом: ISCC /DAppVersion=0.1.0
+#ifndef AppVersion
+  #error Передайте версию: ISCC /DAppVersion=<версия> installer\TorrentClient.iss
+#endif
+
+[Setup]
+; AppId сгенерирован один раз и НИКОГДА не меняется: по нему установка поверх старой
+; распознаёт уже установленную программу. Другой GUID сломает обновление.
+AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}
+AppName=TorrentClient
+AppVersion={#AppVersion}
+PrivilegesRequired=lowest
+; При PrivilegesRequired=lowest {autopf} — %LOCALAPPDATA%\Programs.
+DefaultDirName={autopf}\TorrentClient
+DisableProgramGroupPage=yes
+CloseApplications=yes
+OutputDir=..\dist
+OutputBaseFilename=TorrentClient-Setup-{#AppVersion}
+SetupIconFile=..\torrentclient\ui\icon.ico
+UninstallDisplayIcon={app}\TorrentClient.exe
+WizardStyle=modern
+Compression=lzma2
+SolidCompression=yes
+
+[Languages]
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; Flags: unchecked
+Name: "associate"; Description: "Открывать .torrent и magnet-ссылки этой программой"
+
+[Files]
+Source: "..\dist\TorrentClient\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+
+[Icons]
+Name: "{autoprograms}\TorrentClient"; Filename: "{app}\TorrentClient.exe"
+Name: "{autodesktop}\TorrentClient"; Filename: "{app}\TorrentClient.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\TorrentClient.exe"; Parameters: "--register-associations"; Tasks: associate; Flags: runhidden waituntilterminated
+Filename: "{app}\TorrentClient.exe"; Description: "Запустить TorrentClient"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\TorrentClient.exe"; Parameters: "--unregister-associations"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAssoc"
+
+[Code]
+// Скачанные файлы не удаляются ни при каком ответе. Только настройки и список загрузок.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    if MsgBox('Удалить настройки и список загрузок? Скачанные файлы останутся на месте.',
+              mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      DelTree(ExpandConstant('{userappdata}\TorrentClient'), True, True, True);
+  end;
+end;
