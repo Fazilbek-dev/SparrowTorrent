@@ -63,12 +63,29 @@ def test_associations_button_registers_then_explains_then_opens_settings(qtbot):
         open_default_apps=lambda: calls.append(("open",)),
         info=lambda text: calls.append(("info", text)),
         launch=lambda: "CMD",
+        is_default=lambda cmd: calls.append(("is_default", cmd)) or False,
     )
     qtbot.addWidget(dialog)
     dialog.assoc_button.click()
-    assert [c[0] for c in calls] == ["register", "info", "open"]
-    assert calls[0] == ("register", "CMD")
-    assert "выберите TorrentClient" in calls[1][1]
+    assert [c[0] for c in calls] == ["register", "is_default", "info", "open"]
+    assert calls[0] == ("register", "CMD") and calls[1] == ("is_default", "CMD")
+    assert "выберите TorrentClient" in calls[2][1]
+
+
+def test_associations_button_does_not_open_settings_when_already_default(qtbot):
+    calls = []
+    dialog = SettingsDialog(
+        Settings(),
+        register=lambda cmd: calls.append(("register", cmd)),
+        open_default_apps=lambda: calls.append(("open",)),
+        info=lambda text: calls.append(("info", text)),
+        launch=lambda: "CMD",
+        is_default=lambda cmd: True,
+    )
+    qtbot.addWidget(dialog)
+    dialog.assoc_button.click()
+    assert [c[0] for c in calls] == ["register", "info"]
+    assert "выберите" not in calls[1][1] and "TorrentClient" in calls[1][1]
 
 
 def test_associations_button_reports_failure(qtbot):
@@ -79,7 +96,8 @@ def test_associations_button_reports_failure(qtbot):
 
     dialog = SettingsDialog(Settings(), register=boom,
                             open_default_apps=lambda: calls.append("open"),
-                            info=lambda t: calls.append(t), launch=lambda: "CMD")
+                            info=lambda t: calls.append(t), launch=lambda: "CMD",
+                            is_default=lambda cmd: False)
     qtbot.addWidget(dialog)
     dialog.assoc_button.click()
     assert "open" not in calls

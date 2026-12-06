@@ -169,6 +169,50 @@ def test_unregister_keeps_other_progids(classes):
     assert _read(r".torrent\OpenWithProgids", "Other.torrent") == ""
 
 
+def test_register_makes_torrent_default_when_nobody_is(classes):
+    winshell.register_associations(CMD, classes)
+    assert _read(".torrent") == "TorrentClient.torrent"
+    winshell.register_associations(CMD, classes)  # again: still ours
+    assert _read(".torrent") == "TorrentClient.torrent"
+    winshell.unregister_associations(classes)
+    assert not _exists(".torrent")
+
+
+def test_register_makes_torrent_default_over_empty_value(classes):
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, classes + r"\.torrent") as k:
+        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "")
+    winshell.register_associations(CMD, classes)
+    assert _read(".torrent") == "TorrentClient.torrent"
+
+
+def test_register_and_unregister_keep_foreign_torrent_default(classes):
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, classes + r"\.torrent") as k:
+        winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "qBittorrent.File.Torrent")
+    winshell.register_associations(CMD, classes)
+    assert _read(".torrent") == "qBittorrent.File.Torrent"
+    assert _read(r".torrent\OpenWithProgids", "TorrentClient.torrent") == ""
+    winshell.unregister_associations(classes)
+    assert _read(".torrent") == "qBittorrent.File.Torrent"
+    assert not _exists(r".torrent\OpenWithProgids")
+
+
+def test_is_default_torrent_handler_compares_effective_command(monkeypatch):
+    monkeypatch.setattr(winshell, "_assoc_command", lambda ext: CMD.upper())
+    assert winshell.is_default_torrent_handler(CMD)
+    monkeypatch.setattr(winshell, "_assoc_command", lambda ext: '"C:\\Other\\app.exe" "%1"')
+    assert not winshell.is_default_torrent_handler(CMD)
+    monkeypatch.setattr(winshell, "_assoc_command", lambda ext: None)
+    assert not winshell.is_default_torrent_handler(CMD)
+
+
+def test_assoc_command_reads_the_real_association():
+    # Read-only. An unknown extension gives None or Windows' «Open with» dialog, never ours.
+    assert winshell._assoc_command(".txt")  # Windows always has some .txt handler
+    unknown = winshell._assoc_command(".no-such-extension-tc")
+    assert unknown is None or "openwith" in unknown.lower()
+    assert not winshell.is_default_torrent_handler(CMD)
+
+
 def test_unregister_when_nothing_registered(classes):
     winshell.unregister_associations(classes)
 

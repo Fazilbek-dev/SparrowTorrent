@@ -29,6 +29,8 @@ _BUSY_CODES = {0x5, 0x20, 0x7C}
 _EXPLORER_KEY = r"Software\Microsoft\Windows\CurrentVersion"
 _SHCNE_ASSOCCHANGED = 0x08000000
 _SHCNF_IDLIST = 0
+_ASSOCF_NOTRUNCATE = 0x20
+_ASSOCSTR_COMMAND = 1
 
 
 class _SHFILEOPSTRUCTW(ctypes.Structure):
@@ -205,11 +207,16 @@ def _notify():
 
 
 def register_associations(exe_command: str, classes_key: str = r"Software\Classes") -> None:
+    """Регистрирует ProgID и обработчик magnet. `.torrent` по умолчанию указывает на нас, только
+    если там пусто или уже мы: чужой выбор не перезаписывается (его меняет пользователь в
+    «Приложениях по умолчанию»; выбор там, UserChoice, всё равно главнее этого значения)."""
     hkcu = winreg.HKEY_CURRENT_USER
     c = classes_key
     _set(hkcu, _p(c, _PROGID), "", "Torrent-файл")
     _set(hkcu, _p(c, _PROGID, "shell", "open", "command"), "", exe_command)
     _set(hkcu, _p(c, ".torrent", "OpenWithProgids"), _PROGID, "", winreg.REG_SZ)
+    if _get(hkcu, _p(c, ".torrent")) in (None, "", _PROGID):
+        _set(hkcu, _p(c, ".torrent"), "", _PROGID)
     _set(hkcu, _p(c, "magnet"), "", "URL:Magnet Protocol")
     _set(hkcu, _p(c, "magnet"), "URL Protocol", "")
     _set(hkcu, _p(c, "magnet", "shell", "open", "command"), "", exe_command)
@@ -241,8 +248,34 @@ def unregister_associations(classes_key: str = r"Software\Classes") -> None:
     except FileNotFoundError:
         pass
     _delete_if_empty(hkcu, progids)
+    if _get(hkcu, _p(c, ".torrent")) == _PROGID:
+        with winreg.OpenKey(hkcu, _p(c, ".torrent"), 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, "")
     _delete_if_empty(hkcu, _p(c, ".torrent"))
     _notify()
+
+
+def _assoc_command(ext: str) -> str | None:
+    """Команда, которой Windows сейчас открывает файлы `ext` (с учётом выбора пользователя в
+    «Приложениях по умолчанию»), или None, если её нет. Только чтение."""
+    shlwapi = ctypes.WinDLL("shlwapi", use_last_error=True)
+    shlwapi.AssocQueryStringW.argtypes = [ctypes.c_uint, ctypes.c_uint, wintypes.LPCWSTR,
+                                          wintypes.LPCWSTR, wintypes.LPWSTR,
+                                          ctypes.POINTER(wintypes.DWORD)]
+    shlwapi.AssocQueryStringW.restype = ctypes.c_long
+    buf = ctypes.create_unicode_buffer(4096)
+    size = wintypes.DWORD(len(buf))
+    if shlwapi.AssocQueryStringW(_ASSOCF_NOTRUNCATE, _ASSOCSTR_COMMAND, ext, "open", buf,
+                                 ctypes.byref(size)) != 0:
+        return None
+    return buf.value or None
+
+
+def is_default_torrent_handler(exe_command: str) -> bool:
+    """Открывает ли Windows `.torrent` командой `exe_command`. Если узнать не удалось — False
+    (тогда пользователю показывают выбор приложений: лишний раз, но не «молча не наш»)."""
+    current = _assoc_command(".torrent")
+    return current is not None and current.strip().casefold() == exe_command.strip().casefold()
 
 
 def open_default_apps_settings() -> None:

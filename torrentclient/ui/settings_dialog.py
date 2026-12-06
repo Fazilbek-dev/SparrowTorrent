@@ -28,6 +28,8 @@ from torrentclient.settings import Settings
 PORT_MIN, PORT_MAX = 1024, 65535
 _ASSOC_DONE = ("Готово. Если .torrent-файлы открываются другой программой, Windows попросит "
                "выбрать приложение — выберите TorrentClient.")
+_ASSOC_ALREADY = ("Готово. Файлы .torrent открываются TorrentClient. При первом клике по "
+                  "magnet-ссылке браузер спросит разрешение — это нормально.")
 
 
 def _limit_spin() -> QSpinBox:
@@ -49,10 +51,13 @@ class SettingsDialog(QDialog):
                  register: Callable[[str], None] = winshell.register_associations,
                  open_default_apps: Callable[[], None] = winshell.open_default_apps_settings,
                  info: Callable[[str], None] | None = None,
-                 launch: Callable[[], str] = winshell.launch_command) -> None:
+                 launch: Callable[[], str] = winshell.launch_command,
+                 is_default: Callable[[str], bool] = winshell.is_default_torrent_handler,
+                 ) -> None:
         super().__init__(parent)
         self._s = s
         self._register = register
+        self._is_default = is_default
         self._open_default_apps = open_default_apps
         self._info = info or self._message
         self._launch = launch
@@ -161,10 +166,15 @@ class SettingsDialog(QDialog):
         QMessageBox.information(self, "TorrentClient", text)
 
     def _associate(self) -> None:
+        command = self._launch()
         try:
-            self._register(self._launch())
+            self._register(command)
         except OSError as e:
             self._info(f"Не удалось зарегистрировать программу: {e}")
+            return
+        # Выбор приложений нужен, только если .torrent всё ещё открывает другая программа.
+        if self._is_default(command):
+            self._info(_ASSOC_ALREADY)
             return
         self._info(_ASSOC_DONE)
         try:
