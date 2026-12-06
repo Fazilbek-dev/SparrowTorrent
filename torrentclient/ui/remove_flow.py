@@ -142,16 +142,17 @@ def _only_own(top: str, own: dict[str, str]) -> bool:
 
 def _targets(top: str, own: dict[str, str]) -> tuple[list[str], bool]:
     """Что удалять для пути верхнего уровня `top`. Файл, ссылку или папку только с файлами
-    торрента — целиком: ([top], False). Иначе — существующие файлы торрента внутри, кроме
-    лежащих за ссылками: (файлы, True)."""
+    торрента — целиком: ([top], False). Иначе — файлы торрента внутри, которые на диске
+    действительно обычные файлы (не папки и не ссылки) и не лежат за ссылками: (файлы, True)."""
     if _is_link(top) or not os.path.isdir(top):
         return [top], False
     if _only_own(top, own):
         return [top], False
     ntop = _norm(top)
+    # Только обычные файлы: папка (или ссылка) на месте файла торрента — чужая, её не трогаем.
     files = [orig for n, orig in own.items()
-             if n != ntop and _inside(n, ntop) and os.path.lexists(orig)
-             and not _behind_link(orig, top)]
+             if n != ntop and _inside(n, ntop) and os.path.isfile(orig)
+             and not _is_link(orig) and not _behind_link(orig, top)]
     return files, True
 
 

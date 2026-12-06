@@ -425,3 +425,38 @@ def test_torrent_files_behind_a_link_are_not_deleted(parent, engine, tmp_path):
     _deliver_removed(engine, flow, tid)
     assert fake.calls == [[str(folder / "CD1" / "a.bin")]]
     assert (elsewhere / "sub" / "b.bin").read_bytes() == b"keep"
+
+
+def _foreign_folder_at_torrent_file(tmp_path):
+    """A nested torrent whose file CD1/a.bin is, on disk, the user's own folder."""
+    torrent, folder = make_nested_payload(tmp_path)
+    a = folder / "CD1" / "a.bin"
+    a.unlink()
+    a.mkdir()
+    (a / "моё.txt").write_text("не из торрента", encoding="utf-8")
+    return torrent, folder, a
+
+
+def test_foreign_folder_at_a_torrent_file_path_is_not_recycled(parent, engine, tmp_path):
+    torrent, folder, a = _foreign_folder_at_torrent_file(tmp_path)
+    tid = engine.add_torrent_file(torrent, str(folder.parent), start=False)
+    recycle, fake = _removing_fake()
+    flow = _flow(engine, parent, Asker((True, True)), recycle=recycle)
+    flow.start([tid])
+    _deliver_removed(engine, flow, tid)
+    assert fake.calls == [[str(folder / "CD2" / "sub" / "b.bin")]]
+    assert (a / "моё.txt").exists()
+
+
+def test_foreign_folder_at_a_torrent_file_path_survives_permanent_branch(parent, engine,
+                                                                         tmp_path):
+    torrent, folder, a = _foreign_folder_at_torrent_file(tmp_path)
+    tid = engine.add_torrent_file(torrent, str(folder.parent), start=False)
+    ask = Asker((True, True), (True, False))
+    flow = RemoveFlow(engine, parent, ask=ask, warn=Warnings(), has_recycle_bin=lambda p: False,
+                      move_to_recycle_bin=Fake())  # the real delete_permanently
+    flow.start([tid])
+    assert "1 файл торрента" in ask.calls[1]["details"]
+    _deliver_removed(engine, flow, tid)
+    assert (a / "моё.txt").exists()
+    assert not (folder / "CD2" / "sub" / "b.bin").exists()
