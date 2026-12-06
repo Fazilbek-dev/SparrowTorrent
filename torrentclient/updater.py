@@ -1,6 +1,7 @@
 """Сетевой модуль самообновления: единственное место, где программа ходит в сеть
 (кроме BitTorrent). Только https и только хосты GitHub."""
 import hashlib
+import http.client
 import json
 import os
 import shutil
@@ -30,6 +31,17 @@ _MANIFEST_NAME = "update.json"
 _SIGNATURE_NAME = "update.json.sig"
 _HOSTS = {"api.github.com", "github.com"}
 _HOST_SUFFIX = ".githubusercontent.com"
+# Сетевые сбои, которые не являются OSError (HTTPException, UnicodeError от неверного IDNA-хоста).
+_NET_ERRORS = (urllib.error.URLError, http.client.HTTPException, TimeoutError,
+               OSError, UnicodeError)
+
+
+def _content_length(resp) -> int:
+    headers = getattr(resp, "headers", None)
+    try:
+        return int(headers.get("Content-Length", 0)) if headers else 0
+    except (ValueError, TypeError):
+        return 0
 
 
 def check_url(url: str) -> None:
@@ -40,10 +52,14 @@ def check_url(url: str) -> None:
         port = parts.port
     except ValueError as e:
         raise NetworkError(f"Неверный адрес: {url!r}") from e
+    if any(c in parts.netloc for c in ("@", "\\", "%")):
+        raise NetworkError(f"Недопустимый адрес: {url!r}")
     if parts.scheme != "https" or not host:
         raise NetworkError(f"Разрешён только https: {url!r}")
     if port not in (None, 443):
         raise NetworkError(f"Недопустимый порт: {url!r}")
+    if ".." in host:
+        raise NetworkError(f"Недопустимый хост: {host!r}")
     if host not in _HOSTS and not host.endswith(_HOST_SUFFIX):
         raise NetworkError(f"Недопустимый хост: {host!r}")
 
@@ -74,17 +90,20 @@ class Http:
             if e.code == 404:
                 raise FileNotFoundError(url) from e
             raise NetworkError(f"Сервер ответил кодом {e.code}") from e
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
+        except _NET_ERRORS as e:
             raise NetworkError("Нет связи с сервером") from e
 
     def get(self, url: str, *, max_bytes: int) -> bytes:
         with self._open(url) as resp:
+            total = _content_length(resp)
             try:
                 data = resp.read(max_bytes + 1)
-            except (TimeoutError, OSError) as e:
+            except _NET_ERRORS as e:
                 raise NetworkError("Обрыв связи") from e
         if len(data) > max_bytes:
             raise IntegrityError("Ответ сервера слишком большой")
+        if total and len(data) != total:
+            raise NetworkError("Соединение оборвано до конца ответа")
         return data
 
     def download(self, url: str, dest: Path, *, max_bytes: int,
@@ -93,17 +112,13 @@ class Http:
         part = dest.with_name(dest.name + ".part")
         try:
             with self._open(url) as resp:
-                headers = getattr(resp, "headers", None)
-                try:
-                    total = int(headers.get("Content-Length", 0)) if headers else 0
-                except ValueError:
-                    total = 0
+                total = _content_length(resp)
                 done = 0
                 with open(part, "wb") as f:
                     while True:
                         try:
                             block = resp.read(CHUNK)
-                        except (TimeoutError, OSError) as e:
+                        except _NET_ERRORS as e:
                             raise NetworkError("Обрыв связи") from e
                         if not block:
                             break
@@ -114,6 +129,8 @@ class Http:
                         progress(done, total)
                         if cancelled():
                             raise UpdateCancelled("Обновление отменено")
+                if total and done != total:
+                    raise NetworkError("Соединение оборвано до конца файла")
             os.replace(part, dest)
         except BaseException:
             part.unlink(missing_ok=True)

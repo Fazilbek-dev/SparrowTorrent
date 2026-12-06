@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import io
 import json
 import urllib.request
@@ -71,7 +72,9 @@ def test_check_url_allowlist():
     check_url("https://release-assets.githubusercontent.com/a")
     for bad in ["http://github.com/a", "https://github.com.evil.io/a", "https://evil.io/a",
                 "https://githubusercontent.com.evil.io/a", "file:///C:/a",
-                "https://github.com@evil.io/a", "https://github.com:8443/a"]:
+                "https://github.com@evil.io/a", "https://github.com:8443/a",
+                "https://evil.io\\@github.com/x", "https://evil.io%2f@github.com/",
+                "https://a..githubusercontent.com/x"]:
         with pytest.raises(NetworkError):
             check_url(bad)
 
@@ -204,3 +207,44 @@ def test_redirect_to_foreign_host_rejected():
     new = handler.redirect_request(req, io.BytesIO(), 302, "Found", {},
                                    "https://objects.githubusercontent.com/x")
     assert new.full_url == "https://objects.githubusercontent.com/x"
+
+
+class _Resp(io.BytesIO):
+    def __init__(self, data, headers=None, fail=None):
+        super().__init__(data)
+        self.headers = headers or {}
+        self.fail = fail
+
+    def read(self, n=-1):
+        if self.fail:
+            raise self.fail
+        return super().read(n)
+
+
+class _RespOpener:
+    def __init__(self, resp=None, error=None):
+        self.resp, self.error = resp, error
+
+    def open(self, req, timeout=None):
+        if self.error:
+            raise self.error
+        return self.resp
+
+
+@pytest.mark.parametrize("make", [
+    lambda: _RespOpener(_Resp(b"abc", fail=http.client.IncompleteRead(b"a"))),
+    lambda: _RespOpener(error=http.client.BadStatusLine("x")),
+    lambda: _RespOpener(error=UnicodeError("idna")),
+    lambda: _RespOpener(_Resp(b"abc", {"Content-Length": "10"})),
+])
+def test_http_failures_become_network_error(tmp_path, make):
+    http_ = Http()
+    http_._opener = make()
+    with pytest.raises(NetworkError):
+        http_.get("https://github.com/x", max_bytes=100)
+    http_._opener = make()
+    dest = tmp_path / "f.exe"
+    with pytest.raises(NetworkError):
+        http_.download("https://github.com/x", dest, max_bytes=100,
+                       progress=lambda d, t: None, cancelled=lambda: False)
+    assert not dest.exists() and not (tmp_path / "f.exe.part").exists()
