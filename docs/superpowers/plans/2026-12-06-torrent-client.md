@@ -13,14 +13,15 @@
 Интерфейс на PySide6 лежит в `torrentclient/ui/`.
 
 **Технологии:** Python 3.13, libtorrent 2.1.3, PySide6 6.12.1, pytest 9.2.0,
-pytest-qt 4.5.0, PyInstaller 6.22.3.
+pytest-qt 4.5.0, PyInstaller 6.22.3, Inno Setup 6 (только для сборки установщика).
 
 **Спецификация:** `docs/superpowers/specs/2026-12-06-torrent-client-design.md`.
 Исполнитель читает её вместе с этим планом.
 
 ## Общие ограничения
 
-- Windows 10/11 x64, без прав администратора. Запись только в `%APPDATA%\TorrentClient\` и в `HKCU` (и в `HKCU` — только по кнопке в настройках).
+- Windows 10/11 x64, без прав администратора. Программа пишет только в `%APPDATA%\TorrentClient\` и в `HKCU`. В `HKCU` — только по кнопке в настройках или по флажку установщика. Установщик ставит программу в `%LOCALAPPDATA%\Programs\TorrentClient`.
+- Версия программы — `__version__ = "0.1.0"` в `torrentclient/__init__.py`, единственный источник версии.
 - Python **3.13** в `.venv`: под 3.14 у libtorrent нет сборок. Python ставится командой `py install 3.13`, окружение создаётся командой `py -V:3.13 -m venv .venv`.
 - Зависимости программы — только `libtorrent==2.1.3` и `PySide6==6.12.1`. Инструменты разработки: `pytest==9.2.0`, `pytest-qt==4.5.0`, `pyinstaller==6.22.3`.
 - Модуль `libtorrent` импортируется **только** в `torrentclient/engine.py`.
@@ -435,7 +436,7 @@ def has_incoming(self) -> bool
 - Тесты: `tests/test_single_instance.py`
 
 **Интерфейсы:**
-- Использует: `parse_args` и `AddRequest` (задача 1), `Storage` и `default_root` (задача 2).
+- Использует: `parse_args` и `AddRequest` (задача 1), `Storage` и `default_root` (задача 2), `register_associations`, `unregister_associations` и `launch_command` (задача 6).
 - Создаёт:
   - `class SingleInstance(QObject)`:
     - `__init__(name: str)`;
@@ -445,8 +446,15 @@ def has_incoming(self) -> bool
   - `server_name() -> str` — `"TorrentClient-" + getpass.getuser()`.
   - `setup_logging(logs_dir: Path) -> None` — `RotatingFileHandler`, файлы по 1 МБ, хранится 3 штуки.
   - `main() -> int` в `__main__.py`.
+  - `run_service_command(argv: list[str], classes_key: str = r"Software\Classes") -> int | None` в `__main__.py`:
+    - `--register-associations` → `register_associations(launch_command(), classes_key)`, вернуть 0;
+    - `--unregister-associations` → `unregister_associations(classes_key)`, вернуть 0;
+    - иначе вернуть `None`.
+
+    Обе команды вызывает установщик (задача 11). Окно они не открывают и единственный экземпляр не трогают.
 
 - [ ] **Шаг 1: написать падающие тесты** с `qtbot`.
+  - `test_service_commands_register_and_unregister` (в `tests/test_single_instance.py`): `run_service_command(["prog", "--register-associations"], r"Software\TorrentClientTest\Classes") == 0`, затем `associations_registered(launch_command(), тот же ключ)` возвращает `True`. После `--unregister-associations` — `False`. `run_service_command(["prog", "x.torrent"])` возвращает `None`. В teardown удалить `HKCU\Software\TorrentClientTest`.
   - `test_second_instance_forwards_requests`: создаются два `SingleInstance` с уникальным именем на тест. Первый становится основным, второй — нет. `send_to_primary([AddRequest("magnet", "magnet:?xt=urn:btih:" + "d"*40)])` возвращает `True`, и `qtbot.waitSignal(first.received)` получает тот же список.
   - `test_stale_server_is_recovered`: после того как основной уничтожен без корректного закрытия, новый экземпляр всё равно становится основным (`QLocalServer.removeServer` перед `listen`).
 
@@ -454,6 +462,7 @@ def has_incoming(self) -> bool
 
 - [ ] **Шаг 3: реализовать.** Протокол обмена: JSON-список `[{"kind":…,"value":…}]` в UTF-8, соединение закрывается после отправки.
   - Порядок в `main()`:
+    0. `run_service_command(sys.argv)`. Если вернул число — выйти с этим кодом.
     1. `QApplication`.
     2. `SingleInstance`. Если программа уже запущена — передать запросы основному экземпляру и выйти с кодом 0.
     3. `Storage(default_root())`, `setup_logging`.
@@ -606,30 +615,62 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 11: сборка, README, итоговая проверка
+### Задача 11: сборка, установщик, README, итоговая проверка
 
 **Файлы:**
-- Создать: `build.ps1`, `README.md`, `torrentclient/ui/icon.ico`
+- Создать: `build.ps1`, `installer/TorrentClient.iss`, `README.md`, `torrentclient/ui/icon.ico`
 - Изменить: `.gitignore` при необходимости
 
-- [ ] **Шаг 1: `build.ps1`.**
-  - Команда сборки: `.venv\Scripts\pyinstaller --noconfirm --onedir --windowed --name TorrentClient --icon torrentclient\ui\icon.ico --collect-binaries libtorrent torrentclient\__main__.py`.
+**Интерфейсы:**
+- Использует: `__version__` (задача 1); команды `--register-associations` и `--unregister-associations` (задача 7).
+
+- [ ] **Шаг 1: поставить Inno Setup 6 — только для сборки.** Если `ISCC.exe` не найден ни в `PATH`, ни в `%LOCALAPPDATA%\Programs\Inno Setup 6`, ни в `C:\Program Files (x86)\Inno Setup 6`, попросить владельца поставить Inno Setup 6. Варианты:
+  - `choco install innosetup` из PowerShell, запущенного от администратора;
+  - официальный установщик с jrsoftware.org, вариант «Install for me only».
+
+  Самостоятельно этого не делать, потому что нужно согласие владельца на установку программы. Проверка: `ISCC.exe /?` печатает версию 6.x.
+
+- [ ] **Шаг 2: `build.ps1`.**
+  - Команда сборки программы: `.venv\Scripts\pyinstaller --noconfirm --onedir --windowed --name TorrentClient --icon torrentclient\ui\icon.ico --collect-binaries libtorrent torrentclient\__main__.py`.
   - После сборки проверить, что `dist\TorrentClient\TorrentClient.exe` существует.
   - Режим `--onefile` не использовать.
   - Если `__main__.py` с относительными импортами не запускается как точка входа, сделать `run.py` в корне, который вызывает `torrentclient.__main__.main()`.
+  - Затем прочитать версию из `torrentclient/__init__.py` и вызвать `ISCC.exe /DAppVersion=<версия> installer\TorrentClient.iss`. Результат — `dist\TorrentClient-Setup-<версия>.exe`.
+  - Ключ `-NoInstaller` собирает только папку программы.
 
-- [ ] **Шаг 2:** выполнить `powershell -File build.ps1`, затем запустить `dist\TorrentClient\TorrentClient.exe`. Ожидается: окно открывается, торрент из тестовой раздачи добавляется, двойной клик по `.torrent` после регистрации ассоциаций открывает диалог добавления.
+- [ ] **Шаг 3: `installer/TorrentClient.iss`.** Значения, которые задаёт план:
+  - `AppId` — фиксированный GUID, сгенерированный один раз. Менять его нельзя, иначе обновление поверх перестанет работать.
+  - Основные параметры: `AppName=TorrentClient`, `AppVersion={#AppVersion}`, `PrivilegesRequired=lowest`, `DefaultDirName={autopf}\TorrentClient` (при `lowest` это `%LOCALAPPDATA%\Programs\TorrentClient`), `DisableProgramGroupPage=yes`, `CloseApplications=yes`, `OutputDir=..\dist`, `OutputBaseFilename=TorrentClient-Setup-{#AppVersion}`, `SetupIconFile` и `UninstallDisplayIcon` — значок программы, `WizardStyle=modern`.
+  - Язык: `Languages` — `Russian` (`compiler:Languages\Russian.isl`).
+  - `[Files]`: всё из `..\dist\TorrentClient\*` с флагами `recursesubdirs ignoreversion`.
+  - `[Tasks]`:
+    - `desktopicon` — «Создать ярлык на рабочем столе», по умолчанию выключен (`Flags: unchecked`);
+    - `associate` — «Открывать .torrent и magnet-ссылки этой программой», по умолчанию включён.
+  - `[Icons]`: ярлык в «Пуск» всегда, на рабочем столе — по задаче `desktopicon`.
+  - `[Run]`:
+    - `TorrentClient.exe --register-associations` с `Tasks: associate` и `Flags: runhidden waituntilterminated`;
+    - «Запустить TorrentClient» с `Flags: nowait postinstall skipifsilent`.
+  - `[UninstallRun]`: `TorrentClient.exe --unregister-associations` с `Flags: runhidden waituntilterminated` и `RunOnceId: "UnregisterAssoc"`.
+  - `[Code]`: в `CurUninstallStepChanged` на шаге `usPostUninstall` спросить `MsgBox`: «Удалить настройки и список загрузок? Скачанные файлы останутся на месте.» Кнопки «Да» и «Нет», по умолчанию «Нет». Если ответ «Да», вызвать `DelTree(ExpandConstant('{userappdata}\TorrentClient'), True, True, True)`. Скачанные файлы не трогаются ни в каком случае.
+  - Установщик не обращается к сети: никаких `[Code]`-загрузок, в том числе плагинов скачивания.
 
-- [ ] **Шаг 3: `README.md` на русском.**
-  - Установка Python 3.13 и окружения, запуск из исходников, тесты, сборка.
+- [ ] **Шаг 4: проверить установщик вручную.**
+  1. Выполнить `powershell -File build.ps1`.
+  2. Запустить `dist\TorrentClient-Setup-0.1.0.exe`. Ожидается: запроса прав администратора нет; программа появилась в «Пуск» и в «Параметры → Приложения»; двойной клик по `.torrent` открывает диалог добавления; ссылка magnet в браузере открывает программу.
+  3. Повторно установить поверх с работающей программой. Ожидается: предложение закрыть программу, после установки загрузки и настройки на месте.
+  4. Удалить с ответом «Нет». Ожидается: папка программы удалена, `%APPDATA%\TorrentClient` и скачанные файлы на месте, ассоциации сняты.
+
+- [ ] **Шаг 5: `README.md` на русском.**
+  - Как установить: запустить `TorrentClient-Setup-<версия>.exe`. Если появится «Система Windows защитила ваш компьютер» — нажать «Подробнее» → «Выполнить в любом случае»; это из-за отсутствия цифровой подписи. Как обновить (новый установщик поверх) и как удалить.
+  - Для разработки: установка Python 3.13 и окружения, запуск из исходников, тесты, сборка, установка Inno Setup.
   - Как перенести загрузки из старого клиента: добавить торрент, указать папку с уже скачанным, «Проверить файлы».
   - Раздел «Как убедиться, что программа не ходит в сеть сверх нужного»:
     - тест `tests/test_no_network.py`;
     - `libtorrent` используется только в `engine.py`;
     - в «Мониторе ресурсов» Windows на вкладке «Сеть» видны только соединения с пирами, трекерами, DHT и роутером.
 
-- [ ] **Шаг 4: итоговая проверка.**
+- [ ] **Шаг 6: итоговая проверка.**
   - `.venv\Scripts\python -m pytest -v` — все тесты проходят.
-  - Вручную проверить скорость: одна и та же популярная открытая раздача (например, свежий образ Ubuntu) скачивается по очереди этой программой и qBittorrent при одинаковых лимитах. Скорости записать в описание PR. Если наша программа заметно медленнее (больше чем на 20 % по средней скорости за первые 3 минуты), сравнить настройки сессии с qBittorrent и исправить до слияния.
+  - Вручную проверить скорость, используя программу, установленную установщиком: одна и та же популярная открытая раздача (например, свежий образ Ubuntu) скачивается по очереди этой программой и qBittorrent при одинаковых лимитах. Скорости записать в описание PR. Если наша программа заметно медленнее (больше чем на 20 % по средней скорости за первые 3 минуты), сравнить настройки сессии с qBittorrent и исправить до слияния.
 
-- [ ] **Шаг 5:** закоммитить: `build: PyInstaller build script and README`.
+- [ ] **Шаг 7:** закоммитить: `build: PyInstaller build, Inno Setup installer and README`.
