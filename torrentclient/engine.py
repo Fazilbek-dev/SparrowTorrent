@@ -470,7 +470,8 @@ class Engine:
                     self._removing.discard(tid)
                     # Повторно, для надёжности: ответы на запросы данных возобновления
                     # для удалённого торрента и так не записываются (см. _resume_alert).
-                    self._storage.delete_torrent(tid)
+                    # Ошибка файла не должна терять события этой пачки (и удаление в Корзину).
+                    self._delete_stored(tid)
                     events.append(TorrentRemoved(tid))
             elif isinstance(a, lt.incoming_connection_alert):
                 self._incoming = True
@@ -598,8 +599,16 @@ class Engine:
             self._forget(tid)
             self._removing.add(tid)
             self._ses.remove_torrent(h)
-            self._storage.delete_torrent(tid)
+            self._delete_stored(tid)
         return out
+
+    def _delete_stored(self, tid: str) -> None:
+        """Удаляет `.resume` и `.torrent` торрента; ошибку только записывает в журнал
+        (remove() повторяет попытку в poll(), когда придёт torrent_removed_alert)."""
+        try:
+            self._storage.delete_torrent(tid)
+        except OSError:
+            log.exception("Не удалось удалить данные торрента %s", tid)
 
     def recheck(self, tids: list[str]) -> None:
         for h in self._each(tids):

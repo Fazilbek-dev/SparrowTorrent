@@ -94,8 +94,15 @@ class Storage:
         atomic_write(self._torrents_dir / f"{tid}.torrent", data)
 
     def delete_torrent(self, tid: str) -> None:
+        """Удаляет `.resume` и `.torrent`. Пробует оба файла; первая ошибка — после этого."""
+        error: OSError | None = None
         for p in (self._resume_dir / f"{tid}.resume", self._torrents_dir / f"{tid}.torrent"):
-            p.unlink(missing_ok=True)
+            try:
+                p.unlink(missing_ok=True)
+            except OSError as e:
+                error = error or e
+        if error is not None:
+            raise error
 
     def save_session(self, data: bytes) -> None:
         atomic_write(self.root / "session.dat", data)

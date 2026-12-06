@@ -2,6 +2,7 @@ import shutil
 import time
 from pathlib import Path
 
+import pytest
 from conftest import make_payload, wait_until
 
 from torrentclient.engine import (
@@ -60,6 +61,48 @@ def test_remove_returns_top_level_paths_and_emits_event(make_engine, tmp_path, p
     assert not (tmp_path / "data" / "resume" / f"{tid}.resume").exists()
     assert not (tmp_path / "data" / "torrents" / f"{tid}.torrent").exists()
     assert (dl / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+def test_file_error_on_remove_loses_no_torrent_and_no_event(make_engine, tmp_path, payload,
+                                                            monkeypatch):
+    other = make_payload(tmp_path / "p2", "Книги")
+    e = make_engine("data")
+    first = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    second = e.add_torrent_file(other.torrent, str(tmp_path / "dl"), start=False)
+    real = e._storage.delete_torrent
+    failed = []
+
+    def delete_torrent(tid):
+        if tid == first:
+            failed.append(tid)
+            raise PermissionError(13, "Файл занят")
+        real(tid)
+    monkeypatch.setattr(e._storage, "delete_torrent", delete_torrent)
+
+    assert set(e.remove([first, second])) == {first, second}
+    assert e.torrents() == []
+    assert not (tmp_path / "data" / "torrents" / f"{second}.torrent").exists()
+    events = []
+    # Ошибка файла внутри poll() не теряет остальные события той же пачки.
+    wait_until(lambda: TorrentRemoved(first) in events and TorrentRemoved(second) in events,
+               e, events=events)
+    assert len(failed) == 2  # в remove() и повторно в poll()
+
+
+def test_delete_torrent_tries_every_file(tmp_path, monkeypatch):
+    s = Storage(tmp_path / "data")
+    s.save_resume("a" * 40, b"r")
+    s.save_torrent_file("a" * 40, b"t")
+    real = Path.unlink
+
+    def unlink(self, missing_ok=False):
+        if self.suffix == ".resume":
+            raise PermissionError(13, "Файл занят", str(self))
+        real(self, missing_ok=missing_ok)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    with pytest.raises(PermissionError):  # ошибка доходит до вызывающего
+        s.delete_torrent("a" * 40)
+    assert not (tmp_path / "data" / "torrents" / f"{'a' * 40}.torrent").exists()
 
 
 def test_remove_then_readd_keeps_torrent(make_engine, tmp_path, payload):
