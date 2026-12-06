@@ -45,15 +45,66 @@ def _exists(sub):
         return False
 
 
-def test_recycle_bin_on_local_tmp(tmp_path):
-    assert winshell.has_recycle_bin(str(tmp_path)) is True
+TEST_EXPLORER = TEST_ROOT + r"\CurrentVersion"
+
+
+@pytest.fixture
+def explorer():
+    """An empty stand-in for HKCU\\...\\Windows\\CurrentVersion (Recycle Bin settings)."""
+    _delete_tree(winreg.HKEY_CURRENT_USER, TEST_ROOT)
+    try:
+        yield TEST_EXPLORER
+    finally:
+        _delete_tree(winreg.HKEY_CURRENT_USER, TEST_ROOT)
+
+
+def _set_dword(sub, name, value):
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, sub, 0, winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, value)
+
+
+@pytest.fixture
+def recycle_dir(tmp_path):
+    """tmp_path, if its drive really recycles (on some machines «delete immediately» is set)."""
+    if not winshell.has_recycle_bin(str(tmp_path)):
+        pytest.skip("Корзина на диске временных файлов отключена (удалять сразу)")
+    return tmp_path
+
+
+def test_recycle_bin_on_local_tmp(tmp_path, explorer):
+    assert winshell.has_recycle_bin(str(tmp_path), explorer) is True
+
+
+def test_no_recycle_bin_when_volume_deletes_immediately(tmp_path, explorer):
+    guid = winshell._volume_guid(winshell._volume_root(str(tmp_path)))
+    assert guid is not None and guid.startswith("{") and guid.endswith("}")
+    volume = explorer + r"\Explorer\BitBucket\Volume" + "\\" + guid
+    _set_dword(volume, "NukeOnDelete", 0)
+    assert winshell.has_recycle_bin(str(tmp_path), explorer) is True
+    _set_dword(volume, "NukeOnDelete", 1)
+    assert winshell.has_recycle_bin(str(tmp_path), explorer) is False
+
+
+def test_no_recycle_bin_when_policy_forbids_it(tmp_path, explorer):
+    _set_dword(explorer + r"\Policies\Explorer", "NoRecycleFiles", 1)
+    assert winshell.has_recycle_bin(str(tmp_path), explorer) is False
+
+
+def test_move_refuses_drive_without_recycle_bin(tmp_path, monkeypatch):
+    f = tmp_path / "файл.bin"
+    f.write_bytes(b"x")
+    monkeypatch.setattr(winshell, "has_recycle_bin", lambda p: False)
+    with pytest.raises(OSError):
+        winshell.move_to_recycle_bin([str(f)])
+    assert f.exists()
 
 
 def test_unc_path_has_no_recycle_bin():
     assert winshell.has_recycle_bin(r"\\server\share\dir") is False
 
 
-def test_move_cyrillic_folder_to_recycle_bin(tmp_path):
+def test_move_cyrillic_folder_to_recycle_bin(recycle_dir):
+    tmp_path = recycle_dir
     d = tmp_path / "Сериал S01"
     d.mkdir()
     (d / "серия 1.txt").write_text("x")
@@ -62,6 +113,19 @@ def test_move_cyrillic_folder_to_recycle_bin(tmp_path):
     winshell.move_to_recycle_bin([str(d), str(other)])
     assert not d.exists()
     assert not other.exists()
+
+
+def test_move_busy_file_raises_permission_error_and_keeps_it(recycle_dir):
+    d = recycle_dir / "занято"
+    d.mkdir()
+    f = d / "открыт.bin"
+    f.write_bytes(b"x")
+    with open(f, "rb"):  # Python opens without FILE_SHARE_DELETE: a sharing violation
+        # A folder holding a busy file and the busy file itself fail with different codes.
+        for target in (d, f):
+            with pytest.raises(PermissionError):
+                winshell.move_to_recycle_bin([str(target)])
+    assert f.exists()
 
 
 def test_move_missing_path_raises(tmp_path):

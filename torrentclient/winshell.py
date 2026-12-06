@@ -20,6 +20,13 @@ _FOF_WANTNUKEWARNING = 0x4000
 _RECYCLE_FLAGS = (
     _FOF_ALLOWUNDO | _FOF_NOCONFIRMATION | _FOF_SILENT | _FOF_NOERRORUI | _FOF_WANTNUKEWARNING
 )
+# Коды SHFileOperationW, означающие «файл занят или нет доступа»: ERROR_ACCESS_DENIED,
+# ERROR_SHARING_VIOLATION (так отвечает занятый файл) и DE_INVALIDFILES 0x7C (так отвечает
+# папка с занятым файлом внутри; проверено на Windows 11; этот же код бывает и при неверном
+# пути — тогда повтор просто снова не удастся). Для них бросается PermissionError, чтобы
+# вызывающий мог повторить.
+_BUSY_CODES = {0x5, 0x20, 0x7C}
+_EXPLORER_KEY = r"Software\Microsoft\Windows\CurrentVersion"
 _SHCNE_ASSOCCHANGED = 0x08000000
 _SHCNF_IDLIST = 0
 
@@ -62,7 +69,37 @@ def _volume_root(path: str):
     return drive + "\\"
 
 
-def has_recycle_bin(path: str) -> bool:
+def _volume_guid(root: str) -> str | None:
+    """`{GUID}` тома, на котором лежит корень `root` (например, «C:\\»), или None."""
+    k32 = _kernel32()
+    k32.GetVolumeNameForVolumeMountPointW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR,
+                                                      wintypes.DWORD]
+    k32.GetVolumeNameForVolumeMountPointW.restype = wintypes.BOOL
+    buf = ctypes.create_unicode_buffer(64)
+    if not k32.GetVolumeNameForVolumeMountPointW(root, buf, len(buf)):
+        return None
+    name = buf.value  # \\?\Volume{GUID}\
+    start, end = name.find("{"), name.find("}")
+    return name[start:end + 1] if 0 <= start < end else None
+
+
+def _recycling_disabled(root: str, explorer_key: str) -> bool:
+    """Корзина отключена: у тома включено «Удалять файлы сразу, не помещая их в Корзину»
+    (тогда SHFileOperationW молча удаляет навсегда, несмотря на FOF_ALLOWUNDO) или так велит
+    групповая политика. Том, чей GUID не узнать (например, subst), считается без Корзины."""
+    policy = _p(explorer_key, "Policies", "Explorer")
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        if _get(hive, policy, "NoRecycleFiles") == 1:
+            return True
+    guid = _volume_guid(root)
+    if guid is None:
+        return True
+    volume = _p(explorer_key, "Explorer", "BitBucket", "Volume", guid)
+    return _get(winreg.HKEY_CURRENT_USER, volume, "NukeOnDelete") == 1
+
+
+def has_recycle_bin(path: str, explorer_key: str = _EXPLORER_KEY) -> bool:
+    """Попадут ли файлы с этого пути в Корзину. `explorer_key` подменяется в тестах."""
     root = _volume_root(path)
     if root is None:
         return False
@@ -76,12 +113,14 @@ def has_recycle_bin(path: str) -> bool:
     sh.SHQueryRecycleBinW.restype = ctypes.c_long
     info = _SHQUERYRBINFO()
     info.cbSize = ctypes.sizeof(info)
-    return sh.SHQueryRecycleBinW(root, ctypes.byref(info)) == 0
+    if sh.SHQueryRecycleBinW(root, ctypes.byref(info)) != 0:
+        return False
+    return not _recycling_disabled(root, explorer_key)
 
 
 def move_to_recycle_bin(paths: list[str]) -> None:
-    """Отправляет пути в Корзину. При любой неудаче бросает OSError,
-    безвозвратно не удаляет никогда."""
+    """Отправляет пути в Корзину. При любой неудаче бросает OSError (если файлы заняты —
+    PermissionError), безвозвратно не удаляет никогда."""
     if not paths:
         return
     full = [os.path.abspath(p) for p in paths]
@@ -98,6 +137,8 @@ def move_to_recycle_bin(paths: list[str]) -> None:
     sh.SHFileOperationW.argtypes = [ctypes.POINTER(_SHFILEOPSTRUCTW)]
     sh.SHFileOperationW.restype = ctypes.c_int
     rc = sh.SHFileOperationW(ctypes.byref(op))
+    if rc in _BUSY_CODES:
+        raise PermissionError(f"Файлы заняты, не удалось переместить в Корзину (код 0x{rc:X})")
     if rc != 0:
         raise OSError(f"Не удалось переместить в Корзину (код 0x{rc:X})")
     if op.fAnyOperationsAborted:
