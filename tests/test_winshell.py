@@ -116,3 +116,8 @@ def test_launch_command_source_and_frozen(monkeypatch):
     monkeypatch.setattr("sys.frozen", True, raising=False)
     monkeypatch.setattr("sys.executable", r"C:\Prog Files\TC\TorrentClient.exe")
     assert winshell.launch_command() == r'"C:\Prog Files\TC\TorrentClient.exe" "%1"'
+
+
+def test_recycle_flags_include_nuke_warning():
+    assert winshell._RECYCLE_FLAGS & 0x4000  # FOF_WANTNUKEWARNING
+    assert winshell._RECYCLE_FLAGS & 0x0040  # FOF_ALLOWUNDO

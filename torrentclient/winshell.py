@@ -12,6 +12,14 @@ _FOF_SILENT = 0x0004
 _FOF_NOCONFIRMATION = 0x0010
 _FOF_ALLOWUNDO = 0x0040
 _FOF_NOERRORUI = 0x0400
+# FOF_WANTNUKEWARNING: частично отменяет FOF_NOCONFIRMATION - если элемент
+# нельзя поместить в Корзину (например, он больше её размера), Windows
+# спрашивает пользователя перед безвозвратным удалением; отказ даёт
+# fAnyOperationsAborted, и мы бросаем OSError.
+_FOF_WANTNUKEWARNING = 0x4000
+_RECYCLE_FLAGS = (
+    _FOF_ALLOWUNDO | _FOF_NOCONFIRMATION | _FOF_SILENT | _FOF_NOERRORUI | _FOF_WANTNUKEWARNING
+)
 _SHCNE_ASSOCCHANGED = 0x08000000
 _SHCNF_IDLIST = 0
 
@@ -85,7 +93,7 @@ def move_to_recycle_bin(paths: list[str]) -> None:
     op = _SHFILEOPSTRUCTW()
     op.wFunc = _FO_DELETE
     op.pFrom = "\0".join(full) + "\0\0"
-    op.fFlags = _FOF_ALLOWUNDO | _FOF_NOCONFIRMATION | _FOF_SILENT | _FOF_NOERRORUI
+    op.fFlags = _RECYCLE_FLAGS
     sh = _shell32()
     sh.SHFileOperationW.argtypes = [ctypes.POINTER(_SHFILEOPSTRUCTW)]
     sh.SHFileOperationW.restype = ctypes.c_int
