@@ -35,3 +35,15 @@ def test_changelog_section():
     assert changelog_section(text, "0.1.0") == "- b"
     with pytest.raises(KeyError):
         changelog_section(text, "0.3.0")
+
+
+def test_notes_out_writes_utf8_cyrillic(tmp_path):
+    from tools.release import main
+
+    log = tmp_path / "CHANGELOG.md"
+    log.write_text("## 0.2.0\n- Обновление программы\n\n## 0.1.0\n- x\n", encoding="utf-8")
+    out = tmp_path / "notes.md"
+    assert main(["notes", "--version", "0.2.0", "--changelog", str(log), "--out", str(out)]) == 0
+    raw = out.read_bytes()
+    assert not raw.startswith(b"\xef\xbb\xbf")
+    assert raw.decode("utf-8") == "- Обновление программы"
