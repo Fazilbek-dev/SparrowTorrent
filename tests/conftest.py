@@ -6,6 +6,10 @@ from pathlib import Path
 import libtorrent as lt
 import pytest
 
+from torrentclient.engine import Engine
+from torrentclient.settings import Settings
+from torrentclient.storage import Storage
+
 # Переопределения настроек сессии для тестов: только 127.0.0.1, без DHT/LSD/UPnP/NAT-PMP.
 LOCAL = {
     "listen_interfaces": "127.0.0.1:0",
@@ -14,6 +18,9 @@ LOCAL = {
     "enable_upnp": False,
     "enable_natpmp": False,
     "allow_multiple_connections_per_ip": True,
+    # Только TCP: uTP-соединения закрываются медленно, и закрытие сессии ждёт их секунды.
+    "enable_outgoing_utp": False,
+    "enable_incoming_utp": False,
 }
 
 
@@ -24,19 +31,45 @@ class Payload:
     file1_bytes: bytes
 
 
-@pytest.fixture
-def payload(tmp_path) -> Payload:
-    parent = tmp_path / "src"
-    folder = parent / "Сериал S01"
+def make_payload(root: Path, name: str = "Сериал S01", trackers: tuple[str, ...] = ()) -> Payload:
+    """Папка `root/src/<name>` с двумя файлами (300 и 200 КиБ) и `root/<name>.torrent` для неё."""
+    parent = root / "src"
+    folder = parent / name
     folder.mkdir(parents=True)
     file1 = os.urandom(300 * 1024)
     (folder / "серия 1.bin").write_bytes(file1)
     (folder / "серия 2.bin").write_bytes(os.urandom(200 * 1024))
     ct = lt.create_torrent(lt.list_files(str(folder)))
+    for url in trackers:
+        ct.add_tracker(url)
     lt.set_piece_hashes(ct, str(parent))
-    torrent = tmp_path / "Сериал S01.torrent"
+    torrent = root / f"{name}.torrent"
     torrent.write_bytes(lt.bencode(ct.generate()))
     return Payload(str(torrent), parent, file1)
+
+
+@pytest.fixture
+def payload(tmp_path) -> Payload:
+    return make_payload(tmp_path)
+
+
+@pytest.fixture
+def make_engine(tmp_path):
+    """Фабрика движков на LOCAL с хранилищем в `tmp_path/<name>`.
+
+    После теста все движки закрываются: иначе на Windows файлы торрентов остаются занятыми.
+    `extra` дополняет LOCAL.
+    """
+    engines: list[Engine] = []
+
+    def make(name: str = "data", settings: Settings | None = None, **extra) -> Engine:
+        e = Engine(Storage(tmp_path / name), settings or Settings(), LOCAL | extra)
+        engines.append(e)
+        return e
+
+    yield make
+    for e in engines:
+        e.shutdown()
 
 
 def wait_until(pred, *engines, timeout=30, events=None):

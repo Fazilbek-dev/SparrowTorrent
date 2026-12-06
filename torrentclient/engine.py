@@ -11,7 +11,9 @@
   относится только к обычным файлам, pad-файлы пропускаются.
 - `tid` — hex v1-хеша (как в `magnet:?xt=urn:btih:`), для чистого v2 — первые 40 знаков v2-хеша.
 - Флаги `auto_managed` + `paused` означают «в очереди»: такой торрент сессия запустит сама.
-  Поэтому добавление с `start=False` ставит `paused` и снимает `auto_managed`.
+  Поэтому добавление с `start=False` и `pause()` ставят `paused` и снимают `auto_managed`.
+- Методы, принимающие список `tids`, пропускают неизвестные: торрент мог быть удалён между
+  выбором в интерфейсе и действием. `files()`, `trackers()`, `peers()` для них возвращают `[]`.
 """
 
 from __future__ import annotations
@@ -71,6 +73,30 @@ class TorrentView:
 
 
 @dataclass(frozen=True)
+class FileView:
+    index: int  # номер среди обычных файлов (без pad-файлов), как в списке `wanted`
+    path: str  # путь внутри торрента
+    size: int
+    progress: float  # 0..1
+    wanted: bool
+
+
+@dataclass(frozen=True)
+class TrackerView:
+    url: str
+    status: str
+
+
+@dataclass(frozen=True)
+class PeerView:
+    address: str  # ip:port
+    client: str
+    down_rate: int
+    up_rate: int
+    progress: float  # 0..1
+
+
+@dataclass(frozen=True)
 class TorrentFinished:
     tid: str
     name: str
@@ -96,7 +122,10 @@ Event = TorrentFinished | TorrentErrored | MetadataReceived | TorrentRemoved
 
 
 def _settings_pack(s: Settings) -> dict:
-    """Настройки сессии из Settings. Значения вне допустимых границ приводятся к ним."""
+    """Настройки сессии из Settings. Лимиты и размеры очередей приводятся к допустимым границам.
+
+    Порт не проверяется: его заранее приводит `Engine._ensure_port`.
+    """
     port = s.listen_port
     enc = lt.enc_policy.forced if s.encryption == "require" else lt.enc_policy.enabled
     return {
@@ -116,6 +145,9 @@ def _settings_pack(s: Settings) -> dict:
         "active_limit": max(1, s.max_active_total),
         "connections_limit": 500,
         "unchoke_slots_limit": 20,
+        # TorrentFinished ждёт два alert'а подряд, а категория peer даёт их много: без запаса
+        # переполненная очередь молча теряет события.
+        "alert_queue_size": 10000,
         "alert_mask": int(
             lt.alert_category.status
             | lt.alert_category.error
@@ -178,9 +210,14 @@ def _view(tid: str, st) -> TorrentView:
     )
 
 
-def _file_priorities(layout, wanted: list[bool]) -> list[int]:
+def _regular_files(layout) -> list[int]:
+    """Индексы обычных файлов в `layout`; pad-файлы пропускаются (на диске их нет)."""
     pad = int(lt.file_storage.flag_pad_file)
-    regular = [i for i in range(layout.num_files()) if not int(layout.file_flags(i)) & pad]
+    return [i for i in range(layout.num_files()) if not int(layout.file_flags(i)) & pad]
+
+
+def _file_priorities(layout, wanted: list[bool]) -> list[int]:
+    regular = _regular_files(layout)
     if len(wanted) != len(regular):
         raise ValueError(f"wanted: ожидалось {len(regular)} значений, получено {len(wanted)}")
     prio = [0] * layout.num_files()
@@ -189,21 +226,76 @@ def _file_priorities(layout, wanted: list[bool]) -> list[int]:
     return prio
 
 
+def _top_level_paths(save_path: str, layout) -> list[str]:
+    """Папка сохранения плюс первый компонент пути каждого файла, без повторов."""
+    tops = dict.fromkeys(Path(layout.file_path(i)).parts[0] for i in _regular_files(layout))
+    return [str(Path(save_path) / top) for top in tops]
+
+
+def _address(ip: tuple[str, int]) -> str:
+    host, port = ip
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+_ERROR_CATEGORIES = {c.name(): c for c in (lt.system_category(), lt.generic_category(),
+                                            lt.libtorrent_category(), lt.http_category())}
+
+
+def _error_text(err: dict) -> str:
+    """Текст ошибки из словаря {'value', 'category'}, каким его отдаёт `trackers()`."""
+    cat = _ERROR_CATEGORIES.get(err["category"])
+    return lt.error_code(err["value"], cat).message() if cat else f"код {err['value']}"
+
+
+def _tracker_status(entry: dict) -> str:
+    # Для каждого адреса сессии и каждой версии хеша (v1/v2) трекер опрашивается отдельно.
+    infos = [ih for ep in entry["endpoints"] for ih in ep["info_hashes"]]
+    if any(i["updating"] for i in infos):
+        return "Обновляется"
+    if any(i["start_sent"] and not i["fails"] for i in infos):
+        return "Работает"
+    for i in infos:
+        if i["fails"]:
+            return "Ошибка: " + (i["message"] or _error_text(i["last_error"]))
+    return "Не опрашивался"
+
+
 class Engine:
     def __init__(self, storage: Storage, settings: Settings, overrides: dict | None = None) -> None:
         self._storage = storage
         self._settings = settings
-        if not 1024 <= settings.listen_port <= 65535:
-            settings.listen_port = random.randint(*PORT_RANGE)
-            storage.save_settings(settings)
-        self._ses = lt.session(_settings_pack(settings) | (overrides or {}))
+        # Переопределения настроек сессии (в тестах — только 127.0.0.1); сохраняются при apply_settings.
+        self._overrides = overrides or {}
+        self._ensure_port(settings)
+        self._ses = lt.session(_settings_pack(settings) | self._overrides)
         self._handles: dict[str, lt.torrent_handle] = {}
+        # Удалённые через remove(), для которых ещё не пришёл torrent_removed_alert.
+        self._removing: set[str] = set()
+        # Приоритеты из set_wanted: libtorrent применяет их асинхронно (через поток диска),
+        # и до этого get_file_priorities() отдаёт прежние.
+        self._pending_prio: dict[str, list[int]] = {}
+        self._incoming = False
+        # Торренты, о чьей ошибке уже выдан TorrentErrored (до resume()): libtorrent шлёт
+        # torrent_error_alert на каждую неудачную запись.
+        self._errored: set[str] = set()
         self._views: dict[str, TorrentView] = {}
         # Торренты, которые побывали в состоянии «загрузка»: только для них выдаётся TorrentFinished.
         self._downloading: set[str] = set()
         # Докачанные торренты, для которых ждём cache_flushed_alert перед TorrentFinished.
         self._flushing: set[str] = set()
         self._dht_nodes = 0
+
+    def _ensure_port(self, s: Settings) -> None:
+        """Порт вне 1024–65535 (0 — «ещё не выбран») заменяется случайным и сохраняется."""
+        if not 1024 <= s.listen_port <= 65535:
+            s.listen_port = random.randint(*PORT_RANGE)
+            self._storage.save_settings(s)
+
+    def apply_settings(self, s: Settings) -> None:
+        """Применяет настройки к работающей сессии. Новый порт начинает слушаться сразу."""
+        self._ensure_port(s)
+        self._settings = s
+        self._ses.apply_settings(_settings_pack(s) | self._overrides)
 
     # --- добавление ---
 
@@ -274,10 +366,14 @@ class Engine:
                     if tid is not None:
                         self._views[tid] = _view(tid, st)
             elif isinstance(a, lt.torrent_removed_alert):
-                tid = self._lookup(a.info_hashes)
+                tid = next((t for t in _candidate_tids(a.info_hashes) if t in self._removing), None)
                 if tid is not None:
-                    self._forget(tid)
+                    self._removing.discard(tid)
+                    # Повторно: данные возобновления, запрошенные до удаления, могли записаться позже.
+                    self._storage.delete_torrent(tid)
                     events.append(TorrentRemoved(tid))
+            elif isinstance(a, lt.incoming_connection_alert):
+                self._incoming = True
             elif isinstance(a, (lt.state_changed_alert, lt.torrent_finished_alert,
                                 lt.cache_flushed_alert, lt.metadata_received_alert,
                                 lt.torrent_error_alert)):
@@ -304,8 +400,10 @@ class Engine:
         elif isinstance(a, lt.metadata_received_alert):
             return [MetadataReceived(tid)]
         elif isinstance(a, lt.torrent_error_alert):
-            log.warning("Ошибка торрента %s: %s", tid, a.message())
-            return [TorrentErrored(tid, a.error.message())]
+            if tid not in self._errored:
+                self._errored.add(tid)
+                log.warning("Ошибка торрента %s: %s", tid, a.message())
+                return [TorrentErrored(tid, a.error.message())]
         return []
 
     def _tid_of(self, handle) -> str | None:
@@ -318,6 +416,106 @@ class Engine:
         self._views.pop(tid, None)
         self._downloading.discard(tid)
         self._flushing.discard(tid)
+        self._pending_prio.pop(tid, None)
+        self._errored.discard(tid)
+
+    # --- управление ---
+
+    def _each(self, tids: list[str]):
+        return [h for h in map(self._handles.get, tids) if h is not None]
+
+    def pause(self, tids: list[str]) -> None:
+        # Без снятия auto_managed очередь сессии сама возобновила бы торрент.
+        for h in self._each(tids):
+            h.unset_flags(lt.torrent_flags.auto_managed)
+            h.pause()
+
+    def resume(self, tids: list[str]) -> None:
+        for tid in tids:
+            self._errored.discard(tid)
+        for h in self._each(tids):
+            # После ошибки (например, диска) libtorrent держит торрент на паузе, пока её не снять.
+            h.clear_error()
+            h.set_flags(lt.torrent_flags.auto_managed)
+            h.resume()
+
+    def pause_all(self) -> None:
+        self.pause(list(self._handles))
+
+    def resume_all(self) -> None:
+        self.resume(list(self._handles))
+
+    def remove(self, tids: list[str]) -> dict[str, list[str]]:
+        """Убирает торренты из сессии; файлы на диске остаются.
+
+        Возвращает для каждого tid пути верхнего уровня на диске (для удаления в Корзину).
+        Из списка торрент пропадает сразу, `TorrentRemoved` выдаёт `poll()`.
+        """
+        out = {}
+        for tid in tids:
+            h = self._handles.get(tid)
+            if h is None:
+                continue
+            ti = h.torrent_file()
+            out[tid] = _top_level_paths(h.status().save_path, ti.layout()) if ti is not None else []
+            self._forget(tid)
+            self._removing.add(tid)
+            self._ses.remove_torrent(h)
+            self._storage.delete_torrent(tid)
+        return out
+
+    def recheck(self, tids: list[str]) -> None:
+        for h in self._each(tids):
+            h.force_recheck()
+
+    def files(self, tid: str) -> list[FileView]:
+        h = self._handles.get(tid)
+        ti = h.torrent_file() if h is not None else None
+        if ti is None:
+            return []
+        layout = ti.layout()
+        done = h.file_progress()
+        prio = h.get_file_priorities()
+        pending = self._pending_prio.get(tid)
+        if pending is not None:
+            if pending == prio:
+                del self._pending_prio[tid]
+            else:
+                prio = pending
+        out = []
+        for n, i in enumerate(_regular_files(layout)):
+            size = layout.file_size(i)
+            out.append(FileView(n, layout.file_path(i), size, done[i] / size if size else 1.0,
+                                prio[i] > 0))
+        return out
+
+    def set_wanted(self, tid: str, wanted: list[bool]) -> None:
+        """Приоритет 4 для нужных файлов, 0 для ненужных. Без метаданных ничего не делает."""
+        h = self._handles.get(tid)
+        ti = h.torrent_file() if h is not None else None
+        if ti is None:
+            return
+        prio = _file_priorities(ti.layout(), wanted)
+        h.prioritize_files(prio)
+        self._pending_prio[tid] = prio
+
+    def trackers(self, tid: str) -> list[TrackerView]:
+        h = self._handles.get(tid)
+        if h is None:
+            return []
+        return [TrackerView(t["url"], _tracker_status(t)) for t in h.trackers()]
+
+    def peers(self, tid: str) -> list[PeerView]:
+        h = self._handles.get(tid)
+        if h is None:
+            return []
+        return [PeerView(_address(p.ip), p.client.decode("utf-8", "replace"),
+                         p.payload_down_speed, p.payload_up_speed, p.progress)
+                for p in h.get_peer_info()]
+
+    def has_incoming(self) -> bool:
+        """Было ли с запуска хоть одно входящее соединение (признак открытого порта)."""
+        return self._incoming
 
     def listen_port(self) -> int:
         return self._ses.listen_port()
