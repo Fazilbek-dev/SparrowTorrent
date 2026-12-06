@@ -1,0 +1,34 @@
+from torrentclient.settings import Settings
+from torrentclient.storage import Storage
+
+
+def test_settings_roundtrip(tmp_path):
+    st = Storage(tmp_path)
+    s = Settings(upload_limit_kib=512, enable_lsd=True)
+    st.save_settings(s)
+    assert st.load_settings() == s
+
+
+def test_settings_unknown_and_bad_types_fall_back():
+    s = Settings.from_dict({"upload_limit_kib": "много", "encryption": "xor", "zzz": 1})
+    assert s.upload_limit_kib == 0 and s.encryption == "prefer"
+
+
+def test_bool_is_not_accepted_as_int():
+    assert Settings.from_dict({"listen_port": True}).listen_port == 0
+
+
+def test_corrupt_settings_file_renamed_and_defaults_used(tmp_path):
+    (tmp_path / "settings.json").write_text('{"upload_lim', encoding="utf-8")
+    assert Storage(tmp_path).load_settings() == Settings()
+    assert (tmp_path / "settings.json.bad").exists()
+
+
+def test_non_object_settings_file_uses_defaults(tmp_path):
+    (tmp_path / "settings.json").write_text("[1, 2]", encoding="utf-8")
+    assert Storage(tmp_path).load_settings() == Settings()
+    assert (tmp_path / "settings.json.bad").exists()
+
+
+def test_missing_settings_file_gives_defaults(tmp_path):
+    assert Storage(tmp_path).load_settings() == Settings()

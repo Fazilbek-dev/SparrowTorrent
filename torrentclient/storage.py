@@ -1,0 +1,91 @@
+"""Хранение данных в папке TorrentClient внутри APPDATA. Не зависит от libtorrent."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import tempfile
+from pathlib import Path
+
+from torrentclient.settings import Settings
+
+log = logging.getLogger(__name__)
+
+
+def atomic_write(path: Path, data: bytes) -> None:
+    """Пишет во временный файл рядом, затем заменяет целевой."""
+    path = Path(path)
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def default_root() -> Path:
+    return Path(os.environ["APPDATA"]) / "TorrentClient"
+
+
+class Storage:
+    def __init__(self, root: Path) -> None:
+        self.root = Path(root)
+        self._resume_dir = self.root / "resume"
+        self._torrents_dir = self.root / "torrents"
+        self.logs_dir = self.root / "logs"
+        for d in (self.root, self._resume_dir, self._torrents_dir, self.logs_dir):
+            d.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def _settings_path(self) -> Path:
+        return self.root / "settings.json"
+
+    def load_settings(self) -> Settings:
+        path = self._settings_path
+        if not path.exists():
+            return Settings()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("корень настроек не объект")
+        except (OSError, ValueError) as e:
+            bad = path.with_name(path.name + ".bad")
+            log.warning("Файл настроек повреждён (%s), переименован в %s", e, bad.name)
+            try:
+                os.replace(path, bad)
+            except OSError:
+                log.exception("Не удалось переименовать повреждённый файл настроек")
+            return Settings()
+        return Settings.from_dict(data)
+
+    def save_settings(self, s: Settings) -> None:
+        text = json.dumps(s.to_dict(), ensure_ascii=False, indent=2)
+        atomic_write(self._settings_path, text.encode("utf-8"))
+
+    def save_resume(self, tid: str, data: bytes) -> None:
+        atomic_write(self._resume_dir / f"{tid}.resume", data)
+
+    def load_all_resume(self) -> list[tuple[str, bytes]]:
+        return [(p.stem, p.read_bytes()) for p in sorted(self._resume_dir.glob("*.resume"))]
+
+    def save_torrent_file(self, tid: str, data: bytes) -> None:
+        atomic_write(self._torrents_dir / f"{tid}.torrent", data)
+
+    def delete_torrent(self, tid: str) -> None:
+        for p in (self._resume_dir / f"{tid}.resume", self._torrents_dir / f"{tid}.torrent"):
+            p.unlink(missing_ok=True)
+
+    def save_session(self, data: bytes) -> None:
+        atomic_write(self.root / "session.dat", data)
+
+    def load_session(self) -> bytes | None:
+        path = self.root / "session.dat"
+        return path.read_bytes() if path.exists() else None

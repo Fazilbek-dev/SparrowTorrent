@@ -1,0 +1,39 @@
+from torrentclient.storage import Storage, atomic_write, default_root
+
+
+def test_resume_roundtrip_and_delete(tmp_path):
+    st = Storage(tmp_path)
+    st.save_resume("ab" * 20, b"x")
+    st.save_torrent_file("ab" * 20, b"t")
+    assert st.load_all_resume() == [("ab" * 20, b"x")]
+    st.delete_torrent("ab" * 20)
+    assert st.load_all_resume() == []
+    assert not (tmp_path / "torrents" / ("ab" * 20 + ".torrent")).exists()
+
+
+def test_atomic_write_leaves_no_temp_files(tmp_path):
+    atomic_write(tmp_path / "a.json", b"1")
+    atomic_write(tmp_path / "a.json", b"2")
+    assert [p.name for p in tmp_path.iterdir()] == ["a.json"]
+    assert (tmp_path / "a.json").read_bytes() == b"2"
+
+
+def test_session_roundtrip(tmp_path):
+    st = Storage(tmp_path)
+    assert st.load_session() is None
+    st.save_session(b"state")
+    assert st.load_session() == b"state"
+
+
+def test_logs_dir_is_created(tmp_path):
+    assert Storage(tmp_path).logs_dir == tmp_path / "logs"
+    assert (tmp_path / "logs").is_dir()
+
+
+def test_delete_unknown_torrent_is_noop(tmp_path):
+    Storage(tmp_path).delete_torrent("cd" * 20)
+
+
+def test_default_root_uses_appdata(monkeypatch, tmp_path):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert default_root() == tmp_path / "TorrentClient"
