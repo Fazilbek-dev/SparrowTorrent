@@ -4,6 +4,8 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent / "torrentclient"
 FORBIDDEN = {"socket", "urllib", "http", "ssl", "requests"}
 QTNETWORK_ALLOWED = {"QLocalServer", "QLocalSocket"}
+# Единственный модуль, которому разрешена сеть (только к GitHub).
+ALLOWED_NETWORK = {"updater.py": {"urllib", "ssl", "http"}}
 
 
 def _sources():
@@ -20,8 +22,10 @@ def _imports(path):
             yield node.module or "", [a.name for a in node.names]
 
 
-def _violations(module, names):
+def _violations(module, names, allowed=frozenset()):
     parts = module.split(".")
+    if parts[0] in allowed:
+        return []
     if parts[0] in FORBIDDEN:
         return [module]
     if parts[0] != "PySide6":
@@ -41,7 +45,8 @@ def test_no_forbidden_imports():
     bad = []
     for path in _sources():
         for module, names in _imports(path):
-            bad += [f"{path.name}: {v}" for v in _violations(module, names)]
+            allowed = ALLOWED_NETWORK.get(path.name, set()) if path.parent == PKG else set()
+            bad += [f"{path.name}: {v}" for v in _violations(module, names, allowed)]
     assert not bad, bad
 
 
@@ -54,3 +59,13 @@ def test_libtorrent_only_in_engine():
             if module.split(".")[0] == "libtorrent":
                 bad.append(f"{path.relative_to(PKG)}: {module}")
     assert not bad, bad
+
+
+def test_updater_talks_only_to_github():
+    tree = ast.parse((PKG / "updater.py").read_text(encoding="utf-8"))
+    allowed = ("https://api.github.com/", "https://github.com/")
+    urls = [n.value for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and n.value.startswith(("http://", "https://"))]
+    assert urls
+    assert all(u.startswith(allowed) for u in urls), urls
