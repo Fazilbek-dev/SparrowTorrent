@@ -159,6 +159,22 @@ def _settings_pack(s: Settings) -> dict:
         "active_limit": max(1, s.max_active_total),
         "connections_limit": 500,
         "unchoke_slots_limit": 20,
+        # Как у qBittorrent по умолчанию (src/base/bittorrent/sessionimpl.cpp, loadLTSettings),
+        # где значение libtorrent 2.1.3 ниже. parse_magnet_uri кладёт каждый &tr= в свой уровень:
+        # без announce_to_all_tiers magnet-ссылка опрашивала бы только первый ответивший трекер.
+        "announce_to_all_tiers": True,
+        "announce_to_all_trackers": False,
+        "file_pool_size": 100,
+        "checking_mem_usage": 32 * 64,  # 32 МиБ блоками по 16 КиБ
+        "active_tracker_limit": -1,
+        "active_dht_limit": -1,
+        "active_lsd_limit": -1,
+        "send_buffer_watermark": 4096 * 1024,
+        "send_buffer_low_watermark": 128 * 1024,
+        "send_buffer_watermark_factor": 100,
+        "rate_limit_ip_overhead": False,
+        # Сколько при выходе ждать ответа трекеров на «остановлен», секунды.
+        "stop_tracker_timeout": 2,
         # TorrentFinished ждёт два alert'а подряд, а категория peer даёт их много: без запаса
         # переполненная очередь молча теряет события.
         "alert_queue_size": 10000,

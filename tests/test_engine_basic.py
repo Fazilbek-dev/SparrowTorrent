@@ -106,6 +106,35 @@ def test_settings_pack_values():
     assert _settings_pack(Settings(listen_port=50000))["out_enc_policy"] == int(lt.enc_policy.enabled)
 
 
+# Значения qBittorrent по умолчанию (src/base/bittorrent/sessionimpl.cpp, loadLTSettings).
+QBT_SPEED_SETTINGS = {
+    "announce_to_all_tiers": True,
+    "announce_to_all_trackers": False,
+    "file_pool_size": 100,
+    "checking_mem_usage": 32 * 64,  # 32 МиБ блоками по 16 КиБ
+    "active_tracker_limit": -1,
+    "active_dht_limit": -1,
+    "active_lsd_limit": -1,
+    "stop_tracker_timeout": 2,
+    "send_buffer_watermark": 4096 * 1024,
+    "send_buffer_low_watermark": 128 * 1024,
+    "send_buffer_watermark_factor": 100,
+    "rate_limit_ip_overhead": False,
+}
+
+
+def test_session_uses_qbittorrent_speed_settings(make_engine):
+    e = make_engine()
+    applied = e._ses.get_settings()
+    assert {k: applied[k] for k in QBT_SPEED_SETTINGS} == QBT_SPEED_SETTINGS
+    # Не ниже qBittorrent и там, где libtorrent 2.1.3 по умолчанию совпадает с ним.
+    assert applied["max_out_request_queue"] >= 1500
+    assert applied["max_queued_disk_bytes"] >= 100 * 1024 * 1024
+    assert applied["connection_speed"] >= 30
+    assert applied["aio_threads"] >= 10
+    assert applied["connections_limit"] >= 500 and applied["unchoke_slots_limit"] >= 20
+
+
 def _st(**kw):
     base = dict(has_metadata=True, flags=int(lt.torrent_flags.auto_managed),
                 state=lt.torrent_status.downloading, errc=lt.error_code())
