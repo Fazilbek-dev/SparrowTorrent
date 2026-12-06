@@ -21,3 +21,12 @@ def test_installer_removes_stale_pyinstaller_files():
     assert rule in lines
     section = next(l for l in reversed(lines[:lines.index(rule)]) if l.startswith("["))
     assert section == "[InstallDelete]"
+
+
+def test_installer_update_mode_waits_for_app_and_restarts_it():
+    text = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig")
+    run = text.split("[Run]")[1].split("[UninstallRun]")[0]
+    assert any("Check: IsUpdate" in l and "nowait" in l for l in run.splitlines())
+    code = text.split("[Code]")[1]
+    assert "function InitializeSetup" in code
+    assert "CheckForMutexes('TorrentClientRunning')" in code

@@ -47,11 +47,46 @@ Name: "{autodesktop}\TorrentClient"; Filename: "{app}\TorrentClient.exe"; Tasks:
 [Run]
 Filename: "{app}\TorrentClient.exe"; Parameters: "--register-associations"; Tasks: associate; Flags: runhidden waituntilterminated
 Filename: "{app}\TorrentClient.exe"; Description: "Запустить TorrentClient"; Flags: nowait postinstall skipifsilent
+; Режим обновления (/UPDATE): после тихой установки запускаем новую версию сами.
+Filename: "{app}\TorrentClient.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{app}\TorrentClient.exe"; Parameters: "--unregister-associations"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAssoc"
 
 [Code]
+// Установщик запущен программой в режиме обновления (ключ /UPDATE).
+function IsUpdate: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/UPDATE') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+// В режиме обновления ждём до 60 с (120 x 500 мс), пока программа не закроется
+// (она держит мьютекс TorrentClientRunning). Не закрылась - установку не начинаем.
+function InitializeSetup: Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  if IsUpdate then
+  begin
+    I := 0;
+    while CheckForMutexes('TorrentClientRunning') and (I < 120) do
+    begin
+      Sleep(500);
+      I := I + 1;
+    end;
+    Result := not CheckForMutexes('TorrentClientRunning');
+  end;
+end;
+
 // Скачанные файлы не удаляются ни при каком ответе. Только настройки и список загрузок.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
