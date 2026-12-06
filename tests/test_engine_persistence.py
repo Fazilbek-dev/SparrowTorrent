@@ -188,3 +188,21 @@ def test_magnet_metadata_is_kept_after_restart(make_engine, tmp_path, payload):
     e.poll()
     assert (_view(e, tid).state, _view(e, tid).progress) == ("seeding", 1.0)
     assert [f.wanted for f in e.files(tid)] == [True, True]
+
+
+def test_parseable_but_invalid_resume_is_skipped_and_renamed(make_engine, tmp_path, payload):
+    other = make_payload(tmp_path / "p2", "Книги")
+    e = make_engine("data")
+    broken = e.add_torrent_file(payload.torrent, str(payload.parent))
+    good = e.add_torrent_file(other.torrent, str(other.parent))
+    e.shutdown()
+    # Сбой внутри имени ключа: bencode остаётся правильным, но без save_path торрент не добавить.
+    path = tmp_path / "data" / "resume" / f"{broken}.resume"
+    data = path.read_bytes()
+    assert b"9:save_path" in data
+    path.write_bytes(data.replace(b"9:save_path", b"9:save_pbth"))
+
+    e2 = make_engine("data")
+    assert [v.tid for v in e2.torrents()] == [good]
+    assert not path.exists()
+    assert (tmp_path / "data" / "resume" / f"{broken}.resume.bad").exists()

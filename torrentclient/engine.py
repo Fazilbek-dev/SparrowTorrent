@@ -310,8 +310,9 @@ class Engine:
         if buf is not None:
             try:
                 params = lt.read_session_params(buf)
-            except RuntimeError as e:
-                log.warning("Состояние сессии повреждено (%s), используется пустое", e)
+            # Как и для .resume: правильный bencode ещё не значит правильные данные.
+            except Exception as e:
+                log.warning("Состояние сессии повреждено (%r), используется пустое", e)
         params.settings = _settings_pack(s) | self._overrides
         return params
 
@@ -325,9 +326,11 @@ class Engine:
                     log.warning("Данные возобновления %s повторяют уже добавленный торрент", name)
                     continue
                 h = self._ses.add_torrent(atp)
-            except RuntimeError as e:
-                log.warning("Данные возобновления %s повреждены (%s), файл переименован в .bad",
-                            name, e)
+            # Не только RuntimeError: сбой внутри имени ключа оставляет bencode правильным,
+            # и тогда add_torrent бросает KeyError (например, «save_path must be set»).
+            except Exception as e:
+                log.warning("Данные возобновления %s повреждены (%r), файл переименован в .bad",
+                            name, e, exc_info=True)
                 try:
                     self._storage.mark_resume_bad(name)
                 except OSError:
