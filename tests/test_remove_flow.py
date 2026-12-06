@@ -173,6 +173,26 @@ def test_recycle_permission_error_retried_once_after_a_second(qtbot, parent, eng
     assert warn == []
 
 
+@pytest.mark.parametrize("how", ["file", "magnet"])
+def test_torrent_readded_before_retry_keeps_its_files(qtbot, parent, engine, seeded, payload,
+                                                      how):
+    tid, folder = seeded
+    recycle, warn = Fake(PermissionError("busy"), None), Warnings()
+    flow = _flow(engine, parent, Asker((True, True)), warn=warn, recycle=recycle)
+    flow.start([tid])
+    _deliver_removed(engine, flow, tid)
+    assert len(recycle.calls) == 1
+    # Within the retry window the same torrent is added again: its files are its own now.
+    # (A magnet without metadata has no file list, so only this check protects them.)
+    if how == "file":
+        assert engine.add_torrent_file(payload.torrent, str(payload.parent)) == tid
+    else:
+        assert engine.add_magnet(f"magnet:?xt=urn:btih:{tid}", str(payload.parent)) == tid
+    qtbot.wait(1300)
+    assert len(recycle.calls) == 1
+    assert folder.is_dir() and warn == []
+
+
 def test_recycle_failing_twice_warns_with_paths(qtbot, parent, engine, seeded):
     tid, folder = seeded
     recycle = Fake(PermissionError("busy"), PermissionError("busy"))

@@ -288,9 +288,7 @@ class RemoveFlow:
         job = self._jobs.pop(tid, None)
         if job is None:
             return
-        if any(v.tid == tid for v in self._engine.torrents()):
-            # Торрент снова в списке: файлы принадлежат ему.
-            log.warning("Торрент %s добавлен снова, его файлы не удаляются", tid)
+        if self._readded(tid):
             return
         for tops, action, failure in (
                 (job.recycle, self._move_to_recycle_bin, "Не удалось переместить в Корзину"),
@@ -304,10 +302,21 @@ class RemoveFlow:
                 if partial:
                     narrowed.append(top)
             if paths:
-                self._attempt(action, paths, failure, narrowed, job.own)
+                self._attempt(tid, action, paths, failure, narrowed, job.own)
 
-    def _attempt(self, action: Callable[[list[str]], None], paths: list[str], failure: str,
-                 narrowed: list[str], own: dict[str, str], retry: bool = True) -> None:
+    def _readded(self, tid: str) -> bool:
+        if any(v.tid == tid for v in self._engine.torrents()):
+            # Торрент снова в списке: файлы принадлежат ему.
+            log.warning("Торрент %s добавлен снова, его файлы не удаляются", tid)
+            return True
+        return False
+
+    def _attempt(self, tid: str, action: Callable[[list[str]], None], paths: list[str],
+                 failure: str, narrowed: list[str], own: dict[str, str],
+                 retry: bool = True) -> None:
+        # Повторно и здесь: к повтору (через RETRY_MS) торрент мог быть добавлен снова.
+        if self._readded(tid):
+            return
         paths = [p for p in paths if os.path.lexists(p)]
         shared = self._shared(paths)
         if shared:
@@ -323,8 +332,8 @@ class RemoveFlow:
             if retry:
                 log.info("Файлы заняты (%s), повтор через %d мс", e, RETRY_MS)
                 QTimer.singleShot(RETRY_MS, self._parent,
-                                  lambda: self._attempt(action, paths, failure, narrowed, own,
-                                                        retry=False))
+                                  lambda: self._attempt(tid, action, paths, failure, narrowed,
+                                                        own, retry=False))
                 return
             self._report(paths, failure, e)
         except OSError as e:
