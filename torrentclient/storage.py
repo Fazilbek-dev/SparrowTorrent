@@ -76,6 +76,11 @@ class Storage:
     def load_all_resume(self) -> list[tuple[str, bytes]]:
         return [(p.stem, p.read_bytes()) for p in sorted(self._resume_dir.glob("*.resume"))]
 
+    def mark_resume_bad(self, tid: str) -> None:
+        """`<tid>.resume` → `<tid>.resume.bad`: при запуске такой файл больше не читается."""
+        path = self._resume_dir / f"{tid}.resume"
+        os.replace(path, path.with_name(path.name + ".bad"))
+
     def save_torrent_file(self, tid: str, data: bytes) -> None:
         atomic_write(self._torrents_dir / f"{tid}.torrent", data)
 

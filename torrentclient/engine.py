@@ -14,12 +14,19 @@
   Поэтому добавление с `start=False` и `pause()` ставят `paused` и снимают `auto_managed`.
 - Методы, принимающие список `tids`, пропускают неизвестные: торрент мог быть удалён между
   выбором в интерфейсе и действием. `files()`, `trackers()`, `peers()` для них возвращают `[]`.
+- Данные возобновления: `save_resume_data()` → `save_resume_data_alert` → `write_resume_data_buf`.
+  Ответ приходит не сразу; если торрент за это время удалён или добавлен заново, ответ
+  выбрасывается (иначе удалённый торрент вернулся бы после перезапуска). Ответ на запрос,
+  сделанный сразу после `prioritize_files`, содержит прежние приоритеты: их заменяют
+  запрошенные из `_pending_prio`. Торрент, восстановленный из данных возобновления, сначала
+  проверяет их (`checking_resume_data`); полной перепроверки файлов при этом нет.
 """
 
 from __future__ import annotations
 
 import logging
 import random
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -42,6 +49,13 @@ _CHECKING = {
     lt.torrent_status.queued_for_checking,
 }
 _COMPLETE = {lt.torrent_status.seeding, lt.torrent_status.finished}
+# flush_disk_cache: в данных возобновления не должно быть кусков, ещё не записанных на диск.
+_SAVE_FLAGS = lt.torrent_handle.save_info_dict | lt.torrent_handle.flush_disk_cache
+
+# Как часто poll() сохраняет данные возобновления изменившихся торрентов, секунды.
+SAVE_INTERVAL = 60.0
+# Сколько при запуске ждать, пока восстановленные торренты проверят данные возобновления, секунды.
+RESTORE_WAIT = 5.0
 
 State = Literal["metadata", "checking", "downloading", "seeding", "paused", "queued", "error"]
 
@@ -267,7 +281,7 @@ class Engine:
         # Переопределения настроек сессии (в тестах — только 127.0.0.1); сохраняются при apply_settings.
         self._overrides = overrides or {}
         self._ensure_port(settings)
-        self._ses = lt.session(_settings_pack(settings) | self._overrides)
+        self._ses = lt.session(self._session_params(settings))
         self._handles: dict[str, lt.torrent_handle] = {}
         # Удалённые через remove(), для которых ещё не пришёл torrent_removed_alert.
         self._removing: set[str] = set()
@@ -284,6 +298,54 @@ class Engine:
         # Докачанные торренты, для которых ждём cache_flushed_alert перед TorrentFinished.
         self._flushing: set[str] = set()
         self._dht_nodes = 0
+        # Число запрошенных у торрента данных возобновления, на которые ещё нет ответа.
+        self._saving: dict[str, int] = {}
+        self._last_save = time.monotonic()
+        self._restore()
+
+    def _session_params(self, s: Settings):
+        """Сохранённое состояние сессии (узлы DHT и т. п.), поверх — текущие настройки."""
+        params = lt.session_params()
+        buf = self._storage.load_session()
+        if buf is not None:
+            try:
+                params = lt.read_session_params(buf)
+            except RuntimeError as e:
+                log.warning("Состояние сессии повреждено (%s), используется пустое", e)
+        params.settings = _settings_pack(s) | self._overrides
+        return params
+
+    def _restore(self) -> None:
+        """Добавляет в сессию торренты из данных возобновления; повреждённые файлы → `.bad`."""
+        restored = []
+        for name, data in self._storage.load_all_resume():
+            try:
+                atp = lt.read_resume_data(data)
+                if self._find(atp.info_hashes) is not None:
+                    log.warning("Данные возобновления %s повторяют уже добавленный торрент", name)
+                    continue
+                h = self._ses.add_torrent(atp)
+            except RuntimeError as e:
+                log.warning("Данные возобновления %s повреждены (%s), файл переименован в .bad",
+                            name, e)
+                try:
+                    self._storage.mark_resume_bad(name)
+                except OSError:
+                    log.exception("Не удалось переименовать %s.resume", name)
+                continue
+            tid = _tid(atp.info_hashes)
+            self._handles[tid] = h
+            restored.append(tid)
+        # Пока торрент проверяет данные возобновления, он показывался бы как «Проверка» с 0 %.
+        deadline = time.monotonic() + RESTORE_WAIT
+        pending = list(restored)
+        while pending and time.monotonic() < deadline:
+            pending = [t for t in pending
+                       if self._handles[t].status().state == lt.torrent_status.checking_resume_data]
+            if pending:
+                time.sleep(0.01)
+        for tid in restored:
+            self._views[tid] = _view(tid, self._handles[tid].status())
 
     def _ensure_port(self, s: Settings) -> None:
         """Порт вне 1024–65535 (0 — «ещё не выбран») заменяется случайным и сохраняется."""
@@ -331,6 +393,8 @@ class Engine:
         self._removing.discard(tid)
         self._handles[tid] = h
         self._views[tid] = _view(tid, h.status())
+        # Сразу, а не через SAVE_INTERVAL: magnet-ссылку без метаданных иначе нечем восстановить.
+        self._save(tid)
         return tid
 
     def _find(self, ih) -> str | None:
@@ -357,6 +421,10 @@ class Engine:
         return list(self._views.values())
 
     def poll(self) -> list[Event]:
+        now = time.monotonic()
+        if now - self._last_save >= SAVE_INTERVAL:
+            self._last_save = now
+            self.save_dirty()
         self._ses.post_torrent_updates()
         self._ses.post_session_stats()
         events: list[Event] = []
@@ -372,11 +440,14 @@ class Engine:
                 tid = next((t for t in _candidate_tids(a.info_hashes) if t in self._removing), None)
                 if tid is not None:
                     self._removing.discard(tid)
-                    # Повторно: данные возобновления, запрошенные до удаления, могли записаться позже.
+                    # Повторно, для надёжности: ответы на запросы данных возобновления
+                    # для удалённого торрента и так не записываются (см. _resume_alert).
                     self._storage.delete_torrent(tid)
                     events.append(TorrentRemoved(tid))
             elif isinstance(a, lt.incoming_connection_alert):
                 self._incoming = True
+            elif isinstance(a, (lt.save_resume_data_alert, lt.save_resume_data_failed_alert)):
+                self._resume_alert(a)
             elif isinstance(a, (lt.state_changed_alert, lt.torrent_finished_alert,
                                 lt.cache_flushed_alert, lt.metadata_received_alert,
                                 lt.torrent_error_alert)):
@@ -409,6 +480,40 @@ class Engine:
                 return [TorrentErrored(tid, a.error.message())]
         return []
 
+    # --- данные возобновления ---
+
+    def save_dirty(self) -> None:
+        """Запрашивает данные возобновления у торрентов, изменившихся с прошлого сохранения."""
+        for tid, h in self._handles.items():
+            if h.need_save_resume_data():
+                self._save(tid)
+
+    def _save(self, tid: str) -> None:
+        self._handles[tid].save_resume_data(_SAVE_FLAGS)
+        self._saving[tid] = self._saving.get(tid, 0) + 1
+
+    def _resume_alert(self, a) -> None:
+        tid = self._tid_of(a.handle)
+        # Ответ для удалённого торрента (или прежней копии добавленного заново) не записывается.
+        if tid is None or self._handles[tid] != a.handle:
+            return
+        left = self._saving.get(tid, 0) - 1
+        if left > 0:
+            self._saving[tid] = left
+        else:
+            self._saving.pop(tid, None)
+        if isinstance(a, lt.save_resume_data_failed_alert):
+            log.warning("Не удалось получить данные возобновления %s: %s", tid, a.message())
+            return
+        params = a.params
+        pending = self._pending_prio.get(tid)
+        if pending is not None:
+            params.file_priorities = pending
+        try:
+            self._storage.save_resume(tid, lt.write_resume_data_buf(params))
+        except OSError:
+            log.exception("Не удалось записать данные возобновления %s", tid)
+
     def _tid_of(self, handle) -> str | None:
         if not handle.is_valid():
             return None
@@ -421,6 +526,7 @@ class Engine:
         self._flushing.discard(tid)
         self._pending_prio.pop(tid, None)
         self._errored.discard(tid)
+        self._saving.pop(tid, None)
 
     # --- управление ---
 
@@ -533,8 +639,31 @@ class Engine:
     def dht_nodes(self) -> int:
         return self._dht_nodes
 
-    def shutdown(self) -> None:
-        """До задачи 5 только закрывает сессию (деструктор libtorrent.session ждёт её остановки)."""
+    def shutdown(self, timeout: float = 10.0) -> None:
+        """Сохраняет данные возобновления всех торрентов и состояние сессии, затем закрывает её.
+
+        Ответов libtorrent ждёт не дольше `timeout` секунд. Повторный вызов ничего не делает.
+        """
+        if self._ses is None:
+            return
+        for tid in self._handles:
+            self._save(tid)
+        deadline = time.monotonic() + timeout
+        while self._saving:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                log.warning("Не дождались данных возобновления: %s", ", ".join(self._saving))
+                break
+            self._ses.wait_for_alert(int(min(left, 0.5) * 1000) + 1)
+            for a in self._ses.pop_alerts():
+                if isinstance(a, (lt.save_resume_data_alert, lt.save_resume_data_failed_alert)):
+                    self._resume_alert(a)
+        try:
+            self._storage.save_session(lt.write_session_params_buf(self._ses.session_state()))
+        except OSError:
+            log.exception("Не удалось записать состояние сессии")
         self._handles.clear()
         self._views.clear()
+        self._saving.clear()
+        # Деструктор libtorrent.session ждёт остановки сессии.
         self._ses = None
