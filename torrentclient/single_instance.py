@@ -20,8 +20,11 @@ _TIMEOUT_MS = 2000
 _MAX_MESSAGE = 1 << 20
 _CLIENT_LIFETIME_MS = 5000
 _ERROR_ALREADY_EXISTS = 183
-# Сколько клиент ждёт, пока основной экземпляр (уже владелец мьютекса) откроет канал.
-_CONNECT_RETRY_SECONDS = 5.0
+# Сколько клиент ждёт, пока основной экземпляр откроет канал. При холодном запуске основной
+# до цикла событий восстанавливает торренты (до engine.RESTORE_WAIT = 5 с) и строит окно.
+_CONNECT_RETRY_SECONDS = 15.0
+# Сколько клиент ждёт своей очереди на отправку (за ним могут стоять другие копии).
+_SEND_LOCK_MS = int((_CONNECT_RETRY_SECONDS + 5) * 1000)
 
 
 def _kernel32():
@@ -170,7 +173,7 @@ class SingleInstance(QObject):
         # по очереди: параллельные соединения к одному каналу Windows ненадёжны.
         k32 = _kernel32()
         lock = k32.CreateMutexW(None, False, "Local\\" + self._name + "-send")
-        acquired = bool(lock) and k32.WaitForSingleObject(lock, 10000) in (0, 0x80)
+        acquired = bool(lock) and k32.WaitForSingleObject(lock, _SEND_LOCK_MS) in (0, 0x80)
         try:
             return self._send_with_retries(reqs)
         finally:

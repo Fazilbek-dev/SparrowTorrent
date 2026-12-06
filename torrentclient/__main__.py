@@ -22,6 +22,9 @@ from torrentclient.winshell import (
 
 log = logging.getLogger("torrentclient")
 
+NOT_RESPONDING = ("TorrentClient уже запущен, но пока не отвечает — возможно, он ещё "
+                  "загружается. Подождите немного и попробуйте снова.")
+
 
 def run_service_command(argv: list[str], classes_key: str = r"Software\Classes") -> int | None:
     """Служебные команды установщика: окно не открывают, единственный экземпляр не трогают."""
@@ -76,11 +79,7 @@ def main() -> int:
             QMessageBox.critical(None, "TorrentClient", single.error)
             return 1
         if not single.send_to_primary(reqs):
-            QMessageBox.critical(
-                None, "TorrentClient",
-                "TorrentClient уже запущен, но не отвечает. "
-                "Закройте его в диспетчере задач и запустите программу снова.",
-            )
+            QMessageBox.warning(None, "TorrentClient", NOT_RESPONDING)
             return 1
         return 0
 

@@ -103,7 +103,27 @@ def test_second_instance_forwards_requests(qtbot, unique_name):
     assert blocker.args == [reqs]
 
 
-def test_send_without_primary_fails(qtbot, unique_name):
+def test_client_waits_for_a_slow_starting_primary(qtbot, unique_name):
+    # Основной экземпляр при холодном запуске до цикла событий тратит до RESTORE_WAIT (5 с)
+    # плюс подготовку: клиент ждёт дольше.
+    reqs = [AddRequest("file", r"C:\Торренты\a.torrent")]
+    proc = run_client(unique_name, "send", json.dumps([asdict(r) for r in reqs]))
+    qtbot.wait(7000)
+    assert proc.poll() is None  # всё ещё ждёт
+    first = SingleInstance(unique_name)
+    with qtbot.waitSignal(first.received, timeout=10000) as blocker:
+        assert first.try_become_primary()
+    assert proc.wait(10) == 0
+    assert blocker.args == [reqs]
+
+
+def test_not_responding_message_is_gentle():
+    from torrentclient.__main__ import NOT_RESPONDING
+    assert "диспетчер" not in NOT_RESPONDING and "попробуйте" in NOT_RESPONDING.lower()
+
+
+def test_send_without_primary_fails(qtbot, unique_name, monkeypatch):
+    monkeypatch.setattr("torrentclient.single_instance._CONNECT_RETRY_SECONDS", 1.0)
     assert SingleInstance(unique_name).send_to_primary([]) is False
 
 
