@@ -50,6 +50,10 @@ Filename: "{app}\TorrentClient.exe"; Description: "Запустить TorrentCli
 ; Режим обновления (/UPDATE): после тихой установки запускаем новую версию сами.
 Filename: "{app}\TorrentClient.exe"; Flags: nowait; Check: IsUpdate
 
+[UninstallDelete]
+; Скачанные обновления (около 40 МБ) не должны оставаться после удаления.
+Type: filesandordirs; Name: "{localappdata}\TorrentClient\update"
+
 [UninstallRun]
 Filename: "{app}\TorrentClient.exe"; Parameters: "--unregister-associations"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAssoc"
 

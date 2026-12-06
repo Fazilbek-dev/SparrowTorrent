@@ -77,6 +77,9 @@ def test_parse_release():
 def test_check_due():
     assert not check_due(False, 0, 10**9)
     assert check_due(True, 0, 86400) and not check_due(True, 1, 86400)
+    # Часы ушли назад: прошлая проверка «в будущем» не блокирует автопроверку.
+    assert check_due(True, 10**9, 10**9 - 5)
+    assert not check_due(False, 10**9, 10**9 - 5)
 
 
 def test_real_public_key_is_set():

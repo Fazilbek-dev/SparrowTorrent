@@ -23,6 +23,19 @@ def test_installer_removes_stale_pyinstaller_files():
     assert section == "[InstallDelete]"
 
 
+def test_uninstall_removes_downloaded_updates():
+    lines = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig").splitlines()
+    rule = 'Type: filesandordirs; Name: "{localappdata}\\TorrentClient\\update"'
+    assert rule in lines
+    section = next(l for l in reversed(lines[:lines.index(rule)]) if l.startswith("["))
+    assert section == "[UninstallDelete]"
+
+
+def test_release_checks_repository_is_public():
+    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
+    assert "gh repo view --json visibility" in text and "'PUBLIC'" in text
+
+
 def test_installer_update_mode_waits_for_app_and_restarts_it():
     text = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig")
     run = text.split("[Run]")[1].split("[UninstallRun]")[0]

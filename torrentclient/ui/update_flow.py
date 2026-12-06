@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 import logging
+import os
 import subprocess
 import threading
 import time
@@ -55,7 +56,10 @@ INSTALLER_SWITCHES = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/UPDATE
 def launch_installer(path: Path) -> None:
     """Запускает установщик отдельно от программы: он дождётся её выхода."""
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    subprocess.Popen([str(path), *INSTALLER_SWITCHES], creationflags=flags, close_fds=True)
+    # Старая программа — PyInstaller: без сброса её _PYI_* унаследует перезапущенная новая.
+    env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
+    subprocess.Popen([str(path), *INSTALLER_SWITCHES], creationflags=flags, close_fds=True,
+                     env=env)
 
 
 def _resets_busy_on_error(method):
@@ -283,7 +287,9 @@ class UpdateController(QObject):
     @Slot(object, object)
     def _on_progressed(self, done: int, total: int) -> None:
         progress = self._progress
-        if progress is None or total <= 0:
+        cancel = self._cancel
+        # После «Отмены» запоздавший сигнал не должен заново показать диалог.
+        if progress is None or total <= 0 or cancel is None or cancel.is_set():
             return
         if progress.maximum() != 100:
             progress.setRange(0, 100)
@@ -359,7 +365,7 @@ class UpdateController(QObject):
 
 def _log_check_error(error: Exception) -> None:
     if isinstance(error, NetworkError):
-        log.warning("Нет связи для проверки обновлений: %s", error)
+        log.warning("Нет связи для проверки обновлений: %s (%r)", error, error.__cause__)
     elif isinstance(error, IntegrityError):
         log.warning("Обновление не прошло проверку подлинности: %s", error)
     else:

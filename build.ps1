@@ -37,8 +37,11 @@ if ($Release) {
     $authorized = ($LASTEXITCODE -eq 0)
     gh release view "v$relVersion" *> $null
     $exists = ($LASTEXITCODE -eq 0)
+    $visibility = (gh repo view --json visibility -q .visibility)
+    $visCode = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if (-not $authorized) { throw 'gh не авторизован или нет сети. Выполните gh auth login и повторите выпуск.' }
+    if ($visCode -ne 0 -or "$visibility".Trim() -ne 'PUBLIC') { throw 'Репозиторий на GitHub не публичный (или не удалось это узнать). Закрытый репозиторий отвечает 404, и программа решит, что обновлений нет. Сделайте репозиторий публичным и повторите выпуск.' }
     if ($exists) { throw "Выпуск v$relVersion уже существует на GitHub. Поднимите версию в torrentclient\__init__.py." }
 
     $changelogText = Get-Content -Raw -Encoding UTF8 'CHANGELOG.md'

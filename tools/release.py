@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-from torrentclient import ed25519, update_key
+from torrentclient import ed25519, update_check, update_key
 
 DEFAULT_KEY = Path.home() / ".torrentclient-release" / "release.key"
 
@@ -26,7 +26,10 @@ def keygen(path: Path) -> bytes:
 
 
 def load_seed(path: Path) -> bytes:
-    return bytes.fromhex(Path(path).read_text(encoding="ascii").strip())
+    seed = bytes.fromhex(Path(path).read_text(encoding="ascii").strip())
+    if len(seed) != 32:
+        raise ValueError("seed must be 32 bytes")
+    return seed
 
 
 def make_manifest(setup: Path, version: str) -> bytes:
@@ -69,12 +72,25 @@ def _cmd_keygen(args) -> int:
 
 
 def _cmd_manifest(args) -> int:
-    seed = load_seed(args.key)
+    try:
+        seed = load_seed(args.key)
+    except (OSError, ValueError):
+        print(f"Не удалось прочитать ключ выпуска {args.key}: файла нет или он повреждён "
+              "(нужны 64 hex-символа). Файлы не записаны.", file=sys.stderr)
+        return 1
     data = make_manifest(args.setup, args.version)
     signature = ed25519.sign(seed, data)
-    if not ed25519.verify(update_key.PUBLIC_KEY, data, signature):
+    # Та же проверка, что сделает установленная программа: подпись, формат, имя файла.
+    try:
+        manifest = update_check.verify_manifest(data, signature, update_key.PUBLIC_KEY)
+    except update_check.IntegrityError:
         print("Ключ не тот: подпись не сходится с открытым ключом из "
               "torrentclient/update_key.py. Файлы не записаны.", file=sys.stderr)
+        return 1
+    if manifest.file != f"TorrentClient-Setup-{args.version}.exe":
+        print(f"Имя установщика {manifest.file} не соответствует версии {args.version}: "
+              f"ожидалось TorrentClient-Setup-{args.version}.exe. Файлы не записаны.",
+              file=sys.stderr)
         return 1
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

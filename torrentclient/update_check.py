@@ -120,4 +120,5 @@ def verify_manifest(data: bytes, signature: bytes, public: bytes) -> Manifest:
 
 
 def check_due(enabled: bool, last_check: int, now: int) -> bool:
-    return enabled and now - last_check >= CHECK_INTERVAL
+    # Часы переведены назад (last_check в будущем): проверка не должна застревать.
+    return bool(enabled) and (now < last_check or now - last_check >= CHECK_INTERVAL)

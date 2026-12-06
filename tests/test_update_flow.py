@@ -113,6 +113,15 @@ def test_manual_check_up_to_date(qtbot):
     assert not h.asked
 
 
+def test_network_error_log_includes_cause(caplog):
+    cause = OSError("certificate verify failed")
+    error = NetworkError("Нет связи с сервером")
+    error.__cause__ = cause
+    with caplog.at_level("WARNING", logger=update_flow.log.name):
+        update_flow._log_check_error(error)
+    assert "certificate verify failed" in caplog.text
+
+
 def test_manual_check_network_error(qtbot):
     h = Harness(qtbot, check=_raise(NetworkError("нет сети")))
     states = []
@@ -213,6 +222,28 @@ def test_cancel_download_is_silent(qtbot):
     h.wait_idle()
     assert not h.messages
     assert not h.log
+
+
+def test_late_progress_after_cancel_does_not_reshow_dialog(qtbot):
+    started = threading.Event()
+
+    def download(update, dest, *, progress, cancelled):
+        started.set()
+        while not cancelled():
+            threading.Event().wait(0.01)
+        raise update_flow.UpdateCancelled("отмена")
+
+    h = Harness(qtbot, check=lambda current: UPDATE, download=download, answer=True)
+    h.ctl.check_now()
+    qtbot.waitUntil(started.is_set, timeout=3000)
+    qtbot.waitUntil(lambda: bool(h.window.findChildren(QProgressDialog)), timeout=3000)
+    [dialog] = h.window.findChildren(QProgressDialog)
+    [button] = dialog.findChildren(QPushButton)
+    button.click()
+    h.ctl._on_progressed(50, 100)  # запоздавший сигнал из потока загрузки
+    assert not dialog.isVisible()
+    assert dialog.value() != 50
+    h.wait_idle()
 
 
 def test_cancel_after_last_chunk_does_not_launch(qtbot):
@@ -479,4 +510,6 @@ def test_launch_installer_switches(monkeypatch):
                      "/UPDATE"],)
     sp = update_flow.subprocess
     flags = sp.DETACHED_PROCESS | sp.CREATE_NEW_PROCESS_GROUP
+    env = kw.pop("env")
+    assert env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert kw == {"creationflags": flags, "close_fds": True}
