@@ -1,10 +1,39 @@
 ﻿# Сборка TorrentClient: папка программы (PyInstaller) и установщик (Inno Setup).
 # Запуск из корня репозитория: powershell -File build.ps1
 # Ключ -NoInstaller собирает только папку dist\TorrentClient.
-param([switch]$NoInstaller)
+# Ключ -Release после сборки подписывает манифест и (после вашего «y») публикует выпуск на GitHub.
+param([switch]$NoInstaller, [switch]$Release)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+
+$python = '.venv\Scripts\python.exe'
+
+# --- Проверки перед выпуском (до сборки) ---
+if ($Release) {
+    if ($NoInstaller) { throw 'Ключи -Release и -NoInstaller несовместимы: для выпуска нужен установщик.' }
+    if (-not (Test-Path $python)) { throw 'Не найден .venv\Scripts\python.exe. Создайте окружение (см. README.md, раздел «Для разработки»).' }
+    if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'Не найден gh (GitHub CLI). Установите его и выполните gh auth login.' }
+
+    $dirty = git status --porcelain
+    if ($LASTEXITCODE -ne 0) { throw "git status завершился с ошибкой (код $LASTEXITCODE)." }
+    if ($dirty) { throw 'В рабочей папке есть незакоммиченные изменения. Закоммитьте их и повторите выпуск.' }
+
+    $relMatch = Select-String -Path 'torrentclient\__init__.py' -Pattern '__version__\s*=\s*"([^"]+)"'
+    if (-not $relMatch) { throw 'Не удалось прочитать __version__ из torrentclient\__init__.py.' }
+    $relVersion = $relMatch.Matches[0].Groups[1].Value
+
+    $ErrorActionPreference = 'Continue'  # gh пишет в stderr, если выпуска нет
+    gh release view "v$relVersion" *> $null
+    $exists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = 'Stop'
+    if ($exists) { throw "Выпуск v$relVersion уже существует на GitHub. Поднимите версию в torrentclient\__init__.py." }
+
+    $changelogText = Get-Content -Raw -Encoding UTF8 'CHANGELOG.md'
+    if ($changelogText -notmatch "(?m)^## $([regex]::Escape($relVersion))\s*$") {
+        throw "В CHANGELOG.md нет раздела «## $relVersion». Допишите его и закоммитьте."
+    }
+}
 
 # --- Программа ---
 $pyinstaller = '.venv\Scripts\pyinstaller.exe'
@@ -48,3 +77,29 @@ $version = $match.Matches[0].Groups[1].Value
 & $iscc "/DAppVersion=$version" installer\TorrentClient.iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC завершился с ошибкой (код $LASTEXITCODE)." }
 Write-Host "Установщик готов: dist\TorrentClient-Setup-$version.exe"
+
+# --- Выпуск ---
+if (-not $Release) { return }
+
+$setup = "dist\TorrentClient-Setup-$version.exe"
+if (-not (Test-Path $setup)) { throw "Не найден $setup." }
+
+& $python -m tools.release manifest --setup $setup --version $version --out dist
+if ($LASTEXITCODE -ne 0) { throw "Не удалось создать манифест обновления (код $LASTEXITCODE)." }
+
+$env:PYTHONIOENCODING = 'utf-8'
+$notes = & $python -m tools.release notes --version $version --changelog CHANGELOG.md
+if ($LASTEXITCODE -ne 0) { throw "Не удалось получить заметки о выпуске (код $LASTEXITCODE)." }
+$notesFile = Join-Path (Get-Location) 'dist\release-notes.md'
+[System.IO.File]::WriteAllText($notesFile, (($notes | ForEach-Object { [string]$_ }) -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "Заметки о выпуске: dist\release-notes.md"
+
+$answer = Read-Host "Опубликовать выпуск v$version на GitHub? (y/n)"
+if ($answer -ne 'y') {
+    Write-Host 'Публикация отменена. Файлы выпуска остались в папке dist.'
+    return
+}
+
+gh release create "v$version" $setup dist\update.json dist\update.json.sig --title "TorrentClient $version" --notes-file dist\release-notes.md
+if ($LASTEXITCODE -ne 0) { throw "gh release create завершился с ошибкой (код $LASTEXITCODE)." }
+Write-Host "Выпуск v$version опубликован."

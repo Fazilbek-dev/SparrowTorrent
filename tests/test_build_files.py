@@ -30,3 +30,20 @@ def test_installer_update_mode_waits_for_app_and_restarts_it():
     code = text.split("[Code]")[1]
     assert "function InitializeSetup" in code
     assert "CheckForMutexes('TorrentClientRunning')" in code
+
+
+def test_release_switch_and_commands_in_build_script():
+    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
+    assert "param(" in text and "[switch]$Release" in text
+    assert "gh release create" in text
+    assert "tools.release manifest" in text
+
+
+def test_changelog_has_current_version_section():
+    from tools.release import changelog_section
+    from torrentclient import __version__
+
+    assert __version__ == "0.2.0"
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## 0.2.0" in text
+    assert changelog_section(text, "0.2.0")
