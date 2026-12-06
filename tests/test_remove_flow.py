@@ -1,7 +1,10 @@
+import _winapi
 import gc
 import os
+import shutil
 import time
 
+import libtorrent as lt
 import pytest
 from PySide6.QtWidgets import QWidget
 
@@ -42,6 +45,14 @@ class Fake:
         outcome = self.outcomes.pop(0) if self.outcomes else None
         if outcome is not None:
             raise outcome
+
+
+def _make_dir_link(target, link):
+    """A directory symlink, or a junction when symlinks need privileges."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+    except OSError:
+        _winapi.CreateJunction(str(target), str(link))
 
 
 class Warnings(list):
@@ -227,11 +238,7 @@ def test_delete_permanently_removes_a_link_not_its_target(tmp_path):
     target.mkdir()
     (target / "keep.bin").write_bytes(b"k")
     link = tmp_path / "link"
-    try:
-        os.symlink(target, link, target_is_directory=True)
-    except OSError:
-        import _winapi
-        _winapi.CreateJunction(str(target), str(link))
+    _make_dir_link(target, link)
     remove_flow.delete_permanently([str(link)])
     assert not os.path.lexists(link)
     assert (target / "keep.bin").exists()
@@ -308,3 +315,113 @@ def test_default_warn_does_not_block(qtbot, parent):
     [box] = parent.findChildren(QMessageBox)
     assert box.isVisible() and box.text() == "Не удалось переместить в Корзину"
     box.close()
+
+
+# --- Only the torrent's own files are deleted (review fix) ---
+
+
+def make_nested_payload(root, name="Альбом"):
+    """`root/src/<name>/CD1/a.bin`, `CD2/sub/b.bin` and `root/<name>.torrent`."""
+    folder = root / "src" / name
+    (folder / "CD1").mkdir(parents=True)
+    (folder / "CD2" / "sub").mkdir(parents=True)
+    (folder / "CD1" / "a.bin").write_bytes(os.urandom(64 * 1024))
+    (folder / "CD2" / "sub" / "b.bin").write_bytes(os.urandom(32 * 1024))
+    ct = lt.create_torrent(lt.list_files(str(folder)))
+    lt.set_piece_hashes(ct, str(folder.parent))
+    torrent = root / f"{name}.torrent"
+    torrent.write_bytes(lt.bencode(ct.generate()))
+    return str(torrent), folder
+
+
+def _removing_fake(*outcomes):
+    """A recycle/delete fake that really removes the given files (to see folder cleanup)."""
+    fake = Fake(*outcomes)
+    record = fake.__call__
+
+    def call(paths):
+        record(paths)
+        for p in paths:
+            os.remove(p)
+    return call, fake
+
+
+def test_folder_with_foreign_file_recycles_only_torrent_files(parent, engine, seeded):
+    tid, folder = seeded
+    foreign = folder / "мои заметки.txt"
+    foreign.write_text("не из торрента", encoding="utf-8")
+    recycle, warn = Fake(), Warnings()
+    flow = _flow(engine, parent, Asker((True, True)), warn=warn, recycle=recycle)
+    flow.start([tid])
+    _deliver_removed(engine, flow, tid)
+    assert recycle.calls == [[str(folder / "серия 1.bin"), str(folder / "серия 2.bin")]]
+    assert foreign.exists() and folder.is_dir()
+    assert warn == []
+
+
+def test_folder_with_only_torrent_files_recycled_as_a_unit(parent, engine, seeded):
+    tid, folder = seeded
+    (folder / "пустая").mkdir()  # empty folders do not count as foreign content
+    recycle = Fake()
+    flow = _flow(engine, parent, Asker((True, True)), recycle=recycle)
+    flow.start([tid])
+    _deliver_removed(engine, flow, tid)
+    assert recycle.calls == [[str(folder)]]
+
+
+def test_no_recycle_bin_deletes_only_torrent_files_and_says_so(parent, engine, seeded):
+    tid, folder = seeded
+    foreign = folder / "чужой.bin"
+    foreign.write_bytes(b"x")
+    ask, recycle, warn = Asker((True, True), (True, False)), Fake(), Warnings()
+    flow = RemoveFlow(engine, parent, ask=ask, warn=warn, has_recycle_bin=lambda p: False,
+                      move_to_recycle_bin=recycle)  # the real delete_permanently
+    flow.start([tid])
+    details = ask.calls[1]["details"]
+    assert str(folder) in details and "2 файла торрента" in details
+    _deliver_removed(engine, flow, tid)
+    assert foreign.exists() and folder.is_dir()
+    assert not (folder / "серия 1.bin").exists() and not (folder / "серия 2.bin").exists()
+    assert recycle.calls == [] and warn == []
+
+
+def test_no_recycle_bin_whole_folder_is_named_as_a_folder(parent, engine, seeded):
+    tid, folder = seeded
+    ask = Asker((True, True), (False, False))
+    _flow(engine, parent, ask, bin_=False).start([tid])
+    assert ask.calls[1]["details"] == str(folder)
+
+
+def test_nested_folders_emptied_by_deletion_are_removed(parent, engine, tmp_path):
+    torrent, folder = make_nested_payload(tmp_path)
+    tid = engine.add_torrent_file(torrent, str(folder.parent))
+    foreign = folder / "CD1" / "чужой.txt"
+    foreign.write_text("x", encoding="utf-8")
+    unrelated_empty = folder / "пустая чужая"
+    unrelated_empty.mkdir()
+    recycle, fake = _removing_fake()
+    flow = _flow(engine, parent, Asker((True, True)), recycle=recycle)
+    flow.start([tid])
+    _deliver_removed(engine, flow, tid)
+    assert fake.calls == [[str(folder / "CD1" / "a.bin"), str(folder / "CD2" / "sub" / "b.bin")]]
+    assert not (folder / "CD2").exists()  # sub, then CD2 became empty
+    assert foreign.exists() and (folder / "CD1").is_dir() and folder.is_dir()
+    assert unrelated_empty.is_dir()  # not the torrent's folder: left alone
+
+
+def test_torrent_files_behind_a_link_are_not_deleted(parent, engine, tmp_path):
+    torrent, folder = make_nested_payload(tmp_path)
+    tid = engine.add_torrent_file(torrent, str(folder.parent), start=False)
+    (folder / "CD1" / "чужой.txt").write_text("x", encoding="utf-8")
+    recycle, fake = _removing_fake()
+    flow = _flow(engine, parent, Asker((True, True)), recycle=recycle)
+    flow.start([tid])
+    # Before deletion, CD2 is swapped for a link to another folder with a same-named file.
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "sub").mkdir(parents=True)
+    (elsewhere / "sub" / "b.bin").write_bytes(b"keep")
+    shutil.rmtree(folder / "CD2")
+    _make_dir_link(elsewhere, folder / "CD2")
+    _deliver_removed(engine, flow, tid)
+    assert fake.calls == [[str(folder / "CD1" / "a.bin")]]
+    assert (elsewhere / "sub" / "b.bin").read_bytes() == b"keep"

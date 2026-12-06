@@ -610,6 +610,17 @@ class Engine:
                                 prio[i] > 0))
         return out
 
+    def file_paths(self, tid: str) -> list[str]:
+        """Абсолютные пути обычных файлов торрента (без pad-файлов) — для удаления только своих
+        файлов. Пусто для неизвестного tid и для торрента без метаданных."""
+        h = self._handles.get(tid)
+        ti = h.torrent_file() if h is not None else None
+        if ti is None:
+            return []
+        layout = ti.layout()
+        save_path = h.status().save_path
+        return [str(Path(save_path) / layout.file_path(i)) for i in _regular_files(layout)]
+
     def set_wanted(self, tid: str, wanted: list[bool]) -> None:
         """Приоритет 4 для нужных файлов, 0 для ненужных. Без метаданных ничего не делает."""
         h = self._handles.get(tid)

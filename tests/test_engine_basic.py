@@ -124,3 +124,13 @@ def test_state_mapping():
     assert _state(_st(state=lt.torrent_status.finished)) == "seeding"
     assert _state(_st(state=lt.torrent_status.seeding)) == "seeding"
     assert _state(_st()) == "downloading"
+
+
+def test_file_paths_are_absolute_real_files(make_engine, tmp_path, payload):
+    e = make_engine()
+    tid = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    folder = tmp_path / "dl" / "Сериал S01"
+    assert e.file_paths(tid) == [str(folder / "серия 1.bin"), str(folder / "серия 2.bin")]
+    magnet = e.add_magnet("magnet:?xt=urn:btih:" + "ab" * 20, str(tmp_path / "dl"), start=False)
+    assert e.file_paths(magnet) == []  # no metadata yet
+    assert e.file_paths("0" * 40) == []
