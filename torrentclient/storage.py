@@ -74,7 +74,16 @@ class Storage:
         atomic_write(self._resume_dir / f"{tid}.resume", data)
 
     def load_all_resume(self) -> list[tuple[str, bytes]]:
-        return [(p.stem, p.read_bytes()) for p in sorted(self._resume_dir.glob("*.resume"))]
+        """Содержимое всех `.resume`. Нечитаемый файл (занят, нет доступа) пропускается и не
+        переименовывается: он не повреждён и прочитается при следующем запуске."""
+        out = []
+        for p in sorted(self._resume_dir.glob("*.resume")):
+            try:
+                out.append((p.stem, p.read_bytes()))
+            except OSError as e:
+                log.warning("Не удалось прочитать данные возобновления %s (%s), пропущены",
+                            p.stem, e)
+        return out
 
     def mark_resume_bad(self, tid: str) -> None:
         """`<tid>.resume` → `<tid>.resume.bad`: при запуске такой файл больше не читается."""
@@ -92,5 +101,12 @@ class Storage:
         atomic_write(self.root / "session.dat", data)
 
     def load_session(self) -> bytes | None:
+        """Состояние сессии; None, если файла нет или его не удалось прочитать."""
         path = self.root / "session.dat"
-        return path.read_bytes() if path.exists() else None
+        if not path.exists():
+            return None
+        try:
+            return path.read_bytes()
+        except OSError as e:
+            log.warning("Не удалось прочитать session.dat (%s), используется пустое состояние", e)
+            return None

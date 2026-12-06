@@ -112,6 +112,42 @@ def test_corrupt_resume_is_skipped_and_renamed(make_engine, tmp_path, payload, c
     assert any("d" * 40 in r.getMessage() for r in caplog.records)
 
 
+def _unreadable(monkeypatch, *names):
+    """Path.read_bytes бросает PermissionError для файлов с этими именами (как занятый файл)."""
+    real = Path.read_bytes
+
+    def read_bytes(self):
+        if self.name in names:
+            raise PermissionError(13, "Отказано в доступе", str(self))
+        return real(self)
+    monkeypatch.setattr(Path, "read_bytes", read_bytes)
+
+
+def test_unreadable_resume_and_session_do_not_stop_startup(make_engine, tmp_path, payload,
+                                                           monkeypatch, caplog):
+    other = make_payload(tmp_path / "p2", "Книги")
+    e = make_engine("data")
+    locked = e.add_torrent_file(payload.torrent, str(payload.parent))
+    good = e.add_torrent_file(other.torrent, str(other.parent))
+    e.shutdown()
+    assert (tmp_path / "data" / "session.dat").exists()
+    _unreadable(monkeypatch, f"{locked}.resume", "session.dat")
+
+    with caplog.at_level(logging.WARNING):
+        e2 = make_engine("data")
+    assert [v.tid for v in e2.torrents()] == [good]
+    # Нечитаемый файл не испорчен: он не переименовывается и прочитается в следующий раз.
+    assert (tmp_path / "data" / "resume" / f"{locked}.resume").exists()
+    assert not (tmp_path / "data" / "resume" / f"{locked}.resume.bad").exists()
+    assert any(locked in r.getMessage() for r in caplog.records)
+    assert any("session.dat" in r.getMessage() for r in caplog.records)
+    e2.shutdown()
+
+    monkeypatch.undo()
+    e3 = make_engine("data")
+    assert sorted(v.tid for v in e3.torrents()) == sorted([locked, good])
+
+
 def test_magnet_without_metadata_survives_restart(make_engine, tmp_path):
     e = make_engine("data")
     tid = e.add_magnet(f"magnet:?xt=urn:btih:{MAGNET_HASH}&dn=x", str(tmp_path / "dl"))
