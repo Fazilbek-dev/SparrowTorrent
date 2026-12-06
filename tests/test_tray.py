@@ -178,3 +178,47 @@ def test_speed_limit_menu_includes_custom_current_value(qtbot, make_window):
 
 def test_tray_is_a_class_with_icon():
     assert Tray.__name__ == "Tray"
+
+
+def test_close_accepted_while_saving_session(qtbot, make_window, quits, monkeypatch):
+    from PySide6.QtGui import QGuiApplication
+    w = make_window(close_to_tray=True)
+    w.tray.available = True
+    w.show()
+    monkeypatch.setattr(QGuiApplication, "isSavingSession", lambda self: True)
+    assert w.close()
+    assert not quits
+
+
+def test_exit_with_modal_dialog_open_does_not_quit(qtbot, make_window, quits, monkeypatch):
+    w = make_window()
+    raised = []
+
+    class Modal:
+        def raise_(self):
+            raised.append("raise")
+
+        def activateWindow(self):
+            raised.append("activate")
+
+    monkeypatch.setattr(QApplication, "activeModalWidget", staticmethod(lambda: Modal()))
+    # real windows accept the stub only through bring_to_front, which does not use it
+    w.hide()
+    w.tray.exit_action.trigger()
+    assert not quits
+    assert w.isVisible()
+    assert raised == ["raise", "activate"]
+
+
+def test_about_to_quit_shuts_engine_down_once(qtbot, make_window, engine):
+    from torrentclient.__main__ import connect_shutdown
+    w = make_window()
+    app = QApplication.instance()
+    calls = []
+    real = engine.shutdown
+    engine.shutdown = lambda *a, **k: (calls.append(1), real(*a, **k))
+    connect_shutdown(app, w, engine)
+    app.aboutToQuit.emit()
+    assert calls == [1] and not w.timer.isActive()
+    engine.shutdown()  # the finally in main(): no-op, no error
+    assert engine._ses is None

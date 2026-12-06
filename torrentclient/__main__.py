@@ -49,6 +49,16 @@ def _install_excepthook() -> None:
     sys.excepthook = hook
 
 
+def connect_shutdown(app, window, engine) -> None:
+    """Закрытие сессии и по aboutToQuit: при выходе из Windows процесс могут убить, не дав
+    main() дойти до finally. Engine.shutdown повторно ничего не делает."""
+    def on_quit() -> None:
+        window.timer.stop()
+        engine.shutdown()
+
+    app.aboutToQuit.connect(on_quit)
+
+
 def main() -> int:
     code = run_service_command(sys.argv)
     if code is not None:
@@ -84,6 +94,7 @@ def main() -> int:
         window = MainWindow(engine, storage, settings)
         # Повторный запуск (с аргументами или без) выводит окно на передний план.
         single.received.connect(window.activate_and_handle)
+        connect_shutdown(app, window, engine)
         window.show()
         if reqs:
             window.handle_requests(reqs)

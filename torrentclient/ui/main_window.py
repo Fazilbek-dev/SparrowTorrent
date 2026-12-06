@@ -356,11 +356,22 @@ class MainWindow(QMainWindow):
         return menu
 
     def quit_app(self) -> None:
+        modal = QApplication.activeModalWidget()
+        if modal is not None:
+            # Выход из-под открытого диалога потерял бы его содержимое (отказ от настроек).
+            self.bring_to_front()
+            modal.raise_()
+            modal.activateWindow()
+            return
         self._quitting = True
         QApplication.quit()
 
     def closeEvent(self, event) -> None:
-        if (self._settings.close_to_tray and self.tray.available and not self._quitting):
+        if QGuiApplication.instance().isSavingSession():
+            # Конец сеанса Windows: отказ закрыться отменил бы выход из системы.
+            event.accept()
+            return
+        if self._settings.close_to_tray and self.tray.available and not self._quitting:
             event.ignore()
             self.hide()
             return
