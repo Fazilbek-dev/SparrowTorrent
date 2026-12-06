@@ -87,10 +87,14 @@ def _cmd_manifest(args) -> int:
 def _cmd_notes(args) -> int:
     text = Path(args.changelog).read_text(encoding="utf-8")
     try:
-        print(changelog_section(text, args.version))
+        section = changelog_section(text, args.version)
     except KeyError:
         print(f"В {args.changelog} нет раздела для версии {args.version}.", file=sys.stderr)
         return 1
+    if args.out:
+        Path(args.out).write_bytes(section.encode("utf-8"))
+    else:
+        print(section)
     return 0
 
 
@@ -112,6 +116,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("notes", help="напечатать раздел CHANGELOG")
     p.add_argument("--version", required=True)
     p.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
+    p.add_argument("--out", type=Path, help="записать в файл (UTF-8 без BOM) вместо вывода на экран")
     p.set_defaults(func=_cmd_notes)
 
     args = parser.parse_args(argv)

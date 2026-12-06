@@ -19,14 +19,26 @@ if ($Release) {
     if ($LASTEXITCODE -ne 0) { throw "git status завершился с ошибкой (код $LASTEXITCODE)." }
     if ($dirty) { throw 'В рабочей папке есть незакоммиченные изменения. Закоммитьте их и повторите выпуск.' }
 
+    $headSha = (git rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось определить текущий коммит (git rev-parse HEAD).' }
+    $ErrorActionPreference = 'Continue'  # git пишет в stderr, если нет удалённой ветки
+    $upstreamSha = (git rev-parse '@{u}' 2>$null)
+    $upstreamCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($upstreamCode -ne 0 -or -not $upstreamSha) { throw 'У текущей ветки нет удалённой ветки. Сначала отправьте коммит на GitHub (git push -u origin <ветка>).' }
+    if ($headSha -ne $upstreamSha.Trim()) { throw 'Сначала отправьте коммит на GitHub (git push): текущий коммит не совпадает с удалённым.' }
+
     $relMatch = Select-String -Path 'torrentclient\__init__.py' -Pattern '__version__\s*=\s*"([^"]+)"'
     if (-not $relMatch) { throw 'Не удалось прочитать __version__ из torrentclient\__init__.py.' }
     $relVersion = $relMatch.Matches[0].Groups[1].Value
 
     $ErrorActionPreference = 'Continue'  # gh пишет в stderr, если выпуска нет
+    gh auth status *> $null
+    $authorized = ($LASTEXITCODE -eq 0)
     gh release view "v$relVersion" *> $null
     $exists = ($LASTEXITCODE -eq 0)
     $ErrorActionPreference = 'Stop'
+    if (-not $authorized) { throw 'gh не авторизован или нет сети. Выполните gh auth login и повторите выпуск.' }
     if ($exists) { throw "Выпуск v$relVersion уже существует на GitHub. Поднимите версию в torrentclient\__init__.py." }
 
     $changelogText = Get-Content -Raw -Encoding UTF8 'CHANGELOG.md'
@@ -87,11 +99,8 @@ if (-not (Test-Path $setup)) { throw "Не найден $setup." }
 & $python -m tools.release manifest --setup $setup --version $version --out dist
 if ($LASTEXITCODE -ne 0) { throw "Не удалось создать манифест обновления (код $LASTEXITCODE)." }
 
-$env:PYTHONIOENCODING = 'utf-8'
-$notes = & $python -m tools.release notes --version $version --changelog CHANGELOG.md
+& $python -m tools.release notes --version $version --changelog CHANGELOG.md --out dist\release-notes.md
 if ($LASTEXITCODE -ne 0) { throw "Не удалось получить заметки о выпуске (код $LASTEXITCODE)." }
-$notesFile = Join-Path (Get-Location) 'dist\release-notes.md'
-[System.IO.File]::WriteAllText($notesFile, (($notes | ForEach-Object { [string]$_ }) -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Заметки о выпуске: dist\release-notes.md"
 
 $answer = Read-Host "Опубликовать выпуск v$version на GitHub? (y/n)"
@@ -100,6 +109,6 @@ if ($answer -ne 'y') {
     return
 }
 
-gh release create "v$version" $setup dist\update.json dist\update.json.sig --title "TorrentClient $version" --notes-file dist\release-notes.md
+gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig --title "TorrentClient $version" --notes-file dist\release-notes.md
 if ($LASTEXITCODE -ne 0) { throw "gh release create завершился с ошибкой (код $LASTEXITCODE)." }
 Write-Host "Выпуск v$version опубликован."
