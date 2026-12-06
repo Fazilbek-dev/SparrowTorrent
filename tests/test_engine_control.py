@@ -63,6 +63,32 @@ def test_remove_returns_top_level_paths_and_emits_event(make_engine, tmp_path, p
     assert (dl / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
 
 
+def test_remove_includes_part_file_of_deselected_files(make_engine, tmp_path):
+    # Без pad-файлов кусок на границе принадлежит и ненужному файлу: libtorrent кладёт
+    # его часть в `.<хеш>.parts` в папке сохранения.
+    payload = make_payload(tmp_path / "p", v1_only=True)
+    seed, leech = make_engine("s"), make_engine("l")
+    tid = seed.add_torrent_file(payload.torrent, str(payload.parent))
+    dl = tmp_path / "dl"
+    leech.add_torrent_file(payload.torrent, str(dl), wanted=[True, False])
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: TorrentFinished(tid, "Сериал S01") in events, leech, seed, events=events)
+    parts = dl / f".{tid}.parts"
+    assert parts.is_file()
+    assert leech.remove([tid]) == {tid: [str(dl / "Сериал S01"), str(parts)]}
+
+
+def test_remove_skips_missing_or_non_file_part_path(make_engine, tmp_path, payload):
+    e = make_engine()
+    dl = tmp_path / "dl"
+    tid = e.add_torrent_file(payload.torrent, str(dl), start=False)
+    other = e.add_torrent_file(make_payload(tmp_path / "p2", "Книги").torrent, str(dl),
+                               start=False)
+    (dl / f".{other}.parts").mkdir(parents=True)  # папка, а не файл: не наша
+    assert e.remove([tid, other]) == {tid: [str(dl / "Сериал S01")], other: [str(dl / "Книги")]}
+
+
 def test_file_error_on_remove_loses_no_torrent_and_no_event(make_engine, tmp_path, payload,
                                                             monkeypatch):
     other = make_payload(tmp_path / "p2", "Книги")

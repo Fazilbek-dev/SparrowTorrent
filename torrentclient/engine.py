@@ -586,7 +586,8 @@ class Engine:
     def remove(self, tids: list[str]) -> dict[str, list[str]]:
         """Убирает торренты из сессии; файлы на диске остаются.
 
-        Возвращает для каждого tid пути верхнего уровня на диске (для удаления в Корзину).
+        Возвращает для каждого tid пути верхнего уровня на диске (для удаления в Корзину),
+        включая файл частей `.<tid>.parts`, если он есть.
         Из списка торрент пропадает сразу, `TorrentRemoved` выдаёт `poll()`.
         """
         out = {}
@@ -595,7 +596,13 @@ class Engine:
             if h is None:
                 continue
             ti = h.torrent_file()
-            out[tid] = _top_level_paths(h.status().save_path, ti.layout()) if ti is not None else []
+            save_path = h.status().save_path
+            out[tid] = _top_level_paths(save_path, ti.layout()) if ti is not None else []
+            # Куски, общие с невыбранными файлами, libtorrent хранит в `.<хеш>.parts` в папке
+            # сохранения: этот файл тоже принадлежит торренту.
+            parts = Path(save_path) / f".{tid}.parts"
+            if parts.is_file() and not parts.is_symlink():
+                out[tid].append(str(parts))
             self._forget(tid)
             self._removing.add(tid)
             self._ses.remove_torrent(h)

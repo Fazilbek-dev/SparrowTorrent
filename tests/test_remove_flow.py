@@ -148,6 +148,18 @@ def test_remove_with_files_waits_for_event_then_recycles(parent, engine, seeded)
     assert warn == []
 
 
+def test_part_file_is_recycled_with_the_torrent(parent, engine, seeded):
+    tid, folder = seeded
+    parts = folder.parent / f".{tid}.parts"  # части невыбранных файлов (см. Engine.remove)
+    parts.write_bytes(b"p")
+    recycle, warn = Fake(), Warnings()
+    flow = _flow(engine, parent, Asker((True, True)), warn=warn, recycle=recycle)
+    flow.start([tid])
+    _deliver_removed(engine, flow, tid)
+    assert recycle.calls == [[str(folder), str(parts)]]
+    assert warn == []
+
+
 def test_recycle_permission_error_retried_once_after_a_second(qtbot, parent, engine, seeded):
     tid, folder = seeded
     recycle, warn = Fake(PermissionError("busy"), None), Warnings()

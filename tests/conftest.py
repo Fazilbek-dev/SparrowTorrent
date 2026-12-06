@@ -31,15 +31,20 @@ class Payload:
     file1_bytes: bytes
 
 
-def make_payload(root: Path, name: str = "Сериал S01", trackers: tuple[str, ...] = ()) -> Payload:
-    """Папка `root/src/<name>` с двумя файлами (300 и 200 КиБ) и `root/<name>.torrent` для неё."""
+def make_payload(root: Path, name: str = "Сериал S01", trackers: tuple[str, ...] = (),
+                 v1_only: bool = False) -> Payload:
+    """Папка `root/src/<name>` с двумя файлами (300 и 200 КиБ) и `root/<name>.torrent` для неё.
+
+    `v1_only`: без pad-файлов, поэтому кусок на границе файлов принадлежит обоим.
+    """
     parent = root / "src"
     folder = parent / name
     folder.mkdir(parents=True)
     file1 = os.urandom(300 * 1024)
     (folder / "серия 1.bin").write_bytes(file1)
     (folder / "серия 2.bin").write_bytes(os.urandom(200 * 1024))
-    ct = lt.create_torrent(lt.list_files(str(folder)))
+    fs = lt.list_files(str(folder))
+    ct = lt.create_torrent(fs, 0, lt.create_torrent.v1_only) if v1_only else lt.create_torrent(fs)
     for url in trackers:
         ct.add_tracker(url)
     lt.set_piece_hashes(ct, str(parent))
