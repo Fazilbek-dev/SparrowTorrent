@@ -45,7 +45,7 @@ pytest-qt 4.5.0, PyInstaller 6.22.3, Inno Setup 6 (только для сбор�
 
 ---
 
-### Задача 1: каркас проекта, форматирование, разбор аргументов, тест «нет сети»
+### Task 1 (Задача 1): каркас проекта, форматирование, разбор аргументов, тест «нет сети»
 
 **Файлы:**
 - Создать: `pyproject.toml`, `requirements.txt`, `requirements-dev.txt`, `.gitignore`, `torrentclient/__init__.py`, `torrentclient/ui/__init__.py`, `torrentclient/ui/formatting.py`, `torrentclient/args.py`
@@ -117,7 +117,7 @@ Magnet распознаётся по префиксу `magnet:?` без учёт
 
 ---
 
-### Задача 2: настройки и хранилище
+### Task 2 (Задача 2): настройки и хранилище
 
 **Файлы:**
 - Создать: `torrentclient/settings.py`, `torrentclient/storage.py`
@@ -196,7 +196,7 @@ def test_atomic_write_leaves_no_temp_files(tmp_path):
 
 ---
 
-### Задача 3: движок — сессия, добавление, состояние, передача файла
+### Task 3 (Задача 3): движок — сессия, добавление, состояние, передача файла
 
 **Файлы:**
 - Создать: `torrentclient/engine.py`
@@ -307,7 +307,7 @@ def test_add_unchecked_file_not_downloaded(tmp_path, payload):  # wanted=[True, 
 
 ---
 
-### Задача 4: движок — управление торрентами
+### Task 4 (Задача 4): движок — управление торрентами
 
 **Файлы:**
 - Изменить: `torrentclient/engine.py`
@@ -360,7 +360,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 5: движок — сохранение и восстановление
+### Task 5 (Задача 5): движок — сохранение и восстановление
 
 **Файлы:**
 - Изменить: `torrentclient/engine.py`
@@ -393,7 +393,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 6: функции Windows — Корзина и ассоциации
+### Task 6 (Задача 6): функции Windows — Корзина и ассоциации
 
 **Файлы:**
 - Создать: `torrentclient/winshell.py`
@@ -429,7 +429,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 7: единственный экземпляр и точка входа
+### Task 7 (Задача 7): единственный экземпляр и точка входа
 
 **Файлы:**
 - Создать: `torrentclient/single_instance.py`, `torrentclient/__main__.py`, `torrentclient/app_log.py`
@@ -480,7 +480,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 8: главное окно — таблица, подробности, строка состояния
+### Task 8 (Задача 8): главное окно — таблица, подробности, строка состояния
 
 **Файлы:**
 - Создать: `torrentclient/ui/torrent_model.py`, `torrentclient/ui/main_window.py`, `torrentclient/ui/details.py`
@@ -528,7 +528,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 9: добавление и удаление торрентов, перетаскивание, контекстное меню
+### Task 9 (Задача 9): добавление и удаление торрентов, перетаскивание, контекстное меню
 
 **Файлы:**
 - Создать: `torrentclient/ui/add_dialog.py`, `torrentclient/ui/remove_flow.py`
@@ -572,7 +572,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 10: настройки, трей, уведомления
+### Task 10 (Задача 10): настройки, трей, уведомления
 
 **Файлы:**
 - Создать: `torrentclient/ui/settings_dialog.py`, `torrentclient/ui/tray.py`
@@ -615,7 +615,7 @@ def has_incoming(self) -> bool
 
 ---
 
-### Задача 11: сборка, установщик, README, итоговая проверка
+### Task 11 (Задача 11): сборка, установщик, README, итоговая проверка
 
 **Файлы:**
 - Создать: `build.ps1`, `installer/TorrentClient.iss`, `README.md`, `torrentclient/ui/icon.ico`
