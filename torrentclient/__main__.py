@@ -6,13 +6,14 @@ import logging
 import sys
 import traceback
 
-from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from torrentclient.app_log import setup_logging
-from torrentclient.args import AddRequest, parse_args
+from torrentclient.args import parse_args
 from torrentclient.engine import Engine
 from torrentclient.single_instance import SingleInstance, server_name
 from torrentclient.storage import Storage, default_root
+from torrentclient.ui.main_window import MainWindow
 from torrentclient.winshell import (
     launch_command,
     register_associations,
@@ -31,19 +32,6 @@ def run_service_command(argv: list[str], classes_key: str = r"Software\Classes")
         unregister_associations(classes_key)
         return 0
     return None
-
-
-class _PlaceholderWindow(QMainWindow):
-    """ВРЕМЕННО (до задачи 8): пустое окно вместо MainWindow."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setWindowTitle("TorrentClient")
-        self.resize(900, 500)
-
-    def handle_requests(self, reqs: list[AddRequest]) -> None:
-        for r in reqs:
-            log.info("Запрос на добавление: %s %s", r.kind, r.value)
 
 
 def _install_excepthook() -> None:
@@ -91,8 +79,9 @@ def main() -> int:
     settings = storage.load_settings()
     engine = Engine(storage, settings)
     try:
-        window = _PlaceholderWindow()  # TODO(задача 8): MainWindow(engine, storage, settings)
-        single.received.connect(window.handle_requests)
+        window = MainWindow(engine, storage, settings)
+        # Повторный запуск (с аргументами или без) выводит окно на передний план.
+        single.received.connect(window.activate_and_handle)
         window.show()
         if reqs:
             window.handle_requests(reqs)
