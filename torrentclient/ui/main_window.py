@@ -6,12 +6,21 @@ import logging
 import os
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QSortFilterProxyModel, Qt, QTimer
+from PySide6.QtCore import (
+    QItemSelectionModel,
+    QModelIndex,
+    QPoint,
+    QSortFilterProxyModel,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QDialog,
     QFileDialog,
     QHeaderView,
@@ -28,13 +37,21 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient.args import AddRequest
-from torrentclient.engine import AlreadyAddedError, Engine, Event, read_torrent_files
+from torrentclient.engine import (
+    AlreadyAddedError,
+    Engine,
+    Event,
+    TorrentFinished,
+    read_torrent_files,
+)
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
 from torrentclient.ui.formatting import format_size, plural
 from torrentclient.ui.remove_flow import RemoveFlow
+from torrentclient.ui.settings_dialog import SettingsDialog
+from torrentclient.ui.tray import Tray, app_icon
 from torrentclient.ui.torrent_model import (
     COL_ADDED,
     COL_PROGRESS,
@@ -60,6 +77,19 @@ def _rate(bps: int) -> str:
 
 def _limit(kib: int) -> str:
     return f"{format_size(kib * 1024)}/с" if kib > 0 else "нет"
+
+
+# Быстрый выбор лимита скорости из строки состояния, КиБ/с.
+_LIMIT_PRESETS = [50, 100, 250, 500, 1024, 2048, 5120, 10240]
+
+
+class _ClickableLabel(QLabel):
+    clicked = Signal()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(event)
 
 
 def _request_key(req: AddRequest) -> tuple[str, str]:
@@ -89,6 +119,7 @@ class MainWindow(QMainWindow):
         self._storage = storage
         self._settings = settings
         self.setWindowTitle("TorrentClient")
+        self.setWindowIcon(app_icon())
         self.resize(1150, 680)
 
         self.model = TorrentTableModel(self)
@@ -110,12 +141,15 @@ class MainWindow(QMainWindow):
         self._queue: deque[tuple[AddRequest, float]] = deque()
         self._handling = False
         self._handled: dict[tuple[str, str], _Handled] = {}
+        self._quitting = False
 
         self._create_actions()
         self._create_status_bar()
         selection = self.table.selectionModel()
         selection.selectionChanged.connect(self._on_selection_changed)
         selection.currentRowChanged.connect(lambda *_: self._refresh_details())
+
+        self.tray = Tray(self, engine)
 
         self.timer = QTimer(self)
         self.timer.setInterval(REFRESH_MS)
@@ -176,8 +210,9 @@ class MainWindow(QMainWindow):
         self.act_remove.triggered.connect(lambda: self.remove_flow.start(self.selected_tids()))
         self.act_recheck.triggered.connect(lambda: self._engine.recheck(self.selected_tids()))
         self.act_open_folder.triggered.connect(self._open_folder)
-        # Настройки подключает задача 10.
-        self.act_settings.setEnabled(False)
+        self.act_settings.triggered.connect(self.open_settings)
+        self.act_exit = action("Выход", "Выход")
+        self.act_exit.triggered.connect(self.quit_app)
         # Действия над выделенными торрентами: доступны, только когда что-то выделено.
         self._selection_actions = [self.act_resume, self.act_pause, self.act_remove,
                                    self.act_recheck, self.act_open_folder]
@@ -198,6 +233,8 @@ class MainWindow(QMainWindow):
         self.file_menu.addActions([self.act_add_file, self.act_add_magnet])
         self.file_menu.addSeparator()
         self.file_menu.addAction(self.act_settings)
+        self.file_menu.addSeparator()
+        self.file_menu.addAction(self.act_exit)
         self.torrent_menu = self.menuBar().addMenu("Торрент")
         self.torrent_menu.addActions([self.act_resume, self.act_pause])
         self.torrent_menu.addSeparator()
@@ -216,8 +253,12 @@ class MainWindow(QMainWindow):
 
     def _create_status_bar(self) -> None:
         bar = self.statusBar()
-        self.down_label = QLabel()
-        self.up_label = QLabel()
+        self.down_label = _ClickableLabel()
+        self.up_label = _ClickableLabel()
+        for label, kind in ((self.down_label, "down"), (self.up_label, "up")):
+            label.setCursor(Qt.CursorShape.PointingHandCursor)
+            label.setToolTip("Нажмите, чтобы изменить лимит")
+            label.clicked.connect(lambda k=kind, lb=label: self.show_speed_limit_menu(k, lb))
         self.dht_label = QLabel()
         self.port_label = QLabel()
         for label in (self.down_label, self.up_label, self.dht_label):
@@ -233,10 +274,12 @@ class MainWindow(QMainWindow):
         self._refresh_status()
 
     def _on_events(self, events: list[Event]) -> None:
-        """Все события движка проходят здесь (TorrentFinished подключает задача 10)."""
+        """Все события движка проходят здесь."""
         for ev in events:
             log.debug("Событие движка: %s", ev)
             self.remove_flow.on_event(ev)
+            if isinstance(ev, TorrentFinished):
+                self.tray.notify_finished(ev.name)
 
     def _refresh_details(self) -> None:
         row = self._details_row()
@@ -244,6 +287,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_status(self) -> None:
         down, up = self._engine.totals()
+        self.tray.update_tooltip(down, up)
         s = self._settings
         self.down_label.setText(f"↓ {_rate(down)} (лимит: {_limit(s.download_limit_kib)})")
         self.up_label.setText(f"↑ {_rate(up)} (лимит: {_limit(s.upload_limit_kib)})")
@@ -256,6 +300,72 @@ class MainWindow(QMainWindow):
         else:
             self.port_label.setText("Входящих подключений нет")
             self.port_label.setToolTip(_NO_INCOMING_TIP.format(port=port))
+
+    # --- настройки, лимиты, закрытие ---
+
+    def _apply_settings(self, new: Settings) -> None:
+        """Принимает новые настройки: сохраняет на диск и применяет к сессии (в том числе порт,
+        он начинает слушаться сразу, перезапуск не нужен)."""
+        self._settings = new
+        try:
+            self._storage.save_settings(new)
+        except OSError:
+            log.exception("Не удалось сохранить настройки")
+            self._show_warning("Не удалось сохранить настройки на диск.")
+        self._engine.apply_settings(new)
+        self._refresh_status()
+
+    def open_settings(self) -> None:
+        dialog = SettingsDialog(self._settings, self)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            new = dialog.value()
+        finally:
+            dialog.deleteLater()
+        self._apply_settings(new)
+
+    def speed_limit_menu(self, kind: str) -> QMenu:
+        """Меню быстрого выбора лимита: kind — «down» (загрузка) или «up» (отдача)."""
+        field = "download_limit_kib" if kind == "down" else "upload_limit_kib"
+        current = getattr(self._settings, field)
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        values = sorted({*_LIMIT_PRESETS, current} - {0})
+        for kib in [0, *values]:
+            text = "Без ограничения" if kib == 0 else _limit(kib)
+            act = menu.addAction(text)
+            act.setData(kib)
+            act.setCheckable(True)
+            act.setChecked(kib == current)
+            act.triggered.connect(lambda _=False, v=kib: self._set_limit(field, v))
+            if kib == 0:
+                menu.addSeparator()
+        return menu
+
+    def _set_limit(self, field: str, kib: int) -> None:
+        self._apply_settings(replace(self._settings, **{field: kib}))
+
+    def show_speed_limit_menu(self, kind: str, anchor: QWidget | None = None,
+                              pos: QPoint | None = None) -> QMenu:
+        menu = self.speed_limit_menu(kind)
+        if pos is None and anchor is not None:
+            pos = anchor.mapToGlobal(QPoint(0, 0))
+            pos.setY(pos.y() - menu.sizeHint().height())
+        menu.popup(pos or self.mapToGlobal(QPoint(0, 0)))
+        return menu
+
+    def quit_app(self) -> None:
+        self._quitting = True
+        QApplication.quit()
+
+    def closeEvent(self, event) -> None:
+        if (self._settings.close_to_tray and self.tray.available and not self._quitting):
+            event.ignore()
+            self.hide()
+            return
+        event.accept()
+        self.quit_app()
 
     # --- выделение ---
 

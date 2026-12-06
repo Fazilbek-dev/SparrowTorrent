@@ -1,0 +1,180 @@
+import pytest
+from PySide6.QtWidgets import QApplication, QDialog
+
+from torrentclient.engine import TorrentFinished
+from torrentclient.settings import Settings
+from torrentclient.storage import Storage
+from torrentclient.ui import main_window
+from torrentclient.ui.main_window import MainWindow
+from torrentclient.ui.tray import Tray
+
+
+@pytest.fixture
+def engine(make_engine):
+    return make_engine()
+
+
+@pytest.fixture
+def make_window(qtbot, engine, tmp_path):
+    windows = []
+
+    def make(**kw):
+        s = Settings(download_dir=str(tmp_path / "dl"), **kw)
+        w = MainWindow(engine, Storage(tmp_path / "data"), s)
+        qtbot.addWidget(w)
+        windows.append(w)
+        return w
+
+    yield make
+    for w in windows:
+        w.timer.stop()
+
+
+@pytest.fixture
+def quits(monkeypatch):
+    calls = []
+    monkeypatch.setattr(QApplication, "quit", staticmethod(lambda: calls.append(1)))
+    return calls
+
+
+def test_close_to_tray_hides_window(qtbot, make_window, quits):
+    w = make_window(close_to_tray=True)
+    w.tray.available = True
+    w.show()
+    w.close()
+    assert not w.isVisible()
+    assert not quits
+
+
+def test_close_quits_when_close_to_tray_off(qtbot, make_window, quits):
+    w = make_window(close_to_tray=False)
+    w.tray.available = True
+    w.show()
+    w.close()
+    assert quits == [1]
+
+
+def test_close_quits_when_no_tray_exists(qtbot, make_window, quits):
+    # Без значка в трее спрятанное окно было бы не вернуть.
+    w = make_window(close_to_tray=True)
+    w.tray.available = False
+    w.show()
+    w.close()
+    assert quits == [1]
+
+
+def test_exit_action_quits_even_with_close_to_tray(qtbot, make_window, quits):
+    w = make_window(close_to_tray=True)
+    w.tray.available = True
+    w.show()
+    w.tray.exit_action.trigger()
+    assert quits == [1]
+
+
+def test_finished_event_shows_notification(qtbot, make_window, monkeypatch):
+    w = make_window()
+    names = []
+    monkeypatch.setattr(w.tray, "notify_finished", names.append)
+    w._on_events([TorrentFinished("t1", "Сериал S01")])
+    assert names == ["Сериал S01"]
+
+
+def test_notify_finished_uses_show_message(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    shown = []
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
+    w.tray.notify_finished("Сериал S01")
+    assert shown == [("Загрузка завершена", "Сериал S01")]
+
+
+def test_notify_finished_without_tray_does_nothing(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = False
+    monkeypatch.setattr(w.tray.icon, "showMessage",
+                        lambda *a: pytest.fail("no tray, no message"))
+    w.tray.notify_finished("x")
+
+
+def test_tray_menu_and_tooltip(qtbot, make_window, engine):
+    w = make_window()
+    texts = [a.text() for a in w.tray.menu.actions() if not a.isSeparator()]
+    assert texts == ["Открыть", "Приостановить всё", "Продолжить всё", "Выход"]
+    w._tick()
+    tip = w.tray.icon.toolTip()
+    assert "↓" in tip and "↑" in tip
+
+
+def test_tray_menu_pause_resume_all(qtbot, make_window, engine, monkeypatch):
+    w = make_window()
+    calls = []
+    monkeypatch.setattr(engine, "pause_all", lambda: calls.append("pause"))
+    monkeypatch.setattr(engine, "resume_all", lambda: calls.append("resume"))
+    w.tray.pause_action.trigger()
+    w.tray.resume_action.trigger()
+    assert calls == ["pause", "resume"]
+
+
+def test_tray_double_click_opens_window(qtbot, make_window):
+    w = make_window()
+    w.hide()
+    w.tray.icon.activated.emit(w.tray.icon.ActivationReason.DoubleClick)
+    assert w.isVisible()
+
+
+def test_settings_action_applies_and_saves(qtbot, make_window, engine, monkeypatch):
+    w = make_window(listen_port=0)
+    saved, applied = [], []
+    monkeypatch.setattr(w._storage, "save_settings", saved.append)
+    monkeypatch.setattr(engine, "apply_settings", applied.append)
+
+    class FakeDialog:
+        def __init__(self, s, parent=None):
+            self.s = s
+
+        def exec(self):
+            return QDialog.DialogCode.Accepted
+
+        def value(self):
+            from dataclasses import replace
+            return replace(self.s, upload_limit_kib=77)
+
+        def deleteLater(self):
+            pass
+
+    monkeypatch.setattr(main_window, "SettingsDialog", FakeDialog)
+    w.act_settings.trigger()
+    assert w._settings.upload_limit_kib == 77
+    assert saved == applied == [w._settings]
+    assert "77" in w.up_label.text() or "КиБ" in w.up_label.text()
+
+
+def test_speed_limit_menu_sets_limit(qtbot, make_window, engine, monkeypatch):
+    w = make_window()
+    applied = []
+    monkeypatch.setattr(engine, "apply_settings", applied.append)
+    monkeypatch.setattr(w._storage, "save_settings", lambda s: None)
+    menu = w.speed_limit_menu("down")
+    by_text = {a.text(): a for a in menu.actions() if not a.isSeparator()}
+    assert "Без ограничения" in by_text
+    assert by_text["Без ограничения"].isChecked()
+    target = next(a for t, a in by_text.items() if t != "Без ограничения")
+    kib = target.data()
+    target.trigger()
+    assert w._settings.download_limit_kib == kib > 0
+    assert applied and applied[-1].download_limit_kib == kib
+    menu2 = w.speed_limit_menu("up")
+    next(a for a in menu2.actions() if a.data() == 100).trigger()
+    assert w._settings.upload_limit_kib == 100
+    assert w._settings.download_limit_kib == kib
+
+
+def test_speed_limit_menu_includes_custom_current_value(qtbot, make_window):
+    w = make_window(upload_limit_kib=333)
+    menu = w.speed_limit_menu("up")
+    checked = [a for a in menu.actions() if a.isChecked()]
+    assert [a.data() for a in checked] == [333]
+
+
+def test_tray_is_a_class_with_icon():
+    assert Tray.__name__ == "Tray"

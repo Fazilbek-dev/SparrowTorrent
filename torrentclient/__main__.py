@@ -56,6 +56,8 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("TorrentClient")
+    # Крестик окна сворачивает в трей; выход — через QApplication.quit() (меню трея и окна).
+    app.setQuitOnLastWindowClosed(False)
     reqs = parse_args(sys.argv)
 
     single = SingleInstance(server_name())
@@ -85,7 +87,10 @@ def main() -> int:
         window.show()
         if reqs:
             window.handle_requests(reqs)
-        return app.exec()
+        code = app.exec()
+        # Значок убирается сразу: закрытие сессии может занять секунды.
+        window.tray.hide()
+        return code
     finally:
         engine.shutdown()
         single.close()
