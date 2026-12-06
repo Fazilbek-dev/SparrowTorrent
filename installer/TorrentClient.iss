@@ -1,4 +1,4 @@
-; Установщик TorrentClient. Версия передаётся ключом: ISCC /DAppVersion=0.1.0
+﻿; Установщик TorrentClient. Версия передаётся ключом: ISCC /DAppVersion=0.1.0
 #ifndef AppVersion
   #error Передайте версию: ISCC /DAppVersion=<версия> installer\TorrentClient.iss
 #endif
