@@ -222,3 +222,18 @@ def test_about_to_quit_shuts_engine_down_once(qtbot, make_window, engine):
     assert calls == [1] and not w.timer.isActive()
     engine.shutdown()  # the finally in main(): no-op, no error
     assert engine._ses is None
+
+
+def test_about_to_quit_hides_window_and_tray_before_shutdown(qtbot, make_window, engine):
+    from torrentclient.__main__ import connect_shutdown
+    w = make_window()
+    w.show()
+    w.tray.icon.show()
+    seen = []
+    real = engine.shutdown
+    engine.shutdown = lambda *a, **k: (seen.append((w.isVisible(), w.tray.icon.isVisible())),
+                                       real(*a, **k))
+    connect_shutdown(QApplication.instance(), w, engine)
+    QApplication.instance().aboutToQuit.emit()
+    # Closing the session takes seconds: nothing on screen may look frozen meanwhile.
+    assert seen == [(False, False)]

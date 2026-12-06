@@ -54,9 +54,14 @@ def _install_excepthook() -> None:
 
 def connect_shutdown(app, window, engine) -> None:
     """Закрытие сессии и по aboutToQuit: при выходе из Windows процесс могут убить, не дав
-    main() дойти до finally. Engine.shutdown повторно ничего не делает."""
+    main() дойти до finally. Engine.shutdown повторно ничего не делает.
+
+    Окно и значок в трее убираются до закрытия сессии: оно занимает секунды (данные
+    возобновления, ответы трекеров), и программа не должна всё это время выглядеть зависшей."""
     def on_quit() -> None:
         window.timer.stop()
+        window.hide()
+        window.tray.hide()
         engine.shutdown()
 
     app.aboutToQuit.connect(on_quit)
@@ -99,10 +104,8 @@ def main() -> int:
         window.show()
         if reqs:
             window.handle_requests(reqs)
-        code = app.exec()
-        # Значок убирается сразу: закрытие сессии может занять секунды.
-        window.tray.hide()
-        return code
+        # Окно, значок и сессию закрывает обработчик aboutToQuit (connect_shutdown).
+        return app.exec()
     finally:
         engine.shutdown()
         single.close()
