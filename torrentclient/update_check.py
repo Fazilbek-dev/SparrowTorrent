@@ -8,9 +8,9 @@ from torrentclient import ed25519
 CHECK_INTERVAL = 86400
 FIRST_CHECK_DELAY_MS = 60_000
 
-_VERSION_RE = re.compile(r"^\d+(\.\d+){1,3}$")
-_FILE_RE = re.compile(r"^TorrentClient-Setup-\d+(\.\d+){1,3}\.exe$")
-_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_VERSION_RE = re.compile(r"[0-9]+(\.[0-9]+){1,3}")
+_FILE_RE = re.compile(r"TorrentClient-Setup-[0-9]+(\.[0-9]+){1,3}\.exe")
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 _MAX_SIZE = 300 * 2**20
 _MANIFEST_KEYS = {"version", "file", "sha256", "size"}
 
@@ -32,7 +32,7 @@ class UpdateCancelled(UpdateError):
 
 
 def parse_version(s: str) -> tuple[int, ...]:
-    if not isinstance(s, str) or not _VERSION_RE.match(s):
+    if not isinstance(s, str) or not _VERSION_RE.fullmatch(s):
         raise ValueError(f"Неверный формат версии: {s!r}")
     return tuple(int(part) for part in s.split("."))
 
@@ -108,11 +108,11 @@ def verify_manifest(data: bytes, signature: bytes, public: bytes) -> Manifest:
     if not isinstance(obj, dict) or set(obj) != _MANIFEST_KEYS:
         raise IntegrityError("Неверный состав манифеста обновления")
     version, file, sha256, size = obj["version"], obj["file"], obj["sha256"], obj["size"]
-    if not (isinstance(version, str) and _VERSION_RE.match(version)):
+    if not (isinstance(version, str) and _VERSION_RE.fullmatch(version)):
         raise IntegrityError("Неверная версия в манифесте")
-    if not (isinstance(file, str) and _FILE_RE.match(file)):
+    if not (isinstance(file, str) and _FILE_RE.fullmatch(file)):
         raise IntegrityError("Неверное имя файла в манифесте")
-    if not (isinstance(sha256, str) and _SHA256_RE.match(sha256)):
+    if not (isinstance(sha256, str) and _SHA256_RE.fullmatch(sha256)):
         raise IntegrityError("Неверная контрольная сумма в манифесте")
     if not (isinstance(size, int) and not isinstance(size, bool) and 1 <= size <= _MAX_SIZE):
         raise IntegrityError("Неверный размер в манифесте")

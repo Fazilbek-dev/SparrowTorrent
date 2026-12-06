@@ -30,6 +30,12 @@ def test_versions_compare_numerically():
         parse_version("0.2.0-beta")
     with pytest.raises(IntegrityError):
         version_from_tag("0.2.0")
+    for bad in ("0.2.0\n", "٢.٠"):
+        with pytest.raises(ValueError):
+            parse_version(bad)
+    for bad in ("v0.2.0\n", "v٢.٠"):
+        with pytest.raises(IntegrityError):
+            version_from_tag(bad)
 
 
 def test_verify_manifest_ok():
@@ -41,7 +47,9 @@ def test_verify_manifest_ok():
 @pytest.mark.parametrize("change", [
     {"file": "..\\evil.exe"}, {"file": "TorrentClient-Setup-0.2.0.exe.bat"},
     {"sha256": "AB" * 32}, {"size": 0}, {"size": 301 * 2**20}, {"version": "latest"},
-    {"extra": 1},
+    {"extra": 1}, {"file": "TorrentClient-Setup-0.2.0.exe\n"},
+    {"sha256": "ab" * 32 + "\n"}, {"version": "0.2.0\n"}, {"version": "٢.٠"},
+    {"file": "TorrentClient-Setup-٢.٠.exe"},
 ])
 def test_verify_manifest_rejects_bad_fields(change):
     data = make_manifest_bytes("0.2.0", **change)
