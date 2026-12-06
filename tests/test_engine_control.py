@@ -62,6 +62,21 @@ def test_remove_returns_top_level_paths_and_emits_event(make_engine, tmp_path, p
     assert (dl / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
 
 
+def test_remove_then_readd_keeps_torrent(make_engine, tmp_path, payload):
+    e = make_engine("data")
+    tid = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    e.remove([tid])
+    # До torrent_removed_alert тот же торрент добавлен снова: запоздавший alert его не трогает.
+    assert e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False) == tid
+    events = []
+    for _ in range(10):
+        events += e.poll()
+        time.sleep(0.05)
+    assert not [ev for ev in events if isinstance(ev, TorrentRemoved)]
+    assert [v.tid for v in e.torrents()] == [tid]
+    assert (tmp_path / "data" / "torrents" / f"{tid}.torrent").exists()
+
+
 def test_magnet_without_metadata_has_no_files_and_paths(make_engine, tmp_path):
     e = make_engine()
     tid = e.add_magnet("magnet:?xt=urn:btih:" + "c" * 40 + "&dn=x", str(tmp_path))
@@ -81,6 +96,9 @@ def test_set_wanted_after_add(make_engine, tmp_path, payload):
     ]
     e.set_wanted(tid, [True, False])
     assert [f.wanted for f in e.files(tid)] == [True, False]
+    # files() сразу показывает запрошенное из _pending_prio и убирает его оттуда, когда
+    # libtorrent отдаёт те же приоритеты: ждём, пока значение придёт из самого libtorrent.
+    wait_until(lambda: not e.files(tid)[1].wanted and tid not in e._pending_prio, e, timeout=5)
 
 
 def test_recheck_existing_data_completes_without_download(make_engine, tmp_path, payload):

@@ -326,6 +326,9 @@ class Engine:
         atp.flags = flags
         h = self._ses.add_torrent(atp)
         tid = _tid(ih)
+        # Добавлен снова до torrent_removed_alert прежней копии: запоздавший alert не должен
+        # удалить файлы нового торрента из Storage и выдать TorrentRemoved.
+        self._removing.discard(tid)
         self._handles[tid] = h
         self._views[tid] = _view(tid, h.status())
         return tid
