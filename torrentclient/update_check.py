@@ -1,4 +1,4 @@
-"""Логика проверки обновления без сети: версии, ответ GitHub, подписанный манифест."""
+"""Логика проверки обновления без сети: версии и подписанный манифест."""
 import json
 import re
 from dataclasses import dataclass
@@ -37,56 +37,8 @@ def parse_version(s: str) -> tuple[int, ...]:
     return tuple(int(part) for part in s.split("."))
 
 
-def version_from_tag(tag: str) -> str:
-    """'v0.2.0' -> '0.2.0'. Тег без «v» или с неверной версией — IntegrityError."""
-    if not isinstance(tag, str) or not tag.startswith("v"):
-        raise IntegrityError(f"Неверный тег выпуска: {tag!r}")
-    version = tag[1:]
-    try:
-        parse_version(version)
-    except ValueError as e:
-        raise IntegrityError(f"Неверный тег выпуска: {tag!r}") from e
-    return version
-
-
 def is_newer(candidate: str, current: str) -> bool:
     return parse_version(candidate) > parse_version(current)
-
-
-@dataclass(frozen=True)
-class Asset:
-    url: str
-    size: int
-
-
-@dataclass(frozen=True)
-class Release:
-    version: str
-    notes: str
-    assets: dict[str, Asset]
-
-
-def parse_release(data: dict) -> Release:
-    """Разбирает ответ GitHub releases/latest."""
-    try:
-        version = version_from_tag(data["tag_name"])
-        notes = data.get("body")
-        if notes is None:
-            notes = ""
-        if not isinstance(notes, str):
-            raise IntegrityError("Неверное описание выпуска")
-        assets = {}
-        for item in data["assets"]:
-            name, url, size = item["name"], item["browser_download_url"], item["size"]
-            if not (isinstance(name, str) and isinstance(url, str)
-                    and isinstance(size, int) and not isinstance(size, bool)):
-                raise IntegrityError("Неверное описание файла выпуска")
-            assets[name] = Asset(url, size)
-    except IntegrityError:
-        raise
-    except (KeyError, TypeError, AttributeError) as e:
-        raise IntegrityError("Неверный ответ о выпуске") from e
-    return Release(version, notes, assets)
 
 
 @dataclass(frozen=True)
@@ -95,6 +47,18 @@ class Manifest:
     file: str
     sha256: str
     size: int
+
+
+def manifest_version(data: bytes) -> str:
+    """Версия из ещё не проверенного манифеста; неверный формат — IntegrityError."""
+    try:
+        obj = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as e:
+        raise IntegrityError("Манифест обновления повреждён") from e
+    version = obj.get("version") if isinstance(obj, dict) else None
+    if not (isinstance(version, str) and _VERSION_RE.fullmatch(version)):
+        raise IntegrityError("Неверная версия в манифесте")
+    return version
 
 
 def verify_manifest(data: bytes, signature: bytes, public: bytes) -> Manifest:

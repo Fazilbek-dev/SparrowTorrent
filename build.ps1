@@ -112,6 +112,6 @@ if ($answer -ne 'y') {
     return
 }
 
-gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig --title "TorrentClient $version" --notes-file dist\release-notes.md
+gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig dist\release-notes.md --title "TorrentClient $version" --notes-file dist\release-notes.md
 if ($LASTEXITCODE -ne 0) { throw "gh release create завершился с ошибкой (код $LASTEXITCODE)." }
 Write-Host "Выпуск v$version опубликован."

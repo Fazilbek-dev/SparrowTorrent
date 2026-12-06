@@ -9,7 +9,7 @@ import pytest
 from torrentclient import ed25519
 from torrentclient.update_check import IntegrityError, NetworkError, UpdateCancelled
 from torrentclient.updater import (
-    API_URL, Http, Update, _CheckedRedirect, check_for_update, check_url,
+    Http, Update, _CheckedRedirect, check_for_update, check_url,
     download_update, update_dir,
 )
 
@@ -47,89 +47,97 @@ class FakeHttp:
         progress(len(r), len(r))
 
 
-def release_json(tag, ver, with_sig=True, size=len(INSTALLER)):
-    def asset(name, n):
-        return {"name": name, "browser_download_url": f"{BASE}/{tag}/{name}", "size": n}
-    assets = [asset("update.json", 10), asset(f"TorrentClient-Setup-{ver}.exe", size)]
+LATEST = "https://github.com/Fazilbek-dev/TorrentClient/releases/latest/download/update.json"
+
+
+def make_http(ver, manifest_ver=None, with_sig=True, notes=b"notes", sign_seed=SEED):
+    data = manifest_bytes(manifest_ver or ver)
+    tag = f"{BASE}/v{ver}"
+    responses = {
+        LATEST: data,
+        f"{tag}/TorrentClient-Setup-{ver}.exe": INSTALLER,
+        f"{tag}/release-notes.md": notes,
+    }
     if with_sig:
-        assets.append(asset("update.json.sig", 64))
-    return json.dumps({"tag_name": tag, "body": "notes", "assets": assets}).encode()
-
-
-def make_http(tag, ver, manifest_ver=None, **kw):
-    mver = manifest_ver or ver
-    data = manifest_bytes(mver)
-    return FakeHttp({
-        API_URL: release_json(tag, ver, **kw),
-        f"{BASE}/{tag}/update.json": data,
-        f"{BASE}/{tag}/update.json.sig": ed25519.sign(SEED, data),
-        f"{BASE}/{tag}/TorrentClient-Setup-{ver}.exe": INSTALLER,
-    })
+        responses[f"{tag}/update.json.sig"] = ed25519.sign(sign_seed, data)
+    else:
+        responses[f"{tag}/update.json.sig"] = FileNotFoundError()
+    return FakeHttp(responses)
 
 
 def test_check_url_allowlist():
-    check_url("https://api.github.com/repos/x")
+    check_url("https://github.com/Fazilbek-dev/TorrentClient/releases/latest/download/x")
     check_url("https://release-assets.githubusercontent.com/a")
     for bad in ["http://github.com/a", "https://github.com.evil.io/a", "https://evil.io/a",
                 "https://githubusercontent.com.evil.io/a", "file:///C:/a",
                 "https://github.com@evil.io/a", "https://github.com:8443/a",
                 "https://evil.io\\@github.com/x", "https://evil.io%2f@github.com/",
-                "https://a..githubusercontent.com/x"]:
+                "https://a..githubusercontent.com/x", "https://api.github.com/repos/x"]:
         with pytest.raises(NetworkError):
             check_url(bad)
 
 
 def test_no_update_when_not_newer():
-    http = make_http("v0.1.0", "0.1.0")
+    http = make_http("0.1.0")
     assert check_for_update("0.1.0", http=http, public_key=PUB) is None
-    assert http.requested == [API_URL]
+    assert http.requested == [LATEST]
+
+
+def test_check_never_uses_github_api():
+    # API GitHub без входа даёт 60 запросов в час на адрес и отвечает 403 — его не используем.
+    http = make_http("0.2.0")
+    check_for_update("0.1.0", http=http, public_key=PUB)
+    assert http.requested and all("api.github.com" not in u for u in http.requested)
 
 
 def test_no_releases_404_returns_none():
-    http = FakeHttp({API_URL: FileNotFoundError()})
+    http = FakeHttp({LATEST: FileNotFoundError()})
     assert check_for_update("0.1.0", http=http, public_key=PUB) is None
 
 
 def test_update_found():
-    http = make_http("v0.2.0", "0.2.0")
+    http = make_http("0.2.0", notes="Что нового".encode())
     u = check_for_update("0.1.0", http=http, public_key=PUB)
-    assert u.version == "0.2.0" and u.notes == "notes"
+    assert u.version == "0.2.0" and u.notes == "Что нового"
     assert u.manifest.file == "TorrentClient-Setup-0.2.0.exe"
-    assert u.url.endswith("TorrentClient-Setup-0.2.0.exe")
+    assert u.url == f"{BASE}/v0.2.0/TorrentClient-Setup-0.2.0.exe"
+    assert f"{BASE}/v0.2.0/update.json.sig" in http.requested
+
+
+def test_missing_notes_are_empty():
+    http = make_http("0.2.0", notes=FileNotFoundError())
+    assert check_for_update("0.1.0", http=http, public_key=PUB).notes == ""
+    http = make_http("0.2.0", notes=NetworkError("обрыв"))
+    assert check_for_update("0.1.0", http=http, public_key=PUB).notes == ""
 
 
 def test_missing_signature_asset():
-    http = make_http("v0.2.0", "0.2.0", with_sig=False)
+    http = make_http("0.2.0", with_sig=False)
     with pytest.raises(IntegrityError):
         check_for_update("0.1.0", http=http, public_key=PUB)
 
 
-def test_manifest_version_differs_from_tag():
-    http = make_http("v0.3.0", "0.3.0", manifest_ver="0.2.0")
-    with pytest.raises(IntegrityError):
-        check_for_update("0.1.0", http=http, public_key=PUB)
-
-
-def test_asset_size_differs_from_manifest():
-    http = make_http("v0.2.0", "0.2.0", size=len(INSTALLER) + 1)
-    with pytest.raises(IntegrityError):
-        check_for_update("0.1.0", http=http, public_key=PUB)
+def test_malformed_manifest_rejected():
+    for bad in [b"not json", b"[]", b'{"version": "abc"}', b'{"version": 2}', b"\xff"]:
+        http = FakeHttp({LATEST: bad})
+        with pytest.raises(IntegrityError):
+            check_for_update("0.1.0", http=http, public_key=PUB)
 
 
 def test_signature_by_foreign_key_rejected():
-    http = make_http("v0.2.0", "0.2.0")
+    http = make_http("0.2.0", sign_seed=bytes(32))
     with pytest.raises(IntegrityError):
-        check_for_update("0.1.0", http=http, public_key=ed25519.public_key(bytes(32)))
+        check_for_update("0.1.0", http=http, public_key=PUB)
 
 
 def test_network_error_propagates():
-    http = FakeHttp({API_URL: NetworkError("нет связи")})
+    http = FakeHttp({LATEST: NetworkError("нет связи")})
     with pytest.raises(NetworkError):
         check_for_update("0.1.0", http=http, public_key=PUB)
 
 
 def _update(ver="0.2.0", data=INSTALLER):
-    http = make_http(f"v{ver}", ver)
+    http = make_http(ver)
     u = check_for_update("0.1.0", http=http, public_key=PUB)
     return u, FakeHttp({u.url: data})
 

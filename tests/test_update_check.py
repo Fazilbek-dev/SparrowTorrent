@@ -4,8 +4,8 @@ import pytest
 
 from torrentclient import ed25519, update_key
 from torrentclient.update_check import (
-    IntegrityError, check_due, is_newer, parse_release, parse_version,
-    verify_manifest, version_from_tag,
+    IntegrityError, check_due, is_newer, manifest_version, parse_version,
+    verify_manifest,
 )
 
 SEED = bytes(range(32))
@@ -25,17 +25,11 @@ def make_manifest_bytes(ver, /, **overrides):
 
 def test_versions_compare_numerically():
     assert is_newer("0.10.0", "0.9.0") and not is_newer("0.2.0", "0.2.0")
-    assert version_from_tag("v0.2.0") == "0.2.0"
     with pytest.raises(ValueError):
         parse_version("0.2.0-beta")
-    with pytest.raises(IntegrityError):
-        version_from_tag("0.2.0")
     for bad in ("0.2.0\n", "٢.٠"):
         with pytest.raises(ValueError):
             parse_version(bad)
-    for bad in ("v0.2.0\n", "v٢.٠"):
-        with pytest.raises(IntegrityError):
-            version_from_tag(bad)
 
 
 def test_verify_manifest_ok():
@@ -66,12 +60,12 @@ def test_verify_manifest_rejects_foreign_key_and_garbage():
         verify_manifest(b"{", ed25519.sign(SEED, b"{"), PUB)
 
 
-def test_parse_release():
-    r = parse_release({"tag_name": "v0.2.0", "body": None, "assets": [
-        {"name": "update.json", "browser_download_url": "https://github.com/x", "size": 10}]})
-    assert r.version == "0.2.0" and r.notes == "" and r.assets["update.json"].size == 10
-    with pytest.raises(IntegrityError):
-        parse_release({"assets": []})
+def test_manifest_version_reads_unverified_version():
+    assert manifest_version(make_manifest_bytes("0.2.1")) == "0.2.1"
+    for bad in (b"{", b"[]", b"\xff", make_manifest_bytes("0.2.0\n"),
+                make_manifest_bytes("../x"), json.dumps({"version": 2}).encode()):
+        with pytest.raises(IntegrityError):
+            manifest_version(bad)
 
 
 def test_check_due():

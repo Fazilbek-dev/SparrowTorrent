@@ -50,13 +50,15 @@ def test_release_switch_and_commands_in_build_script():
     assert "param(" in text and "[switch]$Release" in text
     assert "gh release create" in text
     assert "tools.release manifest" in text
+    # Программа берёт список изменений из файла выпуска, а не из API GitHub.
+    create = next(line for line in text.splitlines() if line.startswith("gh release create"))
+    assert "dist\\update.json.sig dist\\release-notes.md " in create
 
 
 def test_changelog_has_current_version_section():
     from tools.release import changelog_section
     from torrentclient import __version__
 
-    assert __version__ == "0.2.0"
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## 0.2.0" in text
-    assert changelog_section(text, "0.2.0")
+    assert f"## {__version__}" in text
+    assert changelog_section(text, __version__)

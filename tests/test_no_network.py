@@ -63,7 +63,7 @@ def test_libtorrent_only_in_engine():
 
 def test_updater_talks_only_to_github():
     tree = ast.parse((PKG / "updater.py").read_text(encoding="utf-8"))
-    allowed = ("https://api.github.com/", "https://github.com/")
+    allowed = ("https://github.com/Fazilbek-dev/TorrentClient/",)
     urls = [n.value for n in ast.walk(tree)
             if isinstance(n, ast.Constant) and isinstance(n.value, str)
             and n.value.startswith(("http://", "https://"))]

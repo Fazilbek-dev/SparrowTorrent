@@ -73,10 +73,17 @@
 
 - Весь сетевой код обновления — в одном модуле `torrentclient/updater.py`
   (стандартный `urllib` + `ssl`, сертификаты из хранилища Windows).
-- Запросы: `https://api.github.com/repos/Fazilbek-dev/TorrentClient/releases/latest`
-  и скачивание файлов выпуска. Разрешены только хосты `api.github.com`,
-  `github.com` и `*.githubusercontent.com` (туда GitHub перенаправляет
-  скачивание); перенаправление на другой хост — ошибка. Только HTTPS.
+- Запросы — только скачивание файлов выпуска, без API GitHub:
+  `https://github.com/Fazilbek-dev/TorrentClient/releases/latest/download/update.json`,
+  затем `.../releases/download/v<версия>/update.json.sig`, `release-notes.md`
+  (список изменений, только для показа; нет файла — пустой список) и
+  установщик. Разрешены только хосты `github.com` и `*.githubusercontent.com`
+  (туда GitHub перенаправляет скачивание); перенаправление на другой хост —
+  ошибка. Только HTTPS.
+- Почему без API (исправлено в 0.2.1): API GitHub без входа даёт 60 запросов в
+  час на IP-адрес. За общим адресом (VPN, провайдер) лимит расходуют чужие
+  запросы, и программа получала 403 — «нет связи с GitHub». Скачивание файлов
+  выпуска так не ограничено.
 - Заголовок `User-Agent: TorrentClient-updater` (GitHub его требует), без
   версии Windows, имени пользователя и прочего. Без токенов и cookies.
 - Тест «нет лишней сети» разрешает `urllib`/`ssl`/`http` только в

@@ -2,7 +2,6 @@
 (кроме BitTorrent). Только https и только хосты GitHub."""
 import hashlib
 import http.client
-import json
 import os
 import shutil
 import ssl
@@ -16,20 +15,23 @@ from urllib.parse import urlsplit
 from torrentclient import update_key
 from torrentclient.update_check import (
     IntegrityError, Manifest, NetworkError, UpdateCancelled, is_newer,
-    parse_release, verify_manifest,
+    manifest_version, verify_manifest,
 )
 
-API_URL = "https://api.github.com/repos/Fazilbek-dev/TorrentClient/releases/latest"
+# Без API GitHub: оно даёт без входа 60 запросов в час на адрес (общий адрес VPN или
+# провайдера исчерпывает их чужими запросами), а скачивание файлов выпуска так не ограничено.
+RELEASES_URL = "https://github.com/Fazilbek-dev/TorrentClient/releases"
+LATEST_MANIFEST_URL = RELEASES_URL + "/latest/download/update.json"
 USER_AGENT = "TorrentClient-updater"
 TIMEOUT = 30
 CHUNK = 64 * 1024
 
-_API_MAX = 2**20
 _MANIFEST_MAX = 64 * 1024
 _SIGNATURE_MAX = 1024
-_MANIFEST_NAME = "update.json"
+_NOTES_MAX = 64 * 1024
 _SIGNATURE_NAME = "update.json.sig"
-_HOSTS = {"api.github.com", "github.com"}
+_NOTES_NAME = "release-notes.md"
+_HOSTS = {"github.com"}
 _HOST_SUFFIX = ".githubusercontent.com"
 # Сетевые сбои, которые не являются OSError (HTTPException, UnicodeError от неверного IDNA-хоста).
 _NET_ERRORS = (urllib.error.URLError, http.client.HTTPException, TimeoutError,
@@ -150,41 +152,40 @@ def update_dir() -> Path:
     return Path(os.environ["LOCALAPPDATA"]) / "TorrentClient" / "update"
 
 
+def _release_file_url(version: str, name: str) -> str:
+    return f"{RELEASES_URL}/download/v{version}/{name}"
+
+
+def _notes(http: Http, version: str) -> str:
+    """Список изменений — только для показа; его нет или сбой сети — пустой текст."""
+    try:
+        raw = http.get(_release_file_url(version, _NOTES_NAME), max_bytes=_NOTES_MAX)
+    except (FileNotFoundError, NetworkError, IntegrityError):
+        return ""
+    return raw.decode("utf-8", errors="replace")
+
+
 def check_for_update(current: str, *, http: Http | None = None,
                      public_key: bytes = update_key.PUBLIC_KEY) -> Update | None:
     """Возвращает проверенное обновление или None, если новее ничего нет."""
     http = http or Http()
     try:
-        raw = http.get(API_URL, max_bytes=_API_MAX)
+        manifest_bytes = http.get(LATEST_MANIFEST_URL, max_bytes=_MANIFEST_MAX)
     except FileNotFoundError:
         return None
-    try:
-        data = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as e:
-        raise IntegrityError("Неверный ответ о выпуске") from e
-    if not isinstance(data, dict):
-        raise IntegrityError("Неверный ответ о выпуске")
-    release = parse_release(data)
-    if not is_newer(release.version, current):
+    # Версия до проверки подписи нужна только чтобы решить, качать ли дальше:
+    # подделка может лишь скрыть обновление, поставить ничего не сможет.
+    version = manifest_version(manifest_bytes)
+    if not is_newer(version, current):
         return None
-
     try:
-        manifest_asset = release.assets[_MANIFEST_NAME]
-        signature_asset = release.assets[_SIGNATURE_NAME]
-    except KeyError as e:
-        raise IntegrityError("В выпуске нет манифеста или подписи") from e
-    try:
-        manifest_bytes = http.get(manifest_asset.url, max_bytes=_MANIFEST_MAX)
-        signature = http.get(signature_asset.url, max_bytes=_SIGNATURE_MAX)
+        signature = http.get(_release_file_url(version, _SIGNATURE_NAME),
+                             max_bytes=_SIGNATURE_MAX)
     except FileNotFoundError as e:
-        raise IntegrityError("Файлы манифеста недоступны") from e
+        raise IntegrityError("В выпуске нет подписи обновления") from e
     manifest = verify_manifest(manifest_bytes, signature, public_key)
-    if manifest.version != release.version:
-        raise IntegrityError("Версия манифеста не совпадает с тегом выпуска")
-    installer = release.assets.get(manifest.file)
-    if installer is None or installer.size != manifest.size:
-        raise IntegrityError("Файл из манифеста не найден в выпуске")
-    return Update(release.version, release.notes, manifest, installer.url)
+    return Update(manifest.version, _notes(http, manifest.version), manifest,
+                  _release_file_url(manifest.version, manifest.file))
 
 
 def download_update(update: Update, dest_dir: Path, *, http: Http | None = None,
