@@ -37,3 +37,12 @@ def format_eta(seconds: int | None) -> str:
 
 def format_ratio(r: float) -> str:
     return f"{r:.2f}"
+
+
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """Форма слова для числа n: 1 торрент, 2 торрента, 5 торрентов."""
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many

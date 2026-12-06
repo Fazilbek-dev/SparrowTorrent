@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import logging
+import os
+import time
+from collections import deque
+from dataclasses import dataclass
 
-from PySide6.QtCore import QModelIndex, QSortFilterProxyModel, Qt, QTimer
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QSortFilterProxyModel, Qt, QTimer
+from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QDialog,
+    QFileDialog,
     QHeaderView,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
+    QMenu,
+    QMessageBox,
     QSizePolicy,
     QSplitter,
     QTreeView,
@@ -18,11 +28,13 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient.args import AddRequest
-from torrentclient.engine import Engine, Event
+from torrentclient.engine import AlreadyAddedError, Engine, Event, read_torrent_files
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
+from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
-from torrentclient.ui.formatting import format_size
+from torrentclient.ui.formatting import format_size, plural
+from torrentclient.ui.remove_flow import RemoveFlow
 from torrentclient.ui.torrent_model import (
     COL_ADDED,
     COL_PROGRESS,
@@ -37,6 +49,9 @@ REFRESH_MS = 1000
 _COLUMN_WIDTHS = [270, 80, 120, 95, 85, 85, 115, 90, 70, 120]
 _NO_INCOMING_TIP = ("Скорость может быть ниже. Включите UPnP на роутере или пробросьте "
                     "порт {port} вручную.")
+# Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
+# копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
+DUPLICATE_SECONDS = 10.0
 
 
 def _rate(bps: int) -> str:
@@ -47,12 +62,24 @@ def _limit(kib: int) -> str:
     return f"{format_size(kib * 1024)}/с" if kib > 0 else "нет"
 
 
-def _plural(n: int, one: str, few: str, many: str) -> str:
-    if n % 10 == 1 and n % 100 != 11:
-        return one
-    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
-        return few
-    return many
+def _request_key(req: AddRequest) -> tuple[str, str]:
+    if req.kind == "file":
+        return req.kind, os.path.normcase(os.path.abspath(req.value))
+    return req.kind, req.value.strip()
+
+
+def _dropped_torrents(mime) -> list[str]:
+    if not mime.hasUrls():
+        return []
+    paths = [os.path.normpath(u.toLocalFile()) for u in mime.urls() if u.isLocalFile()]
+    return [p for p in paths if p.lower().endswith(".torrent") and os.path.isfile(p)]
+
+
+@dataclass
+class _Handled:
+    """Чем закончилась обработка запроса: когда и с каким торрентом (None — отмена или ошибка)."""
+    finished: float
+    tid: str | None
 
 
 class MainWindow(QMainWindow):
@@ -77,6 +104,12 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(1, 2)
         splitter.setChildrenCollapsible(False)
         self.setCentralWidget(splitter)
+        self.setAcceptDrops(True)
+
+        self.remove_flow = RemoveFlow(engine, self)
+        self._queue: deque[tuple[AddRequest, float]] = deque()
+        self._handling = False
+        self._handled: dict[tuple[str, str], _Handled] = {}
 
         self._create_actions()
         self._create_status_bar()
@@ -115,6 +148,9 @@ class MainWindow(QMainWindow):
             table.setColumnWidth(col, width)
         table.setSortingEnabled(True)
         table.sortByColumn(COL_ADDED, Qt.SortOrder.AscendingOrder)
+        table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        table.customContextMenuRequested.connect(
+            lambda pos: self.context_menu().popup(table.viewport().mapToGlobal(pos)))
         return table
 
     def _create_actions(self) -> None:
@@ -129,15 +165,22 @@ class MainWindow(QMainWindow):
         # «❚❚», а не «⏸»: тот в Windows рисуется цветным эмодзи.
         self.act_pause = action("Пауза", "❚❚ Пауза")
         self.act_remove = action("Удалить…", "✕ Удалить")
+        self.act_recheck = action("Проверить файлы", "Проверить файлы")
+        self.act_open_folder = action("Открыть папку", "Открыть папку")
         self.act_settings = action("Настройки…", "⚙")
         self.act_settings.setToolTip("Настройки")
+        self.act_add_file.triggered.connect(self._add_file)
+        self.act_add_magnet.triggered.connect(self._add_magnet)
         self.act_resume.triggered.connect(lambda: self._engine.resume(self.selected_tids()))
         self.act_pause.triggered.connect(lambda: self._engine.pause(self.selected_tids()))
-        # Добавление и удаление подключает задача 9, настройки — задача 10.
-        for a in (self.act_add_file, self.act_add_magnet, self.act_remove, self.act_settings):
-            a.setEnabled(False)
+        self.act_remove.triggered.connect(lambda: self.remove_flow.start(self.selected_tids()))
+        self.act_recheck.triggered.connect(lambda: self._engine.recheck(self.selected_tids()))
+        self.act_open_folder.triggered.connect(self._open_folder)
+        # Настройки подключает задача 10.
+        self.act_settings.setEnabled(False)
         # Действия над выделенными торрентами: доступны, только когда что-то выделено.
-        self._selection_actions = [self.act_resume, self.act_pause]
+        self._selection_actions = [self.act_resume, self.act_pause, self.act_remove,
+                                   self.act_recheck, self.act_open_folder]
 
         self.toolbar = self.addToolBar("Панель инструментов")
         self.toolbar.setObjectName("toolbar")
@@ -159,6 +202,17 @@ class MainWindow(QMainWindow):
         self.torrent_menu.addActions([self.act_resume, self.act_pause])
         self.torrent_menu.addSeparator()
         self.torrent_menu.addAction(self.act_remove)
+        self.torrent_menu.addSeparator()
+        self.torrent_menu.addActions([self.act_recheck, self.act_open_folder])
+
+    def context_menu(self) -> QMenu:
+        """Контекстное меню списка: кнопки панели над выделенными плюс «Открыть папку»."""
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addActions([self.act_resume, self.act_pause, self.act_remove])
+        menu.addSeparator()
+        menu.addActions([self.act_recheck, self.act_open_folder])
+        return menu
 
     def _create_status_bar(self) -> None:
         bar = self.statusBar()
@@ -179,9 +233,10 @@ class MainWindow(QMainWindow):
         self._refresh_status()
 
     def _on_events(self, events: list[Event]) -> None:
-        """Все события движка проходят здесь (TorrentRemoved — задача 9, TorrentFinished — 10)."""
+        """Все события движка проходят здесь (TorrentFinished подключает задача 10)."""
         for ev in events:
             log.debug("Событие движка: %s", ev)
+            self.remove_flow.on_event(ev)
 
     def _refresh_details(self) -> None:
         row = self._details_row()
@@ -193,7 +248,7 @@ class MainWindow(QMainWindow):
         self.down_label.setText(f"↓ {_rate(down)} (лимит: {_limit(s.download_limit_kib)})")
         self.up_label.setText(f"↑ {_rate(up)} (лимит: {_limit(s.upload_limit_kib)})")
         n = self._engine.dht_nodes()
-        self.dht_label.setText(f"DHT: {n} {_plural(n, 'узел', 'узла', 'узлов')}")
+        self.dht_label.setText(f"DHT: {n} {plural(n, 'узел', 'узла', 'узлов')}")
         port = self._engine.listen_port()
         if self._engine.has_incoming():
             self.port_label.setText("Порт открыт")
@@ -219,6 +274,20 @@ class MainWindow(QMainWindow):
             return self.proxy.mapToSource(current).row()
         rows = self._selected_source_rows()
         return rows[0] if rows else None
+
+    def select_tid(self, tid: str) -> None:
+        """Выделяет строку торрента (одну) и прокручивает к ней."""
+        row = self.model.row_of(tid)
+        if row is None:
+            self.model.update(self._engine.torrents())
+            row = self.model.row_of(tid)
+        if row is None:
+            return
+        index = self.proxy.mapFromSource(self.model.index(row, 0))
+        flags = (QItemSelectionModel.SelectionFlag.ClearAndSelect
+                 | QItemSelectionModel.SelectionFlag.Rows)
+        self.table.selectionModel().setCurrentIndex(index, flags)
+        self.table.scrollTo(index)
 
     def _on_selection_changed(self, *_) -> None:
         self._update_actions()
@@ -246,6 +315,134 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def handle_requests(self, reqs: list[AddRequest]) -> None:
-        # ВРЕМЕННО (до задачи 9): диалоги добавления подключает задача 9.
-        for r in reqs:
-            log.info("Запрос на добавление: %s %s", r.kind, r.value)
+        """Открывает диалог добавления для каждого запроса по очереди.
+
+        Запросы, пришедшие, пока открыт диалог (вторая копия программы, перетаскивание),
+        встают в ту же очередь, а не открывают второй диалог поверх первого.
+        """
+        now = time.monotonic()
+        self._queue.extend((r, now) for r in reqs)
+        if self._handling:
+            return
+        self._handling = True
+        try:
+            while self._queue:
+                req, arrived = self._queue.popleft()
+                self._handle_one(req, arrived)
+        finally:
+            self._handling = False
+
+    def _handle_one(self, req: AddRequest, arrived: float) -> None:
+        log.info("Запрос на добавление: %s %s", req.kind, req.value)
+        key = _request_key(req)
+        prev = self._handled.get(key)
+        # Повтор: пришёл, пока такой же запрос ещё обрабатывался, или вскоре после того, как
+        # он добавил торрент. Повторную отправку из второй копии программы так не видно.
+        if prev is not None and (arrived <= prev.finished
+                                 or (prev.tid is not None
+                                     and arrived - prev.finished < DUPLICATE_SECONDS)):
+            if prev.tid is not None:
+                self.select_tid(prev.tid)
+            return
+        tid = self._add(req)
+        now = time.monotonic()
+        self._handled = {k: h for k, h in self._handled.items()
+                         if now - h.finished < DUPLICATE_SECONDS}
+        self._handled[key] = _Handled(now, tid)
+
+    def _add(self, req: AddRequest) -> str | None:
+        """Диалог добавления и добавление в движок. Возвращает tid добавленного (или уже
+        бывшего в списке) торрента, None — если отменено или не удалось."""
+        files = None
+        if req.kind == "file":
+            try:
+                files = read_torrent_files(req.value)
+            except (RuntimeError, OSError) as e:
+                self._show_warning(f"Не удалось открыть торрент: {e}")
+                return None
+        s = self._settings
+        dialog = AddTorrentDialog(req, s.last_save_dir or s.download_dir, files, self)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return None
+            save_dir, start, wanted = dialog.result_values()
+        finally:
+            dialog.deleteLater()
+        try:
+            if req.kind == "file":
+                tid = self._engine.add_torrent_file(req.value, save_dir, start, wanted)
+            else:
+                tid = self._engine.add_magnet(req.value, save_dir, start)
+        except AlreadyAddedError as e:
+            self.select_tid(e.tid)
+            self._show_info("Этот торрент уже есть в списке")
+            return e.tid
+        except (RuntimeError, OSError) as e:
+            self._show_warning(f"Не удалось открыть торрент: {e}")
+            return None
+        s.last_save_dir = save_dir
+        try:
+            self._storage.save_settings(s)
+        except OSError:
+            log.exception("Не удалось сохранить настройки")
+        self.select_tid(tid)
+        return tid
+
+    # --- действия ---
+
+    def _add_file(self) -> None:
+        s = self._settings
+        paths, _ = QFileDialog.getOpenFileNames(self, "Добавить торрент",
+                                                s.last_save_dir or s.download_dir,
+                                                "Торрент-файлы (*.torrent)")
+        if paths:
+            self.handle_requests([AddRequest("file", os.path.normpath(p)) for p in paths])
+
+    def _clipboard_text(self) -> str:
+        return QGuiApplication.clipboard().text()
+
+    def _add_magnet(self) -> None:
+        clip = self._clipboard_text().strip()
+        text, ok = QInputDialog.getText(self, "Добавить magnet-ссылку", "Magnet-ссылка:",
+                                        QLineEdit.EchoMode.Normal,
+                                        clip if clip.lower().startswith("magnet:?") else "")
+        text = text.strip()
+        if ok and text:
+            self.handle_requests([AddRequest("magnet", text)])
+
+    def _open_folder(self) -> None:
+        row = self._details_row()
+        if row is None:
+            return
+        path = self.model.view_at(row).save_path
+        try:
+            os.startfile(path)
+        except OSError as e:
+            self._show_warning(f"Не удалось открыть папку {path}: {e}")
+
+    def _show_info(self, text: str) -> None:
+        QMessageBox.information(self, "TorrentClient", text)
+
+    def _show_warning(self, text: str) -> None:
+        QMessageBox.warning(self, "TorrentClient", text)
+
+    # --- перетаскивание ---
+
+    def dragEnterEvent(self, event) -> None:
+        if _dropped_torrents(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event) -> None:
+        self.dragEnterEvent(event)
+
+    def dropEvent(self, event) -> None:
+        paths = _dropped_torrents(event.mimeData())
+        if not paths:
+            event.ignore()
+            return
+        event.acceptProposedAction()
+        reqs = [AddRequest("file", p) for p in paths]
+        # После возврата из dropEvent: модальный диалог внутри него держал бы Проводник.
+        QTimer.singleShot(0, self, lambda: self.handle_requests(reqs))

@@ -246,6 +246,15 @@ def _top_level_paths(save_path: str, layout) -> list[str]:
     return [str(Path(save_path) / top) for top in tops]
 
 
+def read_torrent_files(path: str) -> list[tuple[str, int]]:
+    """Файлы `.torrent`: (путь внутри торрента, размер), без pad-файлов, в порядке списка `wanted`.
+
+    Неправильный файл — `RuntimeError` от libtorrent, нечитаемый — `OSError`.
+    """
+    layout = lt.load_torrent_buffer(Path(path).read_bytes()).ti.layout()
+    return [(layout.file_path(i), layout.file_size(i)) for i in _regular_files(layout)]
+
+
 def _address(ip: tuple[str, int]) -> str:
     host, port = ip
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"

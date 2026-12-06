@@ -35,6 +35,18 @@ def _kernel32():
     return k32
 
 
+_ASFW_ANY = 0xFFFFFFFF  # (DWORD)-1: любой процесс
+
+
+def _allow_set_foreground_window() -> None:
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+    user32.AllowSetForegroundWindow.restype = wintypes.BOOL
+    if not user32.AllowSetForegroundWindow(_ASFW_ANY):
+        # Не страшно: окно всё равно откроется, просто может не выйти на передний план.
+        log.debug("AllowSetForegroundWindow: код %d", ctypes.get_last_error())
+
+
 def server_name() -> str:
     return "TorrentClient-" + getpass.getuser()
 
@@ -150,6 +162,10 @@ class SingleInstance(QObject):
             self._mutex = None
 
     def send_to_primary(self, reqs: list[AddRequest]) -> bool:
+        # Вывести окно на передний план Windows разрешает только процессу, получившему ввод
+        # последним, — то есть этой копии (её запустил пользователь). Передаём это право
+        # основному экземпляру, иначе его окно лишь мигнёт на панели задач.
+        _allow_set_foreground_window()
         # Одновременные клиенты (несколько файлов, открытых из Проводника) отправляют
         # по очереди: параллельные соединения к одному каналу Windows ненадёжны.
         k32 = _kernel32()
