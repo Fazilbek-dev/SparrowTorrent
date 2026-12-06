@@ -129,3 +129,54 @@ def test_stale_server_is_recovered(qtbot, unique_name):
     QCoreApplication.processEvents()
     fresh = SingleInstance(unique_name)
     assert fresh.try_become_primary() is True
+
+
+def test_empty_request_list_is_delivered(qtbot, unique_name):
+    first = SingleInstance(unique_name)
+    assert first.try_become_primary()
+    with qtbot.waitSignal(first.received, timeout=5000) as blocker:
+        proc = run_client(unique_name, "send", "[]")
+    assert proc.wait(10) == 0
+    assert blocker.args == [[]]
+
+
+_RACER = """
+import json, sys, time
+from PySide6.QtCore import QCoreApplication, QTimer
+from torrentclient.args import AddRequest
+from torrentclient.single_instance import SingleInstance
+name, start_at, idx, total = sys.argv[1], float(sys.argv[2]), sys.argv[3], int(sys.argv[4])
+app = QCoreApplication([])
+si = SingleInstance(name)
+while time.time() < start_at:
+    pass
+if si.try_become_primary():
+    got = []
+    def on(reqs):
+        got.extend(r.value for r in reqs)
+        if len(got) >= total - 1:
+            app.quit()
+    si.received.connect(on)
+    QTimer.singleShot(15000, app.quit)
+    app.exec()
+    print(json.dumps({"role": "primary", "got": sorted(got)}), flush=True)
+else:
+    ok = si.send_to_primary([AddRequest("magnet", "magnet:?xt=urn:btih:" + idx * 40)])
+    print(json.dumps({"role": "client", "ok": ok}), flush=True)
+"""
+
+
+def test_simultaneous_start_has_exactly_one_primary(unique_name):
+    import time
+    total = 4
+    start_at = time.time() + 6
+    procs = [subprocess.Popen(
+        [sys.executable, "-c", _RACER, unique_name, str(start_at), str(i), str(total)],
+        cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
+        stdout=subprocess.PIPE, text=True) for i in range(total)]
+    results = [json.loads(p.communicate(timeout=60)[0].strip().splitlines()[-1]) for p in procs]
+    primaries = [r for r in results if r["role"] == "primary"]
+    clients = [r for r in results if r["role"] == "client"]
+    assert len(primaries) == 1, results
+    assert all(c["ok"] for c in clients), results
+    assert len(primaries[0]["got"]) == total - 1, results

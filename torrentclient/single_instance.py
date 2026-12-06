@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import getpass
 import json
+import ctypes
 import logging
+import time
+from ctypes import wintypes
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
@@ -16,6 +19,20 @@ log = logging.getLogger(__name__)
 _TIMEOUT_MS = 2000
 _MAX_MESSAGE = 1 << 20
 _CLIENT_LIFETIME_MS = 5000
+_ERROR_ALREADY_EXISTS = 183
+# Сколько клиент ждёт, пока основной экземпляр (уже владелец мьютекса) откроет канал.
+_CONNECT_RETRY_SECONDS = 5.0
+
+
+def _kernel32():
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.CreateMutexW.restype = wintypes.HANDLE
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    k32.WaitForSingleObject.restype = wintypes.DWORD
+    k32.ReleaseMutex.argtypes = [wintypes.HANDLE]
+    return k32
 
 
 def server_name() -> str:
@@ -40,26 +57,43 @@ def _decode(data: bytes) -> list[AddRequest]:
 
 
 class _Connection:
-    """Читает одно входящее сообщение от клиента."""
+    """Читает одно входящее сообщение: 4 байта длины (big-endian) и JSON.
 
-    def __init__(self, sock: QLocalSocket, on_done) -> None:
+    После получения целого сообщения отвечает одним байтом: клиент не закрывает
+    соединение, пока не получит ответ, иначе Windows может потерять ещё не прочитанные данные.
+    """
+
+    def __init__(self, sock: QLocalSocket, on_message, on_closed) -> None:
         self._sock = sock
-        self._on_done = on_done
+        self._on_message = on_message
+        self._on_closed = on_closed
         self._buf = bytearray()
+        self._done = False
         sock.readyRead.connect(self._collect)
         sock.disconnected.connect(self._finish)
 
     def _collect(self) -> None:
+        if self._done:
+            return
         self._buf += bytes(self._sock.readAll())
-        if len(self._buf) > _MAX_MESSAGE:
+        if len(self._buf) < 4:
+            return
+        size = int.from_bytes(self._buf[:4], "big")
+        if size > _MAX_MESSAGE:
+            self._done = True
             self._sock.abort()
+            return
+        if len(self._buf) >= 4 + size:
+            self._done = True
+            data = bytes(self._buf[4:4 + size])
+            self._sock.write(b"")
+            self._sock.flush()
+            self._on_message(data)
 
     def _finish(self) -> None:
         self._collect()
-        data = bytes(self._buf)
-        self._buf.clear()
         self._sock.deleteLater()
-        self._on_done(self, data if len(data) <= _MAX_MESSAGE else b"")
+        self._on_closed(self)
 
     def abort(self) -> None:
         self._sock.abort()
@@ -73,47 +107,94 @@ class SingleInstance(QObject):
         self._name = name
         self._server: QLocalServer | None = None
         self._conns: set[_Connection] = set()
+        self.error: str | None = None
+        self._mutex = None
 
     def try_become_primary(self) -> bool:
-        # На Windows listen() не всегда отказывает, если имя уже занято живым
-        # сервером, поэтому сначала проверяем, отвечает ли кто-нибудь.
-        if self._primary_is_alive():
+        """True - этот процесс основной. False - либо основной уже есть (`error` пуст),
+        либо не удалось открыть канал (`error` содержит причину).
+
+        Основным становится владелец именованного мьютекса: создание мьютекса атомарно,
+        поэтому одновременно запущенные копии не могут стать основными обе. Мьютекс
+        освобождается системой при завершении процесса, даже аварийном.
+        """
+        self.error = None
+        k32 = _kernel32()
+        handle = k32.CreateMutexW(None, False, "Local\\" + self._name)
+        if not handle:
+            self.error = f"Не удалось создать мьютекс (код {ctypes.get_last_error()})"
+            log.error(self.error)
             return False
-        # Никто не отвечает: имя могло остаться от упавшего экземпляра.
+        if ctypes.get_last_error() == _ERROR_ALREADY_EXISTS:
+            k32.CloseHandle(handle)
+            return False
+        # Мьютекс наш: имя канала могло остаться от упавшего экземпляра.
         QLocalServer.removeServer(self._name)
         server = QLocalServer(self)
         server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
         if not server.listen(self._name):
-            log.error("Не удалось открыть канал %s: %s", self._name, server.errorString())
+            self.error = f"Не удалось открыть канал: {server.errorString()}"
+            log.error(self.error)
             server.deleteLater()
+            k32.CloseHandle(handle)
             return False
         server.newConnection.connect(self._on_connection)
         self._server = server
+        self._mutex = handle
+        self._k32 = k32
         return True
 
-    def _primary_is_alive(self) -> bool:
-        sock = QLocalSocket()
-        sock.connectToServer(self._name)
-        alive = sock.waitForConnected(_TIMEOUT_MS)
-        sock.abort()
-        return alive
+    def close(self) -> None:
+        if self._mutex:
+            self._k32.CloseHandle(self._mutex)
+            self._mutex = None
 
     def send_to_primary(self, reqs: list[AddRequest]) -> bool:
+        # Одновременные клиенты (несколько файлов, открытых из Проводника) отправляют
+        # по очереди: параллельные соединения к одному каналу Windows ненадёжны.
+        k32 = _kernel32()
+        lock = k32.CreateMutexW(None, False, "Local\\" + self._name + "-send")
+        acquired = bool(lock) and k32.WaitForSingleObject(lock, 10000) in (0, 0x80)
+        try:
+            return self._send_with_retries(reqs)
+        finally:
+            if acquired:
+                k32.ReleaseMutex(lock)
+            if lock:
+                k32.CloseHandle(lock)
+
+    def _send_with_retries(self, reqs: list[AddRequest]) -> bool:
+        # Основной экземпляр уже владеет мьютексом, но канал мог ещё не открыться
+        # или не успеть принять соединение, поэтому весь обмен повторяется до срока.
+        deadline = time.monotonic() + _CONNECT_RETRY_SECONDS
+        while True:
+            if self._try_send(reqs):
+                return True
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.05)
+
+    def _try_send(self, reqs: list[AddRequest]) -> bool:
         sock = QLocalSocket()
         sock.connectToServer(self._name)
         if not sock.waitForConnected(_TIMEOUT_MS):
             return False
-        sock.write(_encode(reqs))
-        ok = sock.waitForBytesWritten(_TIMEOUT_MS)
-        sock.disconnectFromServer()
-        if sock.state() != QLocalSocket.LocalSocketState.UnconnectedState:
-            sock.waitForDisconnected(_TIMEOUT_MS)
+        payload = _encode(reqs)
+        sock.write(len(payload).to_bytes(4, "big") + payload)
+        # Ждём подтверждения основного экземпляра, что сообщение прочитано целиком.
+        ok = (
+            sock.waitForBytesWritten(_TIMEOUT_MS)
+            and sock.waitForReadyRead(_TIMEOUT_MS)
+            and bytes(sock.readAll()) == b""
+        )
+        sock.abort()
         return ok
 
     def _on_connection(self) -> None:
         assert self._server is not None
         while self._server.hasPendingConnections():
-            conn = _Connection(self._server.nextPendingConnection(), self._connection_done)
+            conn = _Connection(self._server.nextPendingConnection(), self._deliver,
+                               self._conns.discard)
             self._conns.add(conn)
             # Клиент, который ничего не шлёт и не закрывается, не должен висеть вечно.
             QTimer.singleShot(_CLIENT_LIFETIME_MS, self, lambda: self._expire(conn))
@@ -122,16 +203,10 @@ class SingleInstance(QObject):
         if conn in self._conns:
             conn.abort()
 
-    def _connection_done(self, conn: _Connection, data: bytes) -> None:
-        self._conns.discard(conn)
-        if data:
-            self._deliver(data)
-
     def _deliver(self, data: bytes) -> None:
         try:
             reqs = _decode(data)
         except (ValueError, KeyError, TypeError):
             log.warning("Получено некорректное сообщение от другого экземпляра")
             return
-        if reqs:
-            self.received.emit(reqs)
+        self.received.emit(reqs)

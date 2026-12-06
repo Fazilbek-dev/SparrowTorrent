@@ -72,7 +72,16 @@ def main() -> int:
 
     single = SingleInstance(server_name())
     if not single.try_become_primary():
-        single.send_to_primary(reqs)
+        if single.error:
+            QMessageBox.critical(None, "TorrentClient", single.error)
+            return 1
+        if not single.send_to_primary(reqs):
+            QMessageBox.critical(
+                None, "TorrentClient",
+                "TorrentClient уже запущен, но не отвечает. "
+                "Закройте его в диспетчере задач и запустите программу снова.",
+            )
+            return 1
         return 0
 
     storage = Storage(default_root())
@@ -90,6 +99,7 @@ def main() -> int:
         return app.exec()
     finally:
         engine.shutdown()
+        single.close()
         log.info("TorrentClient завершён")
 
 
