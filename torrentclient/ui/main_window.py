@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from torrentclient import __version__
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -59,6 +60,7 @@ from torrentclient.ui.torrent_model import (
     ProgressDelegate,
     TorrentTableModel,
 )
+from torrentclient.ui.update_flow import UpdateController
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +71,7 @@ _NO_INCOMING_TIP = ("Скорость может быть ниже. Включи
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
+SOURCE_URL = "https://github.com/Fazilbek-dev/TorrentClient"
 
 
 def _rate(bps: int) -> str:
@@ -150,6 +153,10 @@ class MainWindow(QMainWindow):
         selection.currentRowChanged.connect(lambda *_: self._refresh_details())
 
         self.tray = Tray(self, engine)
+        self.updates = UpdateController(self, get_settings=lambda: self._settings,
+                                        save_settings=self._apply_settings)
+        self.updates.busy_changed.connect(lambda busy: self.act_check_updates.setEnabled(not busy))
+        self.updates.start_auto()
 
         self.timer = QTimer(self)
         self.timer.setInterval(REFRESH_MS)
@@ -213,6 +220,10 @@ class MainWindow(QMainWindow):
         self.act_settings.triggered.connect(self.open_settings)
         self.act_exit = action("Выход", "Выход")
         self.act_exit.triggered.connect(self.quit_app)
+        self.act_check_updates = QAction("Проверить обновления…", self)
+        self.act_check_updates.triggered.connect(lambda: self.updates.check_now())
+        self.act_about = QAction("О программе", self)
+        self.act_about.triggered.connect(self.show_about)
         # Действия над выделенными торрентами: доступны, только когда что-то выделено.
         self._selection_actions = [self.act_resume, self.act_pause, self.act_remove,
                                    self.act_recheck, self.act_open_folder]
@@ -241,6 +252,10 @@ class MainWindow(QMainWindow):
         self.torrent_menu.addAction(self.act_remove)
         self.torrent_menu.addSeparator()
         self.torrent_menu.addActions([self.act_recheck, self.act_open_folder])
+        self.help_menu = self.menuBar().addMenu("Справка")
+        self.help_menu.addAction(self.act_check_updates)
+        self.help_menu.addSeparator()
+        self.help_menu.addAction(self.act_about)
 
     def context_menu(self) -> QMenu:
         """Контекстное меню списка: кнопки панели над выделенными плюс «Открыть папку»."""
@@ -354,6 +369,10 @@ class MainWindow(QMainWindow):
             pos.setY(pos.y() - menu.sizeHint().height())
         menu.popup(pos or self.mapToGlobal(QPoint(0, 0)))
         return menu
+
+    def show_about(self) -> None:
+        QMessageBox.about(self, "О программе",
+                          f"TorrentClient {__version__}\n\nИсходный код: {SOURCE_URL}")
 
     def quit_app(self) -> None:
         modal = QApplication.activeModalWidget()

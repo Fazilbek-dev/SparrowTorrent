@@ -1,4 +1,5 @@
-"""Значок в области уведомлений: подсказка со скоростями, меню, уведомление о завершении."""
+"""Значок в области уведомлений: подсказка со скоростями, меню, уведомления о завершении
+загрузки и о новой версии."""
 
 from __future__ import annotations
 
@@ -39,6 +40,10 @@ class Tray(QObject):
         self.exit_action.triggered.connect(window.quit_app)
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self._on_activated)
+        # Клик по уведомлению открывает окно обновления, только если последним было
+        # уведомление об обновлении, а не о завершённой загрузке.
+        self._update_message = False
+        self.icon.messageClicked.connect(self._on_message_clicked)
         self.icon.setToolTip("TorrentClient")
         if self.available:
             self.icon.show()
@@ -50,9 +55,20 @@ class Tray(QObject):
     def update_tooltip(self, down: int, up: int) -> None:
         self.icon.setToolTip(f"TorrentClient\n↓ {format_size(down)}/с  ↑ {format_size(up)}/с")
 
+    def _on_message_clicked(self) -> None:
+        if self._update_message:
+            self._window.updates.show_pending()
+
     def notify_finished(self, name: str) -> None:
         if self.available:
+            self._update_message = False
             self.icon.showMessage("Загрузка завершена", name)
+
+    def notify_update(self, version: str) -> None:
+        if self.available:
+            self._update_message = True
+            self.icon.showMessage("Доступно обновление",
+                                  f"TorrentClient {version}. Нажмите, чтобы обновить.")
 
     def hide(self) -> None:
         self.icon.hide()

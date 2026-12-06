@@ -406,3 +406,51 @@ def test_drag_without_torrent_is_ignored(window, tmp_path):
     window.dragEnterEvent(enter)
     assert not enter.isAccepted()
     assert window.acceptDrops()
+
+
+# --- обновления ---
+
+def test_help_menu_has_check_updates_and_about(window):
+    menus = {a.text(): a.menu() for a in window.menuBar().actions()}
+    assert "Справка" in menus
+    actions = [a for a in menus["Справка"].actions() if not a.isSeparator()]
+    assert [a.text() for a in actions] == ["Проверить обновления…", "О программе"]
+    assert actions == [window.act_check_updates, window.act_about]
+
+
+def test_check_updates_action_runs_controller_and_is_disabled_while_busy(window, monkeypatch):
+    calls = []
+    monkeypatch.setattr(window.updates, "check_now", lambda: calls.append(1))
+    window.act_check_updates.trigger()
+    assert calls == [1]
+    assert window.act_check_updates.isEnabled()
+    window.updates.busy_changed.emit(True)
+    assert not window.act_check_updates.isEnabled()
+    window.updates.busy_changed.emit(False)
+    assert window.act_check_updates.isEnabled()
+
+
+def test_about_shows_version_and_source(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+
+    from torrentclient import __version__
+    shown = []
+    monkeypatch.setattr(QMessageBox, "about", staticmethod(lambda *a: shown.append(a)))
+    window.act_about.trigger()
+    [(parent, title, text)] = shown
+    assert parent is window
+    assert f"TorrentClient {__version__}" in text
+    assert "Исходный код: https://github.com/Fazilbek-dev/TorrentClient" in text
+
+
+def test_update_controller_uses_window_settings(window, engine, monkeypatch):
+    from dataclasses import replace
+    saved = []
+    monkeypatch.setattr(window._storage, "save_settings", saved.append)
+    monkeypatch.setattr(engine, "apply_settings", lambda s: None)
+    assert window.updates._get_settings() is window._settings
+    new = replace(window._settings, skipped_version="0.2.0")
+    window.updates._save_settings(new)
+    assert window._settings is new and saved == [new]
+    # Автопроверка включена в __init__: часовой таймер идёт.
+    assert window.updates._timer.isActive()

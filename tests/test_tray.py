@@ -237,3 +237,35 @@ def test_about_to_quit_hides_window_and_tray_before_shutdown(qtbot, make_window,
     QApplication.instance().aboutToQuit.emit()
     # Closing the session takes seconds: nothing on screen may look frozen meanwhile.
     assert seen == [(False, False)]
+
+
+def test_notify_update_uses_show_message(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    shown = []
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
+    w.tray.notify_update("0.2.0")
+    assert shown == [("Доступно обновление", "TorrentClient 0.2.0. Нажмите, чтобы обновить.")]
+
+
+def test_notify_update_without_tray_does_nothing(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = False
+    monkeypatch.setattr(w.tray.icon, "showMessage",
+                        lambda *a: pytest.fail("no tray, no message"))
+    w.tray.notify_update("0.2.0")
+
+
+def test_message_click_shows_pending_update(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: None)
+    calls = []
+    monkeypatch.setattr(w.updates, "show_pending", lambda: calls.append(1))
+    w.tray.notify_update("0.2.0")
+    w.tray.icon.messageClicked.emit()
+    assert calls == [1]
+    # Клик по уведомлению о завершённой загрузке окно обновления не открывает.
+    w.tray.notify_finished("Сериал S01")
+    w.tray.icon.messageClicked.emit()
+    assert calls == [1]

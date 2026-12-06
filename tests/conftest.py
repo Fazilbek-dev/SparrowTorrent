@@ -1,3 +1,4 @@
+import faulthandler
 import os
 import time
 from dataclasses import dataclass
@@ -22,6 +23,18 @@ LOCAL = {
     "enable_outgoing_utp": False,
     "enable_incoming_utp": False,
 }
+
+
+# Предел на один тест, с. Зависший тест (например, взаимная блокировка GUI-потока и фонового)
+# не вешает весь прогон: faulthandler печатает стеки всех потоков и завершает процесс.
+HANG_SECONDS = 180
+
+
+@pytest.fixture(autouse=True)
+def hang_guard():
+    faulthandler.dump_traceback_later(HANG_SECONDS, exit=True)
+    yield
+    faulthandler.cancel_dump_traceback_later()
 
 
 @dataclass
