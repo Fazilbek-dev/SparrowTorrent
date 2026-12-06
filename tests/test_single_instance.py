@@ -13,7 +13,12 @@ from PySide6.QtNetwork import QLocalServer
 
 from torrentclient.__main__ import run_service_command
 from torrentclient.args import AddRequest
-from torrentclient.single_instance import SingleInstance, server_name
+from torrentclient.single_instance import (
+    RUNNING_MUTEX,
+    SingleInstance,
+    mutex_exists,
+    server_name,
+)
 from torrentclient.winshell import associations_registered, launch_command
 
 TEST_ROOT = r"Software\TorrentClientTest"
@@ -101,6 +106,26 @@ def test_second_instance_forwards_requests(qtbot, unique_name):
         proc = run_client(unique_name, "send", json.dumps([asdict(r) for r in reqs]))
     assert proc.wait(10) == 0
     assert blocker.args == [reqs]
+
+
+def test_primary_holds_running_mutex_until_close(qtbot, unique_name):
+    running = unique_name + "-running"
+    first = SingleInstance(unique_name, running)
+    second = SingleInstance(unique_name, running)
+    assert not mutex_exists(running)
+    assert first.try_become_primary()
+    assert mutex_exists(running)
+    assert not second.try_become_primary()
+    second.close()
+    assert mutex_exists(running)  # still held by the primary
+    first.close()
+    assert not mutex_exists(running)
+
+
+def test_running_mutex_matches_installer():
+    iss = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig")
+    assert f"AppMutex={RUNNING_MUTEX}\n" in iss
+    assert "CloseApplications=yes\n" in iss
 
 
 def test_client_waits_for_a_slow_starting_primary(qtbot, unique_name):

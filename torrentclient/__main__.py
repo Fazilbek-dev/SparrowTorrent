@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from torrentclient.app_log import setup_logging
 from torrentclient.args import parse_args
 from torrentclient.engine import Engine
-from torrentclient.single_instance import SingleInstance, server_name
+from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
 from torrentclient.storage import Storage, default_root
 from torrentclient.ui.main_window import MainWindow
 from torrentclient.winshell import (
@@ -73,7 +73,9 @@ def main() -> int:
     app.setQuitOnLastWindowClosed(False)
     reqs = parse_args(sys.argv)
 
-    single = SingleInstance(server_name())
+    # Основной экземпляр держит RUNNING_MUTEX до выхода: по нему установщик и программа
+    # удаления просят закрыть программу (AppMutex в installer\TorrentClient.iss).
+    single = SingleInstance(server_name(), RUNNING_MUTEX)
     if not single.try_become_primary():
         if single.error:
             QMessageBox.critical(None, "TorrentClient", single.error)

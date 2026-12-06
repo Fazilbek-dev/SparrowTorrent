@@ -14,6 +14,10 @@ PrivilegesRequired=lowest
 DefaultDirName={autopf}\TorrentClient
 DisableProgramGroupPage=yes
 CloseApplications=yes
+; Программа держит этот мьютекс, пока работает (single_instance.RUNNING_MUTEX). По нему и
+; установщик, и программа удаления просят закрыть программу: Restart Manager
+; (CloseApplications) помогает только с файлами, которые установщик заменяет.
+AppMutex=TorrentClientRunning
 OutputDir=..\dist
 OutputBaseFilename=TorrentClient-Setup-{#AppVersion}
 SetupIconFile=..\torrentclient\ui\icon.ico
@@ -28,6 +32,10 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; Flags: unchecked
 Name: "associate"; Description: "Открывать .torrent и magnet-ссылки этой программой"
+
+[InstallDelete]
+; Файлы прежней версии PyInstaller, которых нет в новой, иначе копились бы от обновления к обновлению.
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "..\dist\TorrentClient\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

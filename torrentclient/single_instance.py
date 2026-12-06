@@ -35,7 +35,26 @@ def _kernel32():
     k32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
     k32.WaitForSingleObject.restype = wintypes.DWORD
     k32.ReleaseMutex.argtypes = [wintypes.HANDLE]
+    k32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    k32.OpenMutexW.restype = wintypes.HANDLE
     return k32
+
+
+# Мьютекс «программа работает» на всё время жизни основного экземпляра. Его имя указано в
+# installer\TorrentClient.iss (AppMutex): установщик и программа удаления по нему просят
+# закрыть программу. Не зависит от имени пользователя, в отличие от server_name().
+RUNNING_MUTEX = "TorrentClientRunning"
+_SYNCHRONIZE = 0x00100000
+
+
+def mutex_exists(name: str) -> bool:
+    """Есть ли сейчас мьютекс с таким именем (так его ищет Inno Setup)."""
+    k32 = _kernel32()
+    handle = k32.OpenMutexW(_SYNCHRONIZE, False, name)
+    if not handle:
+        return False
+    k32.CloseHandle(handle)
+    return True
 
 
 _ASFW_ANY = 0xFFFFFFFF  # (DWORD)-1: любой процесс
@@ -117,13 +136,17 @@ class _Connection:
 class SingleInstance(QObject):
     received = Signal(list)
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, running_mutex: str | None = None) -> None:
+        """`running_mutex` — имя мьютекса «программа работает» (RUNNING_MUTEX), который
+        основной экземпляр держит до close(); None — не создавать (в тестах)."""
         super().__init__()
         self._name = name
+        self._running_name = running_mutex
         self._server: QLocalServer | None = None
         self._conns: set[_Connection] = set()
         self.error: str | None = None
         self._mutex = None
+        self._running = None
 
     def try_become_primary(self) -> bool:
         """True - этот процесс основной. False - либо основной уже есть (`error` пуст),
@@ -157,12 +180,20 @@ class SingleInstance(QObject):
         self._server = server
         self._mutex = handle
         self._k32 = k32
+        if self._running_name is not None:
+            self._running = k32.CreateMutexW(None, False, self._running_name)
+            if not self._running:
+                # Не мешает работе: установщик просто не предложит закрыть программу.
+                log.warning("Не удалось создать мьютекс %s (код %d)", self._running_name,
+                            ctypes.get_last_error())
         return True
 
     def close(self) -> None:
-        if self._mutex:
-            self._k32.CloseHandle(self._mutex)
-            self._mutex = None
+        for attr in ("_running", "_mutex"):
+            handle = getattr(self, attr)
+            if handle:
+                self._k32.CloseHandle(handle)
+                setattr(self, attr, None)
 
     def send_to_primary(self, reqs: list[AddRequest]) -> bool:
         # Вывести окно на передний план Windows разрешает только процессу, получившему ввод
