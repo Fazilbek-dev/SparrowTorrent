@@ -97,6 +97,8 @@ class SettingsDialog(QDialog):
         self.upnp_check.setChecked(s.enable_upnp)
         self.tray_check = QCheckBox("Крестик сворачивает в трей")
         self.tray_check.setChecked(s.close_to_tray)
+        self.update_check = QCheckBox("Проверять обновления автоматически")
+        self.update_check.setChecked(s.auto_check_updates)
 
         self.max_dl_spin = _count_spin()
         self.max_dl_spin.setValue(s.max_active_downloads)
@@ -119,6 +121,7 @@ class SettingsDialog(QDialog):
         form.addRow("", self.lsd_check)
         form.addRow("", self.upnp_check)
         form.addRow("", self.tray_check)
+        form.addRow("", self.update_check)
         form.addRow("Одновременных загрузок:", self.max_dl_spin)
         form.addRow("Одновременных раздач:", self.max_seed_spin)
         form.addRow("Всего активных:", self.max_total_spin)
@@ -195,6 +198,7 @@ class SettingsDialog(QDialog):
             enable_lsd=self.lsd_check.isChecked(),
             enable_upnp=self.upnp_check.isChecked(),
             close_to_tray=self.tray_check.isChecked(),
+            auto_check_updates=self.update_check.isChecked(),
             max_active_downloads=self.max_dl_spin.value(),
             max_active_seeds=self.max_seed_spin.value(),
             max_active_total=self.max_total_spin.value(),

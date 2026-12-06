@@ -32,3 +32,10 @@ def test_non_object_settings_file_uses_defaults(tmp_path):
 
 def test_missing_settings_file_gives_defaults(tmp_path):
     assert Storage(tmp_path).load_settings() == Settings()
+
+
+def test_update_settings_defaults_and_bad_types():
+    assert Settings().auto_check_updates is False
+    s = Settings.from_dict({"auto_check_updates": "yes", "last_update_check": 1.5})
+    assert s.auto_check_updates is False and s.last_update_check == 0
+    assert s.skipped_version == ""

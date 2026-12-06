@@ -22,6 +22,9 @@ class Settings:
     max_active_seeds: int = 3
     max_active_total: int = 5
     last_save_dir: str = ""
+    auto_check_updates: bool = False
+    last_update_check: int = 0  # unix-секунды
+    skipped_version: str = ""
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:

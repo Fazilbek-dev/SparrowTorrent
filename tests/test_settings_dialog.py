@@ -102,3 +102,20 @@ def test_associations_button_reports_failure(qtbot):
     dialog.assoc_button.click()
     assert "open" not in calls
     assert any("нет доступа" in str(c) for c in calls)
+
+
+def test_update_check_unchecked_by_default(qtbot):
+    dialog = SettingsDialog(Settings())
+    qtbot.addWidget(dialog)
+    assert dialog.update_check.text() == "Проверять обновления автоматически"
+    assert not dialog.update_check.isChecked()
+
+
+def test_update_check_is_returned_and_keeps_other_update_fields(qtbot):
+    s = Settings(skipped_version="0.3.0", last_update_check=123)
+    dialog = SettingsDialog(s)
+    qtbot.addWidget(dialog)
+    dialog.update_check.setChecked(True)
+    result = dialog.value()
+    assert result.auto_check_updates is True
+    assert result.skipped_version == "0.3.0" and result.last_update_check == 123
