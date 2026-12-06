@@ -1,4 +1,5 @@
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -55,7 +56,7 @@ class FakeWindow(QWidget):
 
 class Harness:
     def __init__(self, qtbot, settings=None, *, check=None, download=None, launch=None,
-                 answer=False):
+                 answer=False, ask=None):
         self.log = []
         self.window = FakeWindow(self.log)
         qtbot.addWidget(self.window)
@@ -73,7 +74,7 @@ class Harness:
             check=self._count_check,
             download=download or (lambda update, dest, **kw: INSTALLER),
             launch=launch or (lambda path: self.log.append(("launch", path))),
-            ask=self._ask,
+            ask=ask or self._ask,
             info=self.messages.append,
             now=lambda: NOW,
         )
@@ -211,6 +212,75 @@ def test_cancel_download_is_silent(qtbot):
     button.click()
     h.wait_idle()
     assert not h.messages
+    assert not h.log
+
+
+def test_cancel_after_last_chunk_does_not_launch(qtbot):
+    # «Отмена» после последнего куска, пока идёт проверка SHA-256: загрузка вернула путь,
+    # но установщик не запускается и программа не выходит.
+    def download(update, dest, *, progress, cancelled):
+        progress(10, 10)
+        deadline = time.monotonic() + 5
+        while not cancelled() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return INSTALLER
+
+    h = Harness(qtbot, check=lambda current: UPDATE, download=download, answer=True)
+    h.ctl.check_now()
+    qtbot.waitUntil(lambda: any(d.isVisible() and d.value() == 100
+                                for d in h.window.findChildren(QProgressDialog)),
+                    timeout=3000)
+    [dialog] = h.window.findChildren(QProgressDialog)
+    [button] = dialog.findChildren(QPushButton)
+    button.click()
+    h.wait_idle()
+    assert not h.log
+    assert not h.messages
+
+
+def test_modal_opened_during_download_delays_launch(qtbot):
+    # Диалог, открытый программой во время скачивания (вторая копия прислала торрент):
+    # пока он открыт, установщик не запускается — quit_app под ним не вышел бы.
+    release = threading.Event()
+
+    def download(update, dest, *, progress, cancelled):
+        release.wait(5)
+        return INSTALLER
+
+    h = Harness(qtbot, check=lambda current: UPDATE, download=download, answer=True)
+    h.ctl.check_now()
+    qtbot.waitUntil(lambda: bool(h.window.findChildren(QProgressDialog)), timeout=3000)
+    other = QDialog(h.window)
+    other.setModal(True)
+    other.show()
+    release.set()
+    qtbot.waitUntil(lambda: not any(d.isVisible()
+                                    for d in h.window.findChildren(QProgressDialog)),
+                    timeout=3000)
+    qtbot.wait(300)
+    assert not h.log and h.ctl.busy
+    other.close()
+    qtbot.waitUntil(lambda: bool(h.log), timeout=3000)
+    h.wait_idle()
+    assert h.log == [("launch", INSTALLER), ("quit", None)]
+
+
+def test_unexpected_error_resets_busy(qtbot):
+    states = []
+    h = Harness(qtbot, check=lambda current: UPDATE, ask=_raise(RuntimeError("сбой")))
+    h.ctl.busy_changed.connect(states.append)
+    h.ctl.check_now()
+    h.wait_idle()
+    assert states == [True, False]
+    assert not h.log
+
+
+def test_launch_unexpected_error_reports_and_resets_busy(qtbot):
+    h = Harness(qtbot, check=lambda current: UPDATE, answer=True,
+                launch=_raise(ValueError("плохой аргумент")))
+    h.ctl.check_now()
+    h.wait_idle()
+    assert h.messages == [LAUNCH_FAILED]
     assert not h.log
 
 

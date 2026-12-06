@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import subprocess
 import threading
@@ -55,6 +56,21 @@ def launch_installer(path: Path) -> None:
     """Запускает установщик отдельно от программы: он дождётся её выхода."""
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     subprocess.Popen([str(path), *INSTALLER_SWITCHES], creationflags=flags, close_fds=True)
+
+
+def _resets_busy_on_error(method):
+    """Непредвиденная ошибка в обработчике не оставляет контроллер навсегда занятым
+    (пункт меню выключен, автопроверка стоит до перезапуска): пишется в журнал, диалог хода
+    закрывается, busy снимается."""
+    @functools.wraps(method)
+    def wrapper(self, *args):
+        try:
+            return method(self, *args)
+        except Exception:
+            log.exception("Сбой при обновлении программы")
+            self._close_progress()
+            self._set_busy(False)
+    return wrapper
 
 
 class UpdateDialog(QDialog):
@@ -178,6 +194,7 @@ class UpdateController(QObject):
         self._run(lambda: self._check(__version__), self._checked, manual)
 
     @Slot(bool, object)
+    @_resets_busy_on_error
     def _on_checked(self, manual: bool, result: object) -> None:
         if manual:
             self._on_manual_result(result)
@@ -225,6 +242,7 @@ class UpdateController(QObject):
 
     # --- вопрос и скачивание ---
 
+    @_resets_busy_on_error
     def _offer(self, update: Update) -> None:
         """Спрашивает «Обновить сейчас / Позже». busy уже взведён."""
         self._pending = None
@@ -283,10 +301,14 @@ class UpdateController(QObject):
         progress.deleteLater()
 
     @Slot(object)
+    @_resets_busy_on_error
     def _on_downloaded(self, result: object) -> None:
+        # «Отмена» могла прийти уже после последнего куска (пока шла проверка SHA-256):
+        # тогда и готовый файл не запускается.
+        cancelled = self._cancel is not None and self._cancel.is_set()
         # Сначала убрать диалог хода: с открытым модальным окном quit_app не выходит.
         self._close_progress()
-        if isinstance(result, UpdateCancelled):
+        if cancelled or isinstance(result, UpdateCancelled):
             log.info("Скачивание обновления отменено")
             self._set_busy(False)
             return
@@ -300,14 +322,24 @@ class UpdateController(QObject):
             self._set_busy(False)
             self._info(text)
             return
+        self._install(result)
+
+    @_resets_busy_on_error
+    def _install(self, path: Path) -> None:
+        """Запускает установщик и выходит. Пока открыт другой модальный диалог (например,
+        добавление торрента из второй копии программы), ждёт: quit_app под ним не выйдет,
+        а установщик, не дождавшись закрытия программы, тихо отменится."""
+        if QApplication.activeModalWidget() is not None:
+            QTimer.singleShot(_MODAL_RETRY_MS, self, lambda: self._install(path))
+            return
         try:
-            self._launch(result)
-        except OSError:
-            log.exception("Не удалось запустить установщик %s", result)
+            self._launch(path)
+        except Exception:
+            log.exception("Не удалось запустить установщик %s", path)
             self._set_busy(False)
             self._info(LAUNCH_FAILED)
             return
-        log.info("Запущен установщик %s, программа закрывается", result)
+        log.info("Запущен установщик %s, программа закрывается", path)
         self._window.quit_app()
         self._set_busy(False)
 
