@@ -8,6 +8,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from torrentclient import INTERNAL_NAME
 from torrentclient.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ def atomic_write(path: Path, data: bytes) -> None:
 
 
 def default_root() -> Path:
-    return Path(os.environ["APPDATA"]) / "TorrentClient"
+    return Path(os.environ["APPDATA"]) / INTERNAL_NAME
 
 
 class Storage:
@@ -69,6 +70,35 @@ class Storage:
     def save_settings(self, s: Settings) -> None:
         text = json.dumps(s.to_dict(), ensure_ascii=False, indent=2)
         atomic_write(self._settings_path, text.encode("utf-8"))
+
+    @property
+    def _meta_path(self) -> Path:
+        return self.root / "meta.json"
+
+    def load_meta(self) -> dict[str, dict]:
+        """Данные по торрентам (приоритет, подпапка и т. п.): {tid: {...}}."""
+        path = self._meta_path
+        if not path.exists():
+            return {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("корень meta.json не объект")
+            if not all(isinstance(v, dict) for v in data.values()):
+                raise ValueError("значение в meta.json не объект")
+        except (OSError, ValueError) as e:
+            bad = path.with_name(path.name + ".bad")
+            log.warning("Файл meta.json повреждён (%s), переименован в %s", e, bad.name)
+            try:
+                os.replace(path, bad)
+            except OSError:
+                log.exception("Не удалось переименовать повреждённый meta.json")
+            return {}
+        return data
+
+    def save_meta(self, meta: dict[str, dict]) -> None:
+        text = json.dumps(meta, ensure_ascii=False, indent=2)
+        atomic_write(self._meta_path, text.encode("utf-8"))
 
     def save_resume(self, tid: str, data: bytes) -> None:
         atomic_write(self._resume_dir / f"{tid}.resume", data)

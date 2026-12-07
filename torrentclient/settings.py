@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args, get_origin, get_type_hints
 
 
 @dataclass
@@ -25,19 +25,26 @@ class Settings:
     auto_check_updates: bool = False
     last_update_check: int = 0  # unix-секунды
     skipped_version: str = ""
+    theme: Literal["dark", "light", "system"] = "dark"
+    accent: Literal["teal", "blue", "purple", "orange", "pink"] = "teal"
+    large_text: bool = False
+    create_subfolder: bool = True
+    sort_mode: Literal["newest", "name", "size", "progress", "priority"] = "newest"
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:
         """Неизвестные ключи игнорируются, значения неверного типа заменяются умолчанием."""
         defaults = cls()
         values: dict[str, Any] = {}
+        hints = get_type_hints(cls)
         for f in fields(cls):
             if f.name not in d:
                 continue
             value = d[f.name]
             default = getattr(defaults, f.name)
-            if f.name == "encryption":
-                ok = value in ("prefer", "require")
+            choices = get_args(hints[f.name]) if get_origin(hints[f.name]) is Literal else ()
+            if choices:
+                ok = isinstance(value, str) and value in choices
             elif isinstance(default, bool):
                 ok = isinstance(value, bool)
             elif isinstance(default, int):

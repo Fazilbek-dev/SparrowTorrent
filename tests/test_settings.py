@@ -39,3 +39,15 @@ def test_update_settings_defaults_and_bad_types():
     s = Settings.from_dict({"auto_check_updates": "yes", "last_update_check": 1.5})
     assert s.auto_check_updates is False and s.last_update_check == 0
     assert s.skipped_version == ""
+
+
+def test_new_settings_defaults_and_old_file(tmp_path):
+    s = Settings.from_dict({"download_dir": "D:\\x"})  # как settings.json от 0.2.1
+    assert (s.theme, s.accent, s.large_text, s.create_subfolder, s.sort_mode) == \
+        ("dark", "teal", False, True, "newest")
+
+
+def test_literal_fields_reject_unknown_values():
+    s = Settings.from_dict({"theme": "neon", "accent": "red", "sort_mode": 3, "theme2": 1})
+    assert (s.theme, s.accent, s.sort_mode) == ("dark", "teal", "newest")
+    assert Settings.from_dict({"theme": "system"}).theme == "system"

@@ -37,3 +37,23 @@ def test_delete_unknown_torrent_is_noop(tmp_path):
 def test_default_root_uses_appdata(monkeypatch, tmp_path):
     monkeypatch.setenv("APPDATA", str(tmp_path))
     assert default_root() == tmp_path / "TorrentClient"
+
+
+def test_meta_roundtrip_missing_and_corrupt(tmp_path):
+    st = Storage(tmp_path)
+    assert st.load_meta() == {}
+    st.save_meta({"ab": {"priority": "high", "subfolder": True}})
+    assert Storage(tmp_path).load_meta() == {"ab": {"priority": "high", "subfolder": True}}
+    (tmp_path / "meta.json").write_text("[1]", encoding="utf-8")
+    assert st.load_meta() == {} and (tmp_path / "meta.json.bad").exists()
+
+
+def test_meta_non_object_values_are_corrupt(tmp_path):
+    st = Storage(tmp_path)
+    (tmp_path / "meta.json").write_text('{"ab": 5}', encoding="utf-8")
+    assert st.load_meta() == {} and (tmp_path / "meta.json.bad").exists()
+
+
+def test_default_root_name(monkeypatch, tmp_path):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert default_root() == tmp_path / "TorrentClient"
