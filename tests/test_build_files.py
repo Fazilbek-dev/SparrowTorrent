@@ -126,6 +126,9 @@ def test_installer_languages_follow_windows():
         f'Name: "{name}"; MessagesFile: "{path}"' for name, path in INSTALLER_LANGUAGES.items()]
     # Язык — по Windows, без вопроса; для языков без перевода — первый в списке (английский).
     assert "ShowLanguageDialog=no" in lines
+    # И при обновлении с 0.3.x (там был только русский) — язык Windows, а не прежний.
+    assert "UsePreviousLanguage=no" in lines
+    assert _section_of(lines, "UsePreviousLanguage=no") == "[Setup]"
 
 
 def _custom_messages(lines):
@@ -223,6 +226,11 @@ def test_frozen_build_bundles_catalogs_and_qt_translations():
     assert "ForEach-Object { '--hidden-import'; $_ }" in text
     call = text[text.index("& $pyinstaller"):text.index("torrentclient\\__main__.py")]
     assert "    $hiddenImports `" in call.splitlines()
+    # До сборки: для каждого кода из i18n.LANGUAGES есть словарь (пустая папка не проходит).
+    guard = "from torrentclient.i18n import LANGUAGES"
+    assert guard in text
+    assert text.index(guard) < text.index("& $pyinstaller")
+    assert "$catalogs -notcontains \"torrentclient.i18n.$code\"" in text
     # --collect-submodules молча даёт пустой список: пакет не установлен в .venv.
     assert "--collect-submodules torrentclient" not in call
     # Проверка после сборки: словари и переводы Qt на месте, иначе сборка — с ошибкой.

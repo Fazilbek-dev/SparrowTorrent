@@ -1,4 +1,4 @@
-"""Значок «Воробья»: torrentclient/ui/icon.ico из docs/superpowers/specs/assets/vorobey/icon-source.png.
+"""Значок Sparrow Torrent: torrentclient/ui/icon.ico из docs/superpowers/specs/assets/vorobey/icon-source.png.
 
 Запуск из корня репозитория: .venv\\Scripts\\python.exe -m tools.make_icon
 

@@ -28,6 +28,9 @@ SolidCompression=yes
 ; Язык установщика — язык Windows, без вопроса. Если такого языка нет в списке ниже
 ; (узбекский, китайский и другие), берётся первый — английский.
 ShowLanguageDialog=no
+; И при обновлении: 0.3.x ставились только по-русски, а язык установщика и программы
+; удаления должен быть языком Windows, а не запомненным прежним.
+UsePreviousLanguage=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

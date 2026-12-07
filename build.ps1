@@ -67,6 +67,12 @@ $catalogs = Get-ChildItem 'torrentclient\i18n\*.py' |
     Where-Object { $_.BaseName -ne '__init__' } |
     ForEach-Object { 'torrentclient.i18n.' + $_.BaseName }
 $hiddenImports = $catalogs | ForEach-Object { '--hidden-import'; $_ }
+# Для каждого языка из i18n.LANGUAGES нужен свой словарь: пустой или неполный список не проходит.
+$codes = & $python -c "from torrentclient.i18n import LANGUAGES; print(' '.join(LANGUAGES))"
+if ($LASTEXITCODE -ne 0 -or -not "$codes".Trim()) { throw 'Не удалось прочитать список языков (torrentclient.i18n.LANGUAGES).' }
+foreach ($code in "$codes".Trim().Split(' ')) {
+    if ($catalogs -notcontains "torrentclient.i18n.$code") { throw "Нет словаря языка $code (torrentclient\i18n\$code.py)." }
+}
 
 & $pyinstaller --noconfirm --onedir --windowed --name TorrentClient `
     --icon torrentclient\ui\icon.ico `

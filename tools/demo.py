@@ -1,4 +1,4 @@
-"""Снимки окон «Воробья» с данными макета — для сверки с `mockup.html`.
+"""Снимки окон Sparrow Torrent с данными макета — для сверки с `mockup.html`.
 
 Запуск из корня репозитория: .venv\\Scripts\\python.exe -m tools.demo <папка>
 
@@ -411,7 +411,7 @@ def main(out_dir: str | os.PathLike) -> list[Path]:
     real_free = disk.free_space
     disk.free_space = lambda _path: FREE_BYTES
     try:
-        with tempfile.TemporaryDirectory(prefix="vorobey-demo-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="sparrow-torrent-demo-") as tmp:
             saved: list[Path] = []
             for theme in THEMES:
                 saved += shoot_theme(app, theme, out, Path(tmp))
