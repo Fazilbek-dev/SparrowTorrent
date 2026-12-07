@@ -1,0 +1,359 @@
+"""Японский словарь.
+
+Устройство — как в `ru.py`. Переведён смысл русских и английских текстов простыми словами,
+вежливо и коротко (как в японской Windows: «～します», «～できませんでした»), без жаргона на
+главном экране: «ほかの人と共有中», а не «シード». Термины: トレント, マグネットリンク, 共有
+(раздача), 待機中 (очередь), 優先度, 接続相手 (участники), 一時停止/再開, 一覧から削除 (из
+списка) и ファイルを削除 / 完全に削除 (файлы), ごみ箱, 設定, 参照…, キャンセル, 保存, 通知領域
+(трей), フォルダー. Кавычки 「…」, знаки препинания полноширинные («、», «。», «：», «（）»).
+
+Форма по числу одна («5 個のファイル»). Процент — «63%», время — «10分23秒», «3日4時間».
+"""
+from __future__ import annotations
+
+from torrentclient import APP_NAME
+from torrentclient.i18n.plurals import single
+
+NBSP = " "
+
+NAME = "日本語"
+
+TEXTS: dict[str, str] = {
+    "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": ("{app} はすでに実行中ですが、まだ応答がありません。起動中の可能性が"
+                           "あります。しばらく待ってから、もう一度お試しください。"),
+    "app.crash": "問題が発生しました：\n{error}\n\n詳細はログに保存されました。",
+    "app.mutex_failed": "ミューテックスを作成できませんでした（コード {code}）",
+    "app.pipe_failed": "パイプを開けませんでした：{error}",
+    "app.about": "{app} {version}\n\nソースコード：{url}",
+
+    # Общие кнопки.
+    "button.cancel": "キャンセル",
+    "button.browse": "参照…",
+
+    # Состояния торрента (метка на карточке).
+    "state.metadata": "情報を取得中",
+    "state.checking": "確認中",
+    "state.downloading": "ダウンロード中",
+    "state.seeding": "完了",
+    "state.paused": "一時停止",
+    "state.queued": "待機中",
+    "state.error": "エラー",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "トレントの情報を取得しています…",
+    "status.checking": "ダウンロード済みのファイルを確認しています…",
+    "status.searching": "ダウンロード元を探しています…",
+    "status.stalled": "接続相手を待っています…",
+    "status.downloading": "ダウンロード中",
+    "status.seeding": "ほかの人と共有中",
+    "status.paused": "手動で一時停止中",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "順番が来たら共有を始めます",
+    "status.queued_after": "「{name}」の後に再開します",
+    "status.queued": "ほかのトレントが終わると始まります",
+    "size.of": "{done} / {total}",
+    "status.remaining": "残り {eta}",
+
+    # Ошибка торрента.
+    "error.no_access": "フォルダー {path} にアクセスできません",
+    "error.not_found": "フォルダーが見つかりません：{path}",
+    "error.disk_full": "ディスクがいっぱいです",
+    "error.other": "エラー：{error}",
+
+    # Строка размера карточки.
+    "size.unknown": "サイズはまだ不明です",
+    "size.done": "完了 · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("元のフォルダーにあるファイルにアクセスできません。新しいフォルダーを"
+                      "選んでください。ファイルをそこへ移動していれば見つかります。そうで"
+                      "なければ、最初からダウンロードし直します。"),
+    "relocate.button": "別のフォルダーを選ぶ",
+    "relocate.choose": "フォルダーを選ぶ…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "一時停止",
+    "action.resume": "再開",
+    "action.folder": "フォルダーを開く",
+    "action.more": "その他",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "最初にダウンロード",
+    "menu.priority": "優先度",
+    "menu.copy_magnet": "マグネットリンクをコピー",
+    "menu.recheck": "ファイルを確認",
+    "menu.remove": "一覧から削除…",
+    "menu.open_folder_failed": "フォルダー {path} を開けませんでした：{error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "高",
+    "priority.normal": "標準",
+    "priority.low": "低",
+    "priority.skip": "ダウンロードしない",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "混在",
+    "priority.hint.high": "高：すぐに始まり、ほかは待機します",
+    "priority.hint.normal": "標準：順番を待ちます",
+    "priority.hint.low": "低：ほかのトレントが終わると始まります",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "すべて",
+    "filter.downloading": "ダウンロード中",
+    "filter.seeding": "共有中",
+    "filter.paused": "一時停止",
+    "filter.queued": "待機中",
+    "filter.error": "エラー",
+    "sidebar.title": "トレント",
+    "sidebar.speed_now": "現在の速度",
+    "sidebar.speed_in": "下り",
+    "sidebar.speed_out": "上り",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "トレントを追加…",
+    "main.add_magnet": "マグネットリンクを追加…",
+    "main.settings": "設定…",
+    "main.check_updates": "更新を確認…",
+    "main.about": "バージョン情報",
+    "main.exit": "終了",
+    "main.add_button": "トレントを追加",
+    "main.magnet_button": "マグネットリンク",
+    "main.remove_button": "削除",
+    "main.search": "名前で検索",
+    "main.menu": "設定とメニュー",
+    "main.sort": "並べ替え：",
+    "main.settings_save_failed": "設定をディスクに保存できませんでした。",
+    "main.open_failed": "トレントを開けませんでした：{error}",
+    "main.already_added": "このトレントはすでに一覧にあります",
+    "main.file_filter": "トレント ファイル (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "マグネットリンクを追加",
+    "magnet.label": "マグネットリンク：",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "新しい順",
+    "sort.name": "名前順",
+    "sort.size": "サイズ順",
+    "sort.progress": "進行状況順",
+    "sort.priority": "優先度順",
+
+    # Пустой список.
+    "empty.title": "ダウンロードはここに表示されます",
+    "empty.hint": "または .torrent ファイルをウィンドウにドラッグします",
+    "empty.nothing_found": "見つかりませんでした",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "接続中…",
+    "connection.online": "接続済み",
+    "connection.no_incoming": "外部からの接続なし（ダウンロードが遅くなることがあります）",
+    "connection.offline": "接続なし",
+    "connection.no_incoming_tip": ("速度が下がることがあります。ルーターで UPnP を有効にするか、"
+                                   "ポート {port} を手動で転送してください。"),
+    "connection.offline_tip": "どこにも接続できません。インターネット接続を確認してください。",
+    "limit.tip": "クリックして制限を変更",
+    "limit.none": "制限なし",
+    "limit.current": "（制限 {speed}）",
+    # «D: の空き 412 GB»; без буквы диска — «ディスクの空き 412 GB».
+    "space.free_drive": "{drive} の空き {size}",
+    "space.free_place": "{place}の空き {size}",
+    "space.disk": "ディスク",
+    "space.enough": "{free}（十分です）",
+    "space.short": "空き容量が足りません：あと {size} 必要です",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "ファイル",
+    "details.details": "詳細",
+    "details.column.name": "名前",
+    "details.column.size": "サイズ",
+    "details.column.done": "進行状況",
+    "details.column.priority": "優先度",
+    "details.location": "場所",
+    "details.advanced": "上級者向け",
+    "details.copy": "コピー",
+    "details.peers": "接続相手",
+    "details.column.address": "アドレス",
+    "details.column.state": "状態",
+    "details.column.client": "アプリ",
+    "details.column.have": "相手の進行状況",
+    "details.added": "追加日時：{date}",
+    "details.added_unknown": "追加日時：—",
+    "details.ratio": "アップロード量：ダウンロード量の {ratio}",
+    # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
+    # строки не попадают.
+    "details.ratio_hint": "プライベート トラッカーでのみ意味があります",
+    "details.advanced_hint": "ハッシュ、トラッカー、接続相手",
+    "details.hash": "ハッシュ",
+    "details.trackers": "トラッカー",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "更新中",
+    "tracker.working": "動作中",
+    "tracker.error": "エラー：{error}",
+    "tracker.error_code": "コード {code}",
+    "tracker.not_contacted": "まだ接続していません",
+
+    # Окно «Добавить торрент».
+    "add.title": "トレントを追加",
+    "add.magnet_title": "マグネットリンク",  # вместо названия, если в ссылке его нет
+    "add.save_to": "保存先",
+    "add.subfolder": "別のフォルダーに入れる",
+    "add.subfolder_named": "別のフォルダー「{name}」に入れる",
+    "add.subfolder_hint": "オフにすると、ファイルは選んだフォルダーに直接保存されます",
+    "add.select_all": "すべて選択",
+    "add.clear_all": "すべて解除",
+    "add.start": "すぐに開始",
+    "add.first": "最初にダウンロード",
+    "add.button": "追加",
+    "add.no_files_yet": "トレントの情報を取得すると、ファイルの一覧が表示されます",
+    "add.selected": "{total} 個中 {selected} 個を選択",
+
+    # Окно «Настройки».
+    "settings.title": "設定",
+    "settings.section.general": "全般",
+    "settings.section.speed": "速度",
+    "settings.section.appearance": "外観",
+    "settings.section.expert": "上級者向け",
+    "settings.save": "保存",
+    # «Основные».
+    "settings.dir": "ダウンロード先フォルダー",
+    "settings.subfolder": "トレントごとに別のフォルダーに入れる",
+    "settings.subfolder_hint": "トレントを追加するときに個別に変更できます",
+    "settings.tray": "閉じるボタンで通知領域に最小化する",
+    "settings.tray_hint": ("ダウンロードは続きます。終了するには、時計の横にあるアイコンの"
+                           "メニューを使います"),
+    "settings.assoc": ".torrent ファイルとマグネットリンクをこのアプリで開く",
+    "settings.updates": "更新を自動的に確認する",
+    "settings.updates_hint": "1 日 1 回。更新は同意した場合にのみインストールされます",
+    # «Скорость».
+    "settings.limits": "速度の制限",
+    "settings.limit_down": "ダウンロードの上限",
+    "settings.limit_up": "アップロードの上限",
+    "settings.no_limit": "制限なし",
+    "settings.queue": "同時に実行するトレントの数",
+    "settings.max_down": "同時にダウンロード",
+    "settings.max_seed": "同時に共有",
+    "settings.max_total": "合計で実行",
+    "settings.queue_hint": "残りは「待機中」になり、空きができると自動的に始まります",
+    # «Внешний вид».
+    "settings.language": "言語",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "Windows と同じ（{name}）",
+    "theme.dark": "ダーク",
+    "theme.light": "ライト",
+    "theme.system": "Windows と同じ",
+    "settings.accent": "アクセント カラー",
+    "accent.teal": "ティール",
+    "accent.blue": "ブルー",
+    "accent.purple": "パープル",
+    "accent.orange": "オレンジ",
+    "accent.pink": "ピンク",
+    "settings.text_size": "文字のサイズ",
+    "text_size.normal": "標準",
+    "text_size.large": "大",
+    "settings.appearance_hint": "変更はすぐに反映されます。「キャンセル」で元の外観に戻ります",
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "ポート",
+    "settings.port_placeholder": "自動的に選択",
+    "settings.port_hint": "0 で自動的に選択",
+    "settings.port_error": "ポート：0 または {low}～{high} の数値",
+    "settings.encryption": "暗号化",
+    "encryption.prefer": "優先",
+    "encryption.require": "必須",
+    "settings.encryption_hint": "「必須」：暗号化された接続のみ。ただし接続相手は減ります",
+    "settings.dht": "DHT",
+    "settings.dht_hint": "トラッカーなしで接続相手を探す",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "家庭内のネットワークで接続相手を探す",
+    "settings.upnp": "UPnP と NAT-PMP",
+    "settings.upnp_hint": "ルーターのポートを自動的に開く",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("完了しました。.torrent ファイルがほかのアプリで開く場合は、Windows が"
+                   "アプリの選択を求めます。「{app}」を選んでください。"),
+    "assoc.already": ("完了しました。.torrent ファイルは「{app}」で開きます。初めてマグネット"
+                      "リンクをクリックすると、ブラウザーが許可を求めます。これは正常な動作です。"),
+    "assoc.failed": "アプリを登録できませんでした：{error}",
+    "assoc.settings_failed": "Windows の設定を開けませんでした：{error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "トレント ファイル ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "ダウンロードしたファイルも削除する（ごみ箱に移動）",
+    "remove.no_bin": ("このドライブにはごみ箱がないため、ファイルは完全に削除されます。"
+                      "削除しますか？"),
+    "remove.button": "削除",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "完全に削除",
+    "remove.more": "…ほか {n} 個",
+    "remove.recycle_failed": "ごみ箱に移動できませんでした",
+    "remove.delete_failed": "削除できませんでした",
+    "remove.shared": "一覧にあるほかのトレントがこれらのファイルを使うため、残しました：",
+    "remove.left": "{failure}（{error}）。ファイルは残しました：",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "パスが見つかりません：{path}",
+    "recycle.no_bin": "{path} にはごみ箱がないため、削除を取り消しました",
+    "recycle.busy": "ファイルが使用中のため、ごみ箱に移動できませんでした（コード {code}）",
+    "recycle.failed_code": "ごみ箱に移動できませんでした（コード {code}）",
+    "recycle.aborted": "ごみ箱への移動が中断されました",
+    "recycle.failed_path": "ごみ箱に移動できませんでした：{path}",
+
+    # Обновление программы.
+    "update.no_network": ("更新を確認できませんでした：GitHub に接続できません。後でもう一度"
+                          "お試しください。"),
+    "update.up_to_date": "最新バージョン（{version}）を使用しています。",
+    "update.not_authentic": "更新プログラムは正当性の確認に失敗したため、インストールされません。",
+    "update.download_failed": "更新プログラムをダウンロードできませんでした。後でもう一度お試しください。",
+    "update.launch_failed": "更新プログラムのインストーラーを起動できませんでした。",
+    "update.available": "更新プログラムがあります",
+    "update.version": "バージョン {version} を利用できます（現在は {current}）。",
+    "update.now": "今すぐ更新",
+    "update.later": "後で",
+    "update.downloading": "更新プログラムをダウンロードしています…",
+
+    # Значок в трее.
+    "tray.open": "開く",
+    "tray.pause_all": "すべて一時停止",
+    "tray.resume_all": "すべて再開",
+    "tray.finished": "ダウンロード完了：{name}",
+    "tray.update": "{app} {version}。クリックして更新します。",
+}
+
+PLURALS: dict[str, tuple[str, ...]] = {
+    # «5 人と接続中» (одна форма).
+    "people.count": ("{n} 人と接続中",),
+    # «5.7 GB（2 個のファイル）».
+    "add.files_summary": ("{size}（{n} 個のファイル）",),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("{n} 個のトレントを一覧から削除しますか？",),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path}：このトレントのファイル {n} 個（フォルダー内のほかのものには"
+                        "触れません）",),
+}
+
+
+# Одна форма: после числа слово не меняется.
+plural_index = single
+
+
+NUMBERS = {
+    "decimal": ".",
+    "units": ("B", "KB", "MB", "GB", "TB", "PB"),
+    "speed": "{size}/s",
+    "bits": f"≈{NBSP}{{n}}{NBSP}Mbit/s",
+    "percent": "{n}%",
+    # Время до конца: «8秒», «10分23秒», «2時間41分05秒», «3日4時間».
+    "eta": {
+        "s": "{s}秒",
+        "ms": "{m}分{s:02d}秒",
+        "hms": "{h}時間{m:02d}分{s:02d}秒",
+        "dh": "{d}日{h}時間",
+    },
+}
+
+# Слова, которых не должно быть на главном экране. Слова в японском не разделены пробелами,
+# поэтому слово ищется в любом месте текста (`wording.SUBSTRING_LANGUAGES`): シード (seed),
+# ピア (peer), ハッシュ (hash), 共有比 и 比率 (ratio), トラッカー (tracker), а также английские
+# seed, peer, dht, hash, ratio, tracker.
+FORBIDDEN: tuple[str, ...] = ("シード", "ピア", "ハッシュ", "共有比", "比率", "トラッカー",
+                              "seed", "peer", "dht", "hash", "ratio", "tracker")
