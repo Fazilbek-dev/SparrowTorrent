@@ -50,7 +50,7 @@ def test_magnet_starts_in_metadata_state(make_engine, tmp_path):
 def test_add_unchecked_file_not_downloaded(make_engine, tmp_path, payload):
     seed, leech = make_engine("s"), make_engine("l")
     tid = seed.add_torrent_file(payload.torrent, str(payload.parent))
-    leech.add_torrent_file(payload.torrent, str(tmp_path / "dl"), wanted=[True, False])
+    leech.add_torrent_file(payload.torrent, str(tmp_path / "dl"), file_priorities=[4, 0])
     leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
     events = []
     wait_until(lambda: TorrentFinished(tid, "Сериал S01") in events

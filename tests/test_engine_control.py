@@ -70,7 +70,7 @@ def test_remove_includes_part_file_of_deselected_files(make_engine, tmp_path):
     seed, leech = make_engine("s"), make_engine("l")
     tid = seed.add_torrent_file(payload.torrent, str(payload.parent))
     dl = tmp_path / "dl"
-    leech.add_torrent_file(payload.torrent, str(dl), wanted=[True, False])
+    leech.add_torrent_file(payload.torrent, str(dl), file_priorities=[4, 0])
     leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
     events = []
     wait_until(lambda: TorrentFinished(tid, "Сериал S01") in events, leech, seed, events=events)
@@ -160,14 +160,28 @@ def test_set_wanted_after_add(make_engine, tmp_path, payload):
     folder = Path("Сериал S01")
     # pad-файлы (их создаёт libtorrent 2.x) в списке не появляются, индексы идут подряд.
     assert e.files(tid) == [
-        FileView(0, str(folder / "серия 1.bin"), 300 * 1024, 0.0, True),
-        FileView(1, str(folder / "серия 2.bin"), 200 * 1024, 0.0, True),
+        FileView(0, str(folder / "серия 1.bin"), 300 * 1024, 0.0, 4),
+        FileView(1, str(folder / "серия 2.bin"), 200 * 1024, 0.0, 4),
     ]
-    e.set_wanted(tid, [True, False])
+    e.set_file_priorities(tid, [4, 0])
     assert [f.wanted for f in e.files(tid)] == [True, False]
     # files() сразу показывает запрошенное из _pending_prio и убирает его оттуда, когда
     # libtorrent отдаёт те же приоритеты: ждём, пока значение придёт из самого libtorrent.
     wait_until(lambda: not e.files(tid)[1].wanted and tid not in e._pending_prio, e, timeout=5)
+
+
+def test_file_priorities_apply_and_validate(make_engine, tmp_path, payload):
+    e = make_engine()
+    tid = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    e.set_file_priorities(tid, [7, 1])
+    assert [f.priority for f in e.files(tid)] == [7, 1]
+    # files() сам убирает _pending_prio, когда libtorrent отдаёт те же приоритеты: вызываем его первым.
+    wait_until(lambda: [f.priority for f in e.files(tid)] == [7, 1] and tid not in e._pending_prio,
+               e, timeout=5)
+    with pytest.raises(ValueError):
+        e.set_file_priorities(tid, [5, 4])
+    with pytest.raises(ValueError):
+        e.set_file_priorities(tid, [4])
 
 
 def test_recheck_existing_data_completes_without_download(make_engine, tmp_path, payload):

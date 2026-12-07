@@ -205,4 +205,5 @@ class DetailsPanel(QTabWidget):
         tid, self._apply_tid = self._apply_tid, None
         if tid is None or tid != self.tid or not self._file_items:
             return
-        self._engine.set_wanted(tid, [i.checkState(0) == _CHECKED for i in self._file_items])
+        self._engine.set_file_priorities(
+            tid, [4 if i.checkState(0) == _CHECKED else 0 for i in self._file_items])

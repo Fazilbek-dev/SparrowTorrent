@@ -7,7 +7,7 @@
   `torrent_info.files()`. Скорости суммируются по торрентам, число DHT-узлов берётся
   из `post_session_stats()` → `session_stats_alert.values["dht.dht_nodes"]`,
   `.torrent` читается через `load_torrent_buffer()`, список файлов — через `ti.layout()`.
-- Торренты 2.x бывают гибридными (v1+v2) и содержат pad-файлы. Список `wanted`
+- Торренты 2.x бывают гибридными (v1+v2) и содержат pad-файлы. Список приоритетов
   относится только к обычным файлам, pad-файлы пропускаются.
 - `tid` — hex v1-хеша (как в `magnet:?xt=urn:btih:`), для чистого v2 — первые 40 знаков v2-хеша.
 - Флаги `auto_managed` + `paused` означают «в очереди»: такой торрент сессия запустит сама.
@@ -86,13 +86,21 @@ class TorrentView:
     error: str
 
 
+# Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
+FILE_PRIORITIES = (7, 4, 1, 0)
+
+
 @dataclass(frozen=True)
 class FileView:
-    index: int  # номер среди обычных файлов (без pad-файлов), как в списке `wanted`
+    index: int  # номер среди обычных файлов (без pad-файлов), как в списке приоритетов
     path: str  # путь внутри торрента
     size: int
     progress: float  # 0..1
-    wanted: bool
+    priority: int  # одно из FILE_PRIORITIES
+
+    @property
+    def wanted(self) -> bool:
+        return self.priority > 0
 
 
 @dataclass(frozen=True)
@@ -246,13 +254,17 @@ def _regular_files(layout) -> list[int]:
     return [i for i in range(layout.num_files()) if not int(layout.file_flags(i)) & pad]
 
 
-def _file_priorities(layout, wanted: list[bool]) -> list[int]:
+def _file_priorities(layout, priorities: list[int]) -> list[int]:
     regular = _regular_files(layout)
-    if len(wanted) != len(regular):
-        raise ValueError(f"wanted: ожидалось {len(regular)} значений, получено {len(wanted)}")
+    if len(priorities) != len(regular):
+        raise ValueError(
+            f"priorities: ожидалось {len(regular)} значений, получено {len(priorities)}")
+    bad = [p for p in priorities if p not in FILE_PRIORITIES]
+    if bad:
+        raise ValueError(f"priorities: недопустимый приоритет {bad[0]!r}")
     prio = [0] * layout.num_files()
-    for i, w in zip(regular, wanted):
-        prio[i] = 4 if w else 0
+    for i, p in zip(regular, priorities):
+        prio[i] = p
     return prio
 
 
@@ -263,7 +275,7 @@ def _top_level_paths(save_path: str, layout) -> list[str]:
 
 
 def read_torrent_files(path: str) -> list[tuple[str, int]]:
-    """Файлы `.torrent`: (путь внутри торрента, размер), без pad-файлов, в порядке списка `wanted`.
+    """Файлы `.torrent`: (путь внутри торрента, размер), без pad-файлов, в порядке списка приоритетов.
 
     Неправильный файл — `RuntimeError` от libtorrent, нечитаемый — `OSError`.
     """
@@ -310,7 +322,7 @@ class Engine:
         self._handles: dict[str, lt.torrent_handle] = {}
         # Удалённые через remove(), для которых ещё не пришёл torrent_removed_alert.
         self._removing: set[str] = set()
-        # Приоритеты из set_wanted: libtorrent применяет их асинхронно (через поток диска),
+        # Приоритеты из set_file_priorities: libtorrent применяет их асинхронно (через поток диска),
         # и до этого get_file_priorities() отдаёт прежние.
         self._pending_prio: dict[str, list[int]] = {}
         self._incoming = False
@@ -390,11 +402,11 @@ class Engine:
     # --- добавление ---
 
     def add_torrent_file(self, path: str, save_path: str, start: bool = True,
-                         wanted: list[bool] | None = None) -> str:
+                         file_priorities: list[int] | None = None) -> str:
         data = Path(path).read_bytes()
         atp = lt.load_torrent_buffer(data)
-        if wanted is not None:
-            atp.file_priorities = _file_priorities(atp.ti.layout(), wanted)
+        if file_priorities is not None:
+            atp.file_priorities = _file_priorities(atp.ti.layout(), file_priorities)
         tid = self._add(atp, atp.ti.info_hashes(), save_path, start)
         self._storage.save_torrent_file(tid, data)
         return tid
@@ -639,7 +651,7 @@ class Engine:
         for n, i in enumerate(_regular_files(layout)):
             size = layout.file_size(i)
             out.append(FileView(n, layout.file_path(i), size, done[i] / size if size else 1.0,
-                                prio[i] > 0))
+                                prio[i]))
         return out
 
     def file_paths(self, tid: str) -> list[str]:
@@ -653,13 +665,14 @@ class Engine:
         save_path = h.status().save_path
         return [str(Path(save_path) / layout.file_path(i)) for i in _regular_files(layout)]
 
-    def set_wanted(self, tid: str, wanted: list[bool]) -> None:
-        """Приоритет 4 для нужных файлов, 0 для ненужных. Без метаданных ничего не делает."""
+    def set_file_priorities(self, tid: str, priorities: list[int]) -> None:
+        """Приоритеты обычных файлов (значения из FILE_PRIORITIES, 0 — пропустить).
+        Без метаданных ничего не делает."""
         h = self._handles.get(tid)
         ti = h.torrent_file() if h is not None else None
         if ti is None:
             return
-        prio = _file_priorities(ti.layout(), wanted)
+        prio = _file_priorities(ti.layout(), priorities)
         h.prioritize_files(prio)
         self._pending_prio[tid] = prio
 

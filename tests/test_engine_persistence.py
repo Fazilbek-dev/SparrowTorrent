@@ -75,20 +75,30 @@ def test_crash_without_shutdown_keeps_last_periodic_save(make_engine, tmp_path, 
     assert (view.state, view.progress) == ("seeding", 1.0)
 
 
+def test_file_priorities_survive_restart(make_engine, tmp_path, payload):
+    e = make_engine("data")
+    tid = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False,
+                             file_priorities=[1, 0])
+    e.shutdown()
+
+    e2 = make_engine("data")
+    assert [f.priority for f in e2.files(tid)] == [1, 0]
+
+
 def test_paused_state_survives_restart(make_engine, tmp_path, payload):
     other = make_payload(tmp_path / "p2", "Книги")
     e = make_engine("data")
     paused = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
     running = e.add_torrent_file(other.torrent, str(other.parent))
     # Выбор файлов сразу перед выходом: libtorrent применяет его асинхронно.
-    e.set_wanted(paused, [True, False])
+    e.set_file_priorities(paused, [1, 0])
     e.shutdown()
 
     e2 = make_engine("data")
     wait_until(lambda: _view(e2, running).state == "seeding", e2)
     assert _view(e2, paused).state == "paused"
     assert _view(e2, paused).save_path == str(tmp_path / "dl")
-    assert [f.wanted for f in e2.files(paused)] == [True, False]
+    assert [f.priority for f in e2.files(paused)] == [1, 0]
     for _ in range(5):
         e2.poll()
         time.sleep(0.1)

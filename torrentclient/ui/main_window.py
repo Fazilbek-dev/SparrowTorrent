@@ -510,7 +510,8 @@ class MainWindow(QMainWindow):
             dialog.deleteLater()
         try:
             if req.kind == "file":
-                tid = self._engine.add_torrent_file(req.value, save_dir, start, wanted)
+                prios = None if wanted is None else [4 if w else 0 for w in wanted]
+                tid = self._engine.add_torrent_file(req.value, save_dir, start, prios)
             else:
                 tid = self._engine.add_magnet(req.value, save_dir, start)
         except AlreadyAddedError as e:
