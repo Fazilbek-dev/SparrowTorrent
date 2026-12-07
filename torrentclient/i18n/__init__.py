@@ -10,7 +10,8 @@
 from __future__ import annotations
 
 import importlib
-from types import ModuleType
+from collections.abc import Mapping
+from types import MappingProxyType, ModuleType
 
 # Коды языков в порядке списка в настройках.
 LANGUAGES: tuple[str, ...] = ("ru", "en", "es", "pt", "fr", "de", "tr", "uk", "uz", "zh", "ja")
@@ -57,32 +58,43 @@ def set_language(code: str) -> None:
     _current = code
 
 
-def t(key: str, **kwargs: object) -> str:
-    """Текст по ключу на текущем языке; с `kwargs` — с подстановкой `{имя}`."""
+def raw(key: str) -> str:
+    """Шаблон по ключу на текущем языке как есть, без подстановки (`{имя}` и `{{ }}` остаются).
+    Пустая строка в словаре — перевода нет: ищется дальше (английский, русский)."""
     for cat in _chain():
         text = cat.TEXTS.get(key)
-        if text is not None:
-            return text.format(**kwargs) if kwargs else text
+        if text:
+            return text
     raise KeyError(key)
 
 
+def t(key: str, **kwargs: object) -> str:
+    """Текст по ключу на текущем языке с подстановкой `{имя}`. Подстановка — всегда: шаблон,
+    которому не передали значение, даёт `KeyError`; фигурные скобки в тексте — `{{ }}`."""
+    return raw(key).format(**kwargs)
+
+
 def tp(key: str, n: int, **kwargs: object) -> str:
-    """Форма по числу n («Подключено 5 человек») с подстановкой `{n}` и `kwargs`."""
+    """Форма по числу n («Подключено 5 человек») с подстановкой `{n}` и `kwargs`. Пустые формы —
+    перевода нет: ищется дальше."""
     for cat in _chain():
         forms = cat.PLURALS.get(key)
-        if forms is not None:
+        if forms and all(forms):
             return forms[cat.plural_index(n)].format(n=n, **kwargs)
     raise KeyError(key)
 
 
-def numbers() -> dict:
-    """Разделитель, единицы и шаблоны чисел текущего языка (`NUMBERS` словаря)."""
-    return _chain()[0].NUMBERS
+def numbers() -> Mapping:
+    """Разделитель, единицы и шаблоны чисел текущего языка (`NUMBERS` словаря) — только для
+    чтения: изменить словарь через результат нельзя."""
+    num = _chain()[0].NUMBERS
+    return MappingProxyType({**num, "units": tuple(num["units"]),
+                             "eta": MappingProxyType(dict(num["eta"]))})
 
 
 def forbidden() -> tuple[str, ...]:
     """Слова, которых не должно быть на главном экране, на текущем языке."""
-    return _chain()[0].FORBIDDEN
+    return tuple(_chain()[0].FORBIDDEN)
 
 
 def resolve_system(ui_languages: list[str]) -> str:

@@ -1,4 +1,6 @@
 """Ядро переводов: текущий язык, тексты, формы по числу, «Как в Windows»."""
+import types
+
 import pytest
 
 from torrentclient import APP_NAME, i18n
@@ -55,6 +57,55 @@ def test_missing_language_module_falls_back_to_russian():
         assert i18n.forbidden()
 
 
+def test_t_always_formats(monkeypatch):
+    """Шаблон с подстановкой без значений — ошибка, а не «{name}» на экране; `{{ }}` — фигурные
+    скобки в любом вызове."""
+    texts = i18n._catalog("ru").TEXTS
+    monkeypatch.setitem(texts, "test.needs", "Папка {path}")
+    monkeypatch.setitem(texts, "test.braces", "{{x}}")
+    with pytest.raises(KeyError):
+        i18n.t("test.needs")
+    assert i18n.t("test.needs", path="D:\\") == "Папка D:\\"
+    assert i18n.t("test.braces") == "{x}"
+    assert i18n.t("test.braces", y=1) == "{x}"
+
+
+def test_raw_returns_template(monkeypatch):
+    monkeypatch.setitem(i18n._catalog("ru").TEXTS, "test.needs", "Папка {path}")
+    assert i18n.raw("test.needs") == "Папка {path}"
+    with pytest.raises(KeyError):
+        i18n.raw("no.such.key")
+
+
+def test_empty_entry_falls_back(monkeypatch):
+    """Пустой текст в словаре языка — как отсутствующий: берётся английский, потом русский."""
+    fake = types.SimpleNamespace(TEXTS={"app.title": "", "test.k": ""},
+                                 PLURALS={"people.count": ()}, plural_index=lambda n: 0)
+    monkeypatch.setitem(i18n._loaded, "de", fake)
+    monkeypatch.setitem(i18n._catalog("ru").TEXTS, "test.k", "русский")
+    i18n.set_language("de")
+    assert i18n.t("app.title") == APP_NAME
+    assert i18n.raw("test.k") == "русский"
+    assert i18n.tp("people.count", 2) == "Подключено 2 человека"
+
+
+def test_numbers_and_forbidden_are_read_only():
+    num = i18n.numbers()
+    with pytest.raises(TypeError):
+        num["decimal"] = "."
+    with pytest.raises(TypeError):
+        num["eta"]["s"] = "x"
+    assert i18n._catalog("ru").NUMBERS["decimal"] == ","
+    assert isinstance(i18n.forbidden(), tuple)
+
+
+def test_slavic_plural_shared():
+    from torrentclient.i18n import plurals
+    assert i18n._catalog("ru").plural_index is plurals.slavic
+    got = [plurals.slavic(n) for n in (0, 1, 2, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111, 112)]
+    assert got == [2, 0, 1, 1, 2, 2, 2, 2, 0, 1, 2, 0, 2, 2]
+
+
 def test_unknown_key_raises():
     with pytest.raises(KeyError):
         i18n.t("no.such.key")
@@ -76,15 +127,28 @@ def test_ru_plural_forms():
                    "Подключено 22 человека", "Подключено 25 человек", "Подключено 111 человек"]
 
 
-@pytest.mark.parametrize("n", [0, 1, 2, 3, 4, 5, 11, 12, 14, 21, 22, 25, 101, 111, 112, 121, 1000])
-def test_ru_people_matches_wording(n):
-    assert i18n.tp("people.count", n) == wording.people(n)
+# Сверка с нынешними `wording`/`formatting` — пока они не берут тексты из i18n. После задач 2–3
+# сравнение станет круговым, и его можно убрать; буквальные ожидаемые строки остаются.
+@pytest.mark.parametrize("n,text", [
+    (0, "Подключено 0 человек"), (1, "Подключён 1 человек"), (2, "Подключено 2 человека"),
+    (3, "Подключено 3 человека"), (4, "Подключено 4 человека"), (5, "Подключено 5 человек"),
+    (11, "Подключено 11 человек"), (12, "Подключено 12 человек"), (14, "Подключено 14 человек"),
+    (21, "Подключён 21 человек"), (22, "Подключено 22 человека"), (25, "Подключено 25 человек"),
+    (101, "Подключён 101 человек"), (111, "Подключено 111 человек"),
+    (112, "Подключено 112 человек"), (121, "Подключён 121 человек"),
+    (1000, "Подключено 1000 человек")])
+def test_ru_people_matches_wording(n, text):
+    assert i18n.tp("people.count", n) == text
+    assert text == wording.people(n)  # задачи 2–3 могут убрать эту сверку
 
 
-@pytest.mark.parametrize("n", [0, 1, 2, 4, 5, 11, 12, 14, 15, 21, 22, 24, 25, 111, 1001])
-def test_ru_plural_index_matches_formatting(n):
-    ru = i18n._catalog("ru")
-    assert ru.plural_index(n) == ("1", "2", "5").index(formatting.plural(n, "1", "2", "5"))
+@pytest.mark.parametrize("n,index", [
+    (0, 2), (1, 0), (2, 1), (4, 1), (5, 2), (11, 2), (12, 2), (14, 2), (15, 2), (21, 0), (22, 1),
+    (24, 1), (25, 2), (111, 2), (1001, 0)])
+def test_ru_plural_index_matches_formatting(n, index):
+    assert i18n._catalog("ru").plural_index(n) == index
+    # Задачи 2–3 могут убрать эту сверку (`formatting.plural` уходит).
+    assert index == ("1", "2", "5").index(formatting.plural(n, "1", "2", "5"))
 
 
 def test_tp_substitutes_extra_values(monkeypatch):
@@ -94,12 +158,12 @@ def test_tp_substitutes_extra_values(monkeypatch):
 
 
 def test_ru_numbers_match_formatting():
-    """`NUMBERS` русского словаря дают ровно то, что сейчас выводит `formatting`."""
+    """`NUMBERS` русского словаря дают ровно то, что сейчас выводит `formatting`. Буквальные
+    строки — главное; сверку с `formatting` задача 3 может убрать (она станет круговой)."""
     num = i18n.numbers()
     assert num["decimal"] == ","
     assert tuple(num["units"]) == formatting._UNITS == ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ")
-    size = formatting.format_size(4_194_304)
-    assert num["speed"].format(size=size) == formatting.format_speed(4_194_304)
+    assert num["speed"].format(size=f"4,0{N}МБ") == formatting.format_speed(4_194_304) == f"4,0{N}МБ/с"
     assert num["bits"].format(n="32") == formatting.format_bits(4_000_000) == f"≈{N}32{N}Мбит/с"
     assert num["percent"].format(n=63) == formatting.format_percent(0.63) == f"63{N}%"
     eta = num["eta"]
@@ -112,7 +176,8 @@ def test_ru_numbers_match_formatting():
 
 
 def test_ru_forbidden_matches_wording():
-    assert i18n.forbidden() == wording.FORBIDDEN
+    assert i18n.forbidden() == ("сид", "пир", "dht", "хеш", "рейтинг", "трекер")
+    assert i18n.forbidden() == wording.FORBIDDEN  # задача 2 может убрать эту сверку
 
 
 @pytest.mark.parametrize("ui,code", [
