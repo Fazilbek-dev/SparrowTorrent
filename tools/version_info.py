@@ -15,10 +15,13 @@ OUT = ROOT / "build" / "version_info.txt"
 
 
 def _numbers(version: str) -> tuple[int, int, int, int]:
-    """«0.3.0» → (0, 3, 0, 0): Windows хранит версию файла как четыре числа."""
-    parts = [int(p) for p in version.split(".")]
-    if not 1 <= len(parts) <= 4:
-        raise ValueError(f"Неверная версия: {version!r}")
+    """«0.3.0» → (0, 3, 0, 0): Windows хранит версию файла как четыре числа по 16 бит."""
+    texts = version.split(".")
+    if not 1 <= len(texts) <= 4 or not all(t.isascii() and t.isdigit() for t in texts):
+        raise ValueError(f"Неверная версия {version!r}: нужно от 1 до 4 чисел через точку")
+    parts = [int(t) for t in texts]
+    if any(p > 0xFFFF for p in parts):
+        raise ValueError(f"Неверная версия {version!r}: каждая часть должна быть от 0 до 65535")
     return tuple(parts + [0] * (4 - len(parts)))  # type: ignore[return-value]
 
 

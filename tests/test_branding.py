@@ -38,7 +38,7 @@ def _docstring_ids(tree: ast.AST) -> set[int]:
 def _offending_strings(package: Path = PACKAGE) -> list[str]:
     found = []
     for path in sorted(package.rglob("*.py")):
-        if path.name == "__init__.py":
+        if path == package / "__init__.py":  # INTERNAL_NAME; подпакеты проверяются
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         docstrings = _docstring_ids(tree)
@@ -66,7 +66,11 @@ def test_branding_scan_sees_string_constants(tmp_path):
         'URL = "https://github.com/Fazilbek-dev/TorrentClient/releases"\n',
         encoding="utf-8")
     (tmp_path / "__init__.py").write_text('INTERNAL_NAME = "TorrentClient"\n', encoding="utf-8")
-    assert _offending_strings(tmp_path) == ["x.py:2: 'TorrentClient'"]
+    # Пропускается только __init__.py самого пакета (там INTERNAL_NAME), а не подпакетов.
+    (tmp_path / "ui").mkdir()
+    (tmp_path / "ui" / "__init__.py").write_text('NAME = "TorrentClient"\n', encoding="utf-8")
+    assert _offending_strings(tmp_path) == ["ui/__init__.py:1: 'TorrentClient'",
+                                            "x.py:2: 'TorrentClient'"]
 
 
 def _ico_sizes(data: bytes) -> list[int]:
@@ -96,11 +100,13 @@ def test_icon_loads_in_qt(qapp):
 def test_icon_corners_transparent_center_opaque(qapp):
     data = ICON.read_bytes()
     count = struct.unpack_from("<H", data, 4)[0]
+    image = None
     for i in range(count):
         w, _, _, _, _, _, length, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
         if w == 0:
             image = QImage.fromData(data[offset:offset + length], "PNG")
             break
+    assert image is not None, "в icon.ico нет записи 256×256 (ширина 0)"
     assert image.width() == 256
     assert image.pixelColor(0, 0).alpha() == 0
     assert image.pixelColor(255, 255).alpha() == 0

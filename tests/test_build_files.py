@@ -119,6 +119,21 @@ def test_version_info_render():
     assert "StringStruct('FileVersion', '0.3.0')" in text
 
 
+@pytest.mark.parametrize("version", ["0.65536.0", "1.2.3.70000", "-1.0", "1.2.3.4.5", "1..2"])
+def test_version_info_rejects_bad_versions(version):
+    """Windows хранит каждую часть версии в 16 битах: 0..65535."""
+    from tools.version_info import render
+
+    with pytest.raises(ValueError, match="версия"):
+        render(version)
+
+
+def test_version_info_accepts_max_part():
+    from tools.version_info import render
+
+    assert "filevers=(65535, 0, 0, 0)" in render("65535")
+
+
 def test_version_info_file_loads_in_pyinstaller(tmp_path):
     """Файл читается так же, как его читает PyInstaller, и кириллица не портится."""
     from PyInstaller.utils.win32.versioninfo import load_version_info_from_text_file
