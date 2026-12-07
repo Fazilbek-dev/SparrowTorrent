@@ -252,11 +252,13 @@ def _views():
                                              "waiting_for": waiting, "progress": progress})
 
 
-def _jargon(text: str, words: tuple[str, ...]) -> list[str]:
-    """Запрещённые слова, с которых начинается какое-нибудь слово `text` (как в `wording`:
-    после `casefold` убрана точка U+0307 турецкой «İ»)."""
+def _jargon(text: str, words: tuple[str, ...], code: str = "") -> list[str]:
+    """Запрещённые слова, с которых начинается какое-нибудь слово `text`, а для китайского и
+    японского (`code`) — которые есть где угодно в `text` (как в `wording`: после `casefold`
+    убрана точка U+0307 турецкой «İ»)."""
     folded = text.casefold().replace("\u0307", "")
-    return [w for w, rx in wording._forbidden_patterns(words) if rx.search(folded)]
+    substring = code in wording.SUBSTRING_LANGUAGES
+    return [w for w, rx in wording._forbidden_patterns(words, substring) if rx.search(folded)]
 
 
 @pytest.mark.parametrize("code", CODES)
@@ -278,7 +280,8 @@ def test_main_texts_have_no_forbidden_words(code, lang):
         texts[f"size_line {i}"] = wording.size_line(v)
         for stalled in (False, True):
             texts[f"status_line {i} {stalled}"] = wording.status_line(v, stalled)
-    assert {k: _jargon(t, words) for k, t in texts.items() if _jargon(t, words)} == {}
+    assert {k: _jargon(t, words, code) for k, t in texts.items()
+            if _jargon(t, words, code)} == {}
 
 
 @pytest.mark.skipif("tr" not in CODES, reason="турецкого словаря ещё нет")
@@ -291,6 +294,19 @@ def test_turkish_capital_dotted_i_is_caught(lang):
         assert wording.forbidden_words(text) == ["izleyici"], text
         assert _jargon(text, ("izleyici",)) == ["izleyici"], text
     assert wording.forbidden_words("EŞLER") == ["eşler"]
+
+
+@pytest.mark.skipif("zh" not in CODES, reason="китайского словаря ещё нет")
+def test_chinese_forbidden_words_found_inside_text(lang):
+    """В китайском и японском слова не разделены пробелами: запрещённое слово ищется в любом
+    месте текста, а не только в начале слова."""
+    lang("zh")
+    assert wording.forbidden_words("正在做种") == ["做种"]
+    assert wording.forbidden_words("种子哈希值") == ["哈希"]
+    assert wording.forbidden_words("私有Tracker") == ["tracker"]
+    assert wording.forbidden_words("正在下载种子") == []  # 种子 (торрент) разрешён
+    assert _jargon("正在做种", ("做种",), "zh") == ["做种"]
+    assert _jargon("正在做种", ("做种",), "ru") == []  # с границей слова — не нашлось бы
 
 
 # Подписи, которые Qt рисует прописными (`QFont.Capitalization.AllUppercase` в

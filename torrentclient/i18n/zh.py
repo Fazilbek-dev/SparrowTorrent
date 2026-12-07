@@ -1,0 +1,352 @@
+"""Китайский словарь (упрощённое письмо).
+
+Устройство — как в `ru.py`. Переведён смысл русских и английских текстов простыми словами, на
+«你» (как в китайской Windows 10/11), без жаргона на главном экране: «正在分享给他人», а не
+«做种». Термины: 种子 (торрент — обычное слово, разрешено), 磁力链接, 分享 (раздача), 排队
+(очередь), 优先级, 用户 (участники), 暂停/继续, 移除 (из списка) и 删除 (файлы), 回收站, 设置,
+浏览…, 取消, 保存, 通知区域 (трей), 文件夹. Кавычки “…”, знаки препинания полноширинные
+(«，», «：», «（）»), между иероглифами и латиницей или числами — пробел.
+
+Форма по числу одна («5 个文件»). Процент — «63%», время — «10分23秒», «3天4小时».
+"""
+from __future__ import annotations
+
+from torrentclient import APP_NAME
+from torrentclient.i18n.plurals import single
+
+NBSP = " "
+
+NAME = "简体中文"
+
+TEXTS: dict[str, str] = {
+    "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": "{app} 已在运行，但暂时没有响应，可能仍在启动。请稍等片刻后重试。",
+    "app.crash": "出现了问题：\n{error}\n\n详细信息已保存到日志。",
+    "app.mutex_failed": "无法创建互斥体（代码 {code}）",
+    "app.pipe_failed": "无法打开管道：{error}",
+    "app.about": "{app} {version}\n\n源代码：{url}",
+
+    # Общие кнопки.
+    "button.cancel": "取消",
+    "button.browse": "浏览…",
+
+    # Состояния торрента (метка на карточке).
+    "state.metadata": "获取信息",
+    "state.checking": "检查中",
+    "state.downloading": "下载中",
+    "state.seeding": "已完成",
+    "state.paused": "已暂停",
+    "state.queued": "排队中",
+    "state.error": "出错",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "正在获取种子信息…",
+    "status.checking": "正在检查已下载的文件…",
+    "status.searching": "正在寻找可以从中下载的用户…",
+    "status.stalled": "正在等待用户…",
+    "status.downloading": "正在下载",
+    "status.seeding": "正在分享给他人",
+    "status.paused": "已手动暂停",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "轮到它时将开始分享",
+    "status.queued_after": "将在“{name}”之后继续",
+    "status.queued": "其他种子完成后开始",
+    "size.of": "{done} / {total}",
+    "status.remaining": "剩余 {eta}",
+
+    # Ошибка торрента.
+    "error.no_access": "无法访问文件夹 {path}",
+    "error.not_found": "找不到文件夹：{path}",
+    "error.disk_full": "磁盘已满",
+    "error.other": "错误：{error}",
+
+    # Строка размера карточки.
+    "size.unknown": "大小暂时未知",
+    "size.done": "已完成 · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("无法访问旧文件夹中的文件。请选择新文件夹：如果你已把文件移到那里，"
+                      "程序会找到它们；否则将重新开始下载。"),
+    "relocate.button": "选择其他文件夹",
+    "relocate.choose": "选择文件夹…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "暂停",
+    "action.resume": "继续",
+    "action.folder": "打开文件夹",
+    "action.more": "更多",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "优先下载",
+    "menu.priority": "优先级",
+    "menu.copy_magnet": "复制磁力链接",
+    "menu.recheck": "检查文件",
+    "menu.remove": "移除…",
+    "menu.open_folder_failed": "无法打开文件夹 {path}：{error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "高",
+    "priority.normal": "普通",
+    "priority.low": "低",
+    "priority.skip": "不下载",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "混合",
+    "priority.hint.high": "高：立即开始，其他的等待",
+    "priority.hint.normal": "普通：按顺序等待",
+    "priority.hint.low": "低：等其他种子完成后开始",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "全部",
+    "filter.downloading": "下载中",
+    "filter.seeding": "分享中",
+    "filter.paused": "已暂停",
+    "filter.queued": "排队中",
+    "filter.error": "出错",
+    "sidebar.title": "种子",
+    "sidebar.speed_now": "当前速度",
+    "sidebar.speed_in": "下载",
+    "sidebar.speed_out": "上传",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "添加种子…",
+    "main.add_magnet": "添加磁力链接…",
+    "main.settings": "设置…",
+    "main.check_updates": "检查更新…",
+    "main.about": "关于",
+    "main.exit": "退出",
+    "main.add_button": "添加种子",
+    "main.magnet_button": "磁力链接",
+    "main.remove_button": "移除",
+    "main.search": "按名称搜索",
+    "main.menu": "设置和菜单",
+    "main.sort": "排序：",
+    "main.settings_save_failed": "无法将设置保存到磁盘。",
+    "main.open_failed": "无法打开种子：{error}",
+    "main.already_added": "此种子已在列表中",
+    "main.file_filter": "种子文件 (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "添加磁力链接",
+    "magnet.label": "磁力链接：",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "最新的在前",
+    "sort.name": "按名称",
+    "sort.size": "按大小",
+    "sort.progress": "按进度",
+    "sort.priority": "按优先级",
+
+    # Пустой список.
+    "empty.title": "下载的内容会显示在这里",
+    "empty.hint": "或将 .torrent 文件拖到窗口中",
+    "empty.nothing_found": "没有找到",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "正在连接…",
+    "connection.online": "已连接",
+    "connection.no_incoming": "没有传入连接，下载可能较慢",
+    "connection.offline": "未连接",
+    "connection.no_incoming_tip": "速度可能较低。请在路由器上开启 UPnP，或手动转发端口 {port}。",
+    "connection.offline_tip": "无法连接到任何人。请检查网络连接。",
+    "limit.tip": "单击以更改限速",
+    "limit.none": "不限速",
+    "limit.current": "（限速 {speed}）",
+    # «D: 可用 412 GB»; без буквы диска — «磁盘可用 412 GB».
+    "space.free_drive": "{drive} 可用 {size}",
+    "space.free_place": "{place}可用 {size}",
+    "space.disk": "磁盘",
+    "space.enough": "{free}，足够",
+    "space.short": "空间不足：还需要 {size}",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "文件",
+    "details.details": "详细信息",
+    "details.column.name": "名称",
+    "details.column.size": "大小",
+    "details.column.done": "进度",
+    "details.column.priority": "优先级",
+    "details.location": "位置",
+    "details.advanced": "高级",
+    "details.copy": "复制",
+    "details.peers": "用户",
+    "details.column.address": "地址",
+    "details.column.state": "状态",
+    "details.column.client": "应用",
+    "details.column.have": "对方已有",
+    "details.added": "添加时间：{date}",
+    "details.added_unknown": "添加时间：—",
+    "details.ratio": "已上传：已下载量的 {ratio}",
+    # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
+    # строки не попадают.
+    "details.ratio_hint": "仅在私有 Tracker 上有意义",
+    "details.advanced_hint": "哈希、Tracker、用户",
+    "details.hash": "哈希",
+    "details.trackers": "Tracker",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "正在更新",
+    "tracker.working": "正常",
+    "tracker.error": "错误：{error}",
+    "tracker.error_code": "代码 {code}",
+    "tracker.not_contacted": "尚未连接",
+
+    # Окно «Добавить торрент».
+    "add.title": "添加种子",
+    "add.magnet_title": "磁力链接",  # вместо названия, если в ссылке его нет
+    "add.save_to": "保存到",
+    "add.subfolder": "放入单独的文件夹",
+    "add.subfolder_named": "放入单独的文件夹“{name}”",
+    "add.subfolder_hint": "关闭时，文件直接保存到所选文件夹",
+    "add.select_all": "全选",
+    "add.clear_all": "全不选",
+    "add.start": "立即开始",
+    "add.first": "优先下载",
+    "add.button": "添加",
+    "add.no_files_yet": "获取种子信息后将显示文件列表",
+    "add.selected": "已选 {selected} / {total}",
+
+    # Окно «Настройки».
+    "settings.title": "设置",
+    "settings.section.general": "常规",
+    "settings.section.speed": "速度",
+    "settings.section.appearance": "外观",
+    "settings.section.expert": "高级",
+    "settings.save": "保存",
+    # «Основные».
+    "settings.dir": "下载文件夹",
+    "settings.subfolder": "将每个种子放入单独的文件夹",
+    "settings.subfolder_hint": "添加种子时可以单独更改",
+    "settings.tray": "单击关闭按钮时最小化到通知区域",
+    "settings.tray_hint": "下载会继续；要退出，请使用时钟旁边图标的菜单",
+    "settings.assoc": "用此应用打开 .torrent 文件和磁力链接",
+    "settings.updates": "自动检查更新",
+    "settings.updates_hint": "每天一次；只有在你同意后才会安装更新",
+    # «Скорость».
+    "settings.limits": "速度限制",
+    "settings.limit_down": "下载限速",
+    "settings.limit_up": "上传限速",
+    "settings.no_limit": "不限速",
+    "settings.queue": "同时运行的种子数",
+    "settings.max_down": "同时下载",
+    "settings.max_seed": "同时分享",
+    "settings.max_total": "总共活动",
+    "settings.queue_hint": "其余的显示为“排队中”，有空位时会自动开始",
+    # «Внешний вид».
+    "settings.language": "语言",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "与 Windows 相同（{name}）",
+    "theme.dark": "深色",
+    "theme.light": "浅色",
+    "theme.system": "与 Windows 相同",
+    "settings.accent": "主题色",
+    "accent.teal": "青色",
+    "accent.blue": "蓝色",
+    "accent.purple": "紫色",
+    "accent.orange": "橙色",
+    "accent.pink": "粉色",
+    "settings.text_size": "文字大小",
+    "text_size.normal": "正常",
+    "text_size.large": "大",
+    "settings.appearance_hint": "更改会立即显示；“取消”会恢复原来的外观",
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "端口",
+    "settings.port_placeholder": "自动选择",
+    "settings.port_hint": "0 表示自动选择",
+    "settings.port_error": "端口：0 或 {low} 到 {high} 之间的数字",
+    "settings.encryption": "加密",
+    "encryption.prefer": "优先",
+    "encryption.require": "必需",
+    "settings.encryption_hint": "“必需”：只用加密连接，但用户会更少",
+    "settings.dht": "DHT",
+    "settings.dht_hint": "不通过 Tracker 寻找用户",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "在家庭网络中寻找用户",
+    "settings.upnp": "UPnP 和 NAT-PMP",
+    "settings.upnp_hint": "自动在路由器上打开端口",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("完成。如果 .torrent 文件用其他应用打开，Windows 会让你选择应用，"
+                   "请选择“{app}”。"),
+    "assoc.already": ("完成。.torrent 文件将用“{app}”打开。第一次单击磁力链接时，"
+                      "浏览器会请求许可，这是正常的。"),
+    "assoc.failed": "无法注册此应用：{error}",
+    "assoc.settings_failed": "无法打开 Windows 设置：{error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "种子文件 ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "同时删除已下载的文件（移到回收站）",
+    "remove.no_bin": "此驱动器没有回收站，文件将被永久删除。要删除吗？",
+    "remove.button": "移除",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "永久删除",
+    "remove.more": "… 还有 {n} 个",
+    "remove.recycle_failed": "无法移到回收站",
+    "remove.delete_failed": "无法删除",
+    "remove.shared": "列表中的其他种子需要这些文件，因此保留了它们：",
+    "remove.left": "{failure}（{error}）。文件已保留：",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "找不到路径：{path}",
+    "recycle.no_bin": "{path} 没有回收站，已取消删除",
+    "recycle.busy": "文件正在使用中，无法移到回收站（代码 {code}）",
+    "recycle.failed_code": "无法移到回收站（代码 {code}）",
+    "recycle.aborted": "移到回收站的操作被中断",
+    "recycle.failed_path": "无法移到回收站：{path}",
+
+    # Обновление программы.
+    "update.no_network": "无法检查更新：无法连接到 GitHub。请稍后重试。",
+    "update.up_to_date": "已是最新版本（{version}）。",
+    "update.not_authentic": "更新未通过真实性检查，不会安装。",
+    "update.download_failed": "无法下载更新。请稍后重试。",
+    "update.launch_failed": "无法启动更新安装程序。",
+    "update.available": "有可用更新",
+    "update.version": "新版本 {version} 已推出（当前版本 {current}）。",
+    "update.now": "立即更新",
+    "update.later": "稍后",
+    "update.downloading": "正在下载更新…",
+
+    # Значок в трее.
+    "tray.open": "打开",
+    "tray.pause_all": "全部暂停",
+    "tray.resume_all": "全部继续",
+    "tray.finished": "已下载：{name}",
+    "tray.update": "{app} {version}。单击以更新。",
+}
+
+PLURALS: dict[str, tuple[str, ...]] = {
+    # «已连接 5 个用户» (одна форма).
+    "people.count": ("已连接 {n} 个用户",),
+    # «5.7 GB（2 个文件）».
+    "add.files_summary": ("{size}（{n} 个文件）",),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("要从列表中移除 {n} 个种子吗？",),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path}：此种子的 {n} 个文件（文件夹中的其他内容不受影响）",),
+}
+
+
+# Одна форма: после числа слово не меняется.
+plural_index = single
+
+
+NUMBERS = {
+    "decimal": ".",
+    "units": ("B", "KB", "MB", "GB", "TB", "PB"),
+    "speed": "{size}/s",
+    "bits": f"≈{NBSP}{{n}}{NBSP}Mbit/s",
+    "percent": "{n}%",
+    # Время до конца: «8秒», «10分23秒», «2小时41分05秒», «3天4小时».
+    "eta": {
+        "s": "{s}秒",
+        "ms": "{m}分{s:02d}秒",
+        "hms": "{h}小时{m:02d}分{s:02d}秒",
+        "dh": "{d}天{h}小时",
+    },
+}
+
+# Слова, которых не должно быть на главном экране. Слова в китайском не разделены пробелами,
+# поэтому слово ищется в любом месте текста (`wording.SUBSTRING_LANGUAGES`): 做种 (раздавать),
+# 对等 (peer), 分享率 и 比率 (ratio), 哈希 (hash), 跟踪器 и tracker, dht, а также английские
+# seed, peer, hash, ratio. 种子 (торрент) — обычное слово, оно разрешено.
+FORBIDDEN: tuple[str, ...] = ("做种", "对等", "分享率", "比率", "哈希", "跟踪器", "tracker",
+                              "dht", "seed", "peer", "hash", "ratio")

@@ -205,8 +205,16 @@ def free_space_text(drive: str, free: int) -> str:
     return t("space.free_place", place=drive, size=format_size(free))
 
 
+# Языки, где слова не разделяются пробелами: запрещённое слово ищется в любом месте текста
+# («正在做种» — это «做种» внутри строки; границы слова тут не найти).
+SUBSTRING_LANGUAGES = frozenset({"zh", "ja"})
+
+
 @lru_cache(maxsize=None)
-def _forbidden_patterns(words: tuple[str, ...]) -> list[tuple[str, re.Pattern]]:
+def _forbidden_patterns(words: tuple[str, ...],
+                        substring: bool = False) -> list[tuple[str, re.Pattern]]:
+    if substring:
+        return [(w, re.compile(re.escape(w))) for w in words]
     # Запрещено слово (с любым окончанием: «сиды», «пиров»), а не сочетание букв внутри другого
     # слова: в «Скопировать» нет слова «пир».
     return [(w, re.compile(rf"(?<![^\W\d_]){re.escape(w)}")) for w in words]
@@ -220,9 +228,11 @@ def fold(text: str) -> str:
 
 def forbidden_words(text: str) -> list[str]:
     """Запрещённые слова текущего языка (`i18n.forbidden()`), с которых начинается
-    какое-нибудь слово `text` (без учёта регистра)."""
+    какое-нибудь слово `text` (без учёта регистра); в китайском и японском — которые есть
+    где угодно в `text`."""
     folded = fold(text)
-    return [w for w, rx in _forbidden_patterns(forbidden()) if rx.search(folded)]
+    substring = current() in SUBSTRING_LANGUAGES
+    return [w for w, rx in _forbidden_patterns(forbidden(), substring) if rx.search(folded)]
 
 
 def error_text(v: TorrentView) -> str:
