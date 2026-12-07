@@ -425,3 +425,10 @@ def test_language_list_is_above_themes(qtbot):
     page = dialog.pages.widget(2)
     top = combo.mapTo(page, combo.rect().topLeft()).y()
     assert top < tile.mapTo(page, tile.rect().topLeft()).y()
+
+
+def test_language_label_points_to_list(qtbot):
+    dialog = _dialog(qtbot)
+    labels = [w for w in dialog.pages.widget(2).findChildren(QLabel)
+              if w.buddy() is dialog.language_combo]
+    assert [w.text() for w in labels] == ["Язык"]

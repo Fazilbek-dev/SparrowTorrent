@@ -334,3 +334,95 @@ def test_compact_toolbar_button_tooltip_follows_language(qtbot, window):
     assert CYRILLIC.search(window.magnet_button.toolTip())
     window._apply_settings(replace(window._settings, language="en"))
     assert window.magnet_button.toolTip() == "Magnet link"
+
+
+# --- язык при запуске: чтение настроек до окна ---
+
+def _settings_file(root, text: str):
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / "settings.json"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_early_read_of_corrupt_settings_leaves_file_untouched(tmp_path):
+    from torrentclient.storage import peek_settings
+
+    path = _settings_file(tmp_path, '{"upload_lim')
+    assert peek_settings(tmp_path) is None
+    assert path.read_text(encoding="utf-8") == '{"upload_lim'
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["settings.json"]  # нет .bad
+
+
+def test_early_read_of_locked_settings_leaves_file_untouched(tmp_path):
+    import msvcrt
+
+    from torrentclient.storage import peek_settings
+
+    text = '{"language": "en"}'
+    path = _settings_file(tmp_path, text)
+    with open(path, "r+b") as f:  # как файл, который сейчас записывает основная копия
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, len(text))
+        try:
+            assert peek_settings(tmp_path) is None
+        finally:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, len(text))
+    assert path.read_text(encoding="utf-8") == text
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["settings.json"]
+
+
+def test_early_read_creates_nothing(tmp_path):
+    from torrentclient.storage import peek_settings
+
+    root = tmp_path / "TorrentClient"
+    assert peek_settings(root) == Settings()  # первый запуск: файла нет — «system»
+    assert not root.exists()
+
+
+def test_upgrade_from_0_3_keeps_russian_on_english_windows(tmp_path, monkeypatch):
+    """settings.json от 0.3.x (без «language») на английской Windows: язык остаётся русским —
+    по настоящему пути запуска (чтение до окна и применение)."""
+    from torrentclient import INTERNAL_NAME
+    from torrentclient.__main__ import apply_language, read_settings
+
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["en-US"])
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    text = '{"theme": "dark", "listen_port": 51413}'
+    path = _settings_file(tmp_path / INTERNAL_NAME, text)
+    i18n.set_language("en")
+    assert apply_language(read_settings()) == "ru"
+    assert i18n.current() == "ru"
+    assert path.read_text(encoding="utf-8") == text  # чтение до окна ничего не дописывает
+
+
+def test_first_run_follows_windows(tmp_path, monkeypatch):
+    from torrentclient.__main__ import apply_language, read_settings
+
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["en-US"])
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert apply_language(read_settings()) == "en"
+
+
+def test_primary_load_reapplies_language_after_failed_early_read(tmp_path, qapp):
+    """Чтение до окна не удалось (русский), обычная загрузка удалась: язык — из настроек."""
+    from torrentclient.__main__ import apply_language, load_primary_settings
+
+    storage = Storage(tmp_path)
+    storage.save_settings(Settings(language="en"))
+    apply_language(None)
+    assert i18n.current() == "ru"
+    settings = load_primary_settings(storage, qapp)
+    assert settings.language == "en" and i18n.current() == "en"
+    assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Cancel"
+
+
+def test_primary_load_renames_corrupt_file_and_logs(tmp_path, qapp, caplog):
+    from torrentclient.__main__ import load_primary_settings
+
+    _settings_file(tmp_path, '{"upload_lim')
+    with caplog.at_level("WARNING"):
+        settings = load_primary_settings(Storage(tmp_path), qapp)
+    assert settings == Settings()
+    assert (tmp_path / "settings.json.bad").exists()
+    assert "settings.json.bad" in caplog.text

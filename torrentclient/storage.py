@@ -36,6 +36,21 @@ def default_root() -> Path:
     return Path(os.environ["APPDATA"]) / INTERNAL_NAME
 
 
+def peek_settings(root: Path) -> Settings | None:
+    """Настройки только для чтения — до окна, в том числе во второй копии программы и в
+    служебных командах: ничего не создаёт, не переименовывает и не пишет. Файла нет — умолчания
+    (первый запуск); прочитать или разобрать не удалось (файл занят записью основной копии,
+    повреждён) — None. Повреждённый файл переименовывает только `Storage.load_settings`."""
+    path = Path(root) / "settings.json"
+    try:
+        if not path.exists():
+            return Settings()
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return Settings.from_dict(data) if isinstance(data, dict) else None
+
+
 class Storage:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)

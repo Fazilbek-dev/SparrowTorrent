@@ -16,7 +16,7 @@ from torrentclient.engine import Engine
 from torrentclient.i18n import t
 from torrentclient.settings import Settings
 from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
-from torrentclient.storage import Storage, default_root
+from torrentclient.storage import Storage, default_root, peek_settings
 from torrentclient.ui.main_window import MainWindow
 from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.theme import ThemeManager
@@ -35,10 +35,12 @@ def not_responding() -> str:
 
 
 def read_settings() -> Settings | None:
-    """Настройки из папки данных; None — прочитать не удалось (нет APPDATA, нет доступа)."""
+    """Настройки до окна — только чтение (`peek_settings`): этот путь проходит и вторая копия
+    программы, пока основная, может быть, как раз сохраняет файл. None — прочитать не удалось
+    (нет APPDATA, файл занят или повреждён): язык тогда русский."""
     try:
-        return Storage(default_root()).load_settings()
-    except Exception:  # до окна и журнала: язык тогда русский, программа работает дальше
+        return peek_settings(default_root())
+    except Exception:  # до окна и журнала: программа работает дальше
         return None
 
 
@@ -48,6 +50,16 @@ def apply_language(settings: Settings | None) -> str:
         i18n.set_language("ru")
         return "ru"
     return i18n.apply_settings_language(settings)
+
+
+def load_primary_settings(storage: Storage, app: QApplication) -> Settings:
+    """Обычная загрузка настроек в основной копии (после журнала: повреждённый файл
+    переименовывается и это записывается) и язык по ним — заново: чтение до окна могло не
+    удаться или прочитать другое."""
+    settings = storage.load_settings()
+    apply_language(settings)
+    install_qt_translations(app)
+    return settings
 
 
 def run_service_command(argv: list[str], classes_key: str = r"Software\Classes",
@@ -101,8 +113,7 @@ def main() -> int:
     if code is not None:
         return code
     # Язык — до любых окон, в том числе сообщений второй копии программы.
-    early = read_settings()
-    apply_language(early)
+    apply_language(read_settings())
 
     app = QApplication(sys.argv)
     app.setApplicationName(INTERNAL_NAME)
@@ -130,7 +141,7 @@ def main() -> int:
     setup_logging(storage.logs_dir)
     _install_excepthook()
     log.info("Запуск %s %s", APP_NAME, __version__)
-    settings = early if early is not None else storage.load_settings()
+    settings = load_primary_settings(storage, app)
     theme.apply(settings)
     engine = Engine(storage, settings)
     try:

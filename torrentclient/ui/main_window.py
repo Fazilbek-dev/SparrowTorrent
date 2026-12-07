@@ -448,8 +448,8 @@ class MainWindow(QMainWindow):
     def retranslate(self) -> None:
         """Язык сменился: все постоянные надписи окна и его частей — заново, без пересоздания
         окна. Выделение, фильтр, поиск, порядок, открытые вкладки и блоки, идущие обновление
-        и удаление не трогаются. Карточки, счётчики и строка состояния обновляются сразу, не
-        дожидаясь таймера."""
+        и удаление не трогаются. Карточки перерисовываются сразу; скорости, связь и свободное
+        место следом обновляет `_apply_settings`, не дожидаясь таймера."""
         self._set_texts()
         self.sidebar.retranslate()
         self.details.retranslate()
@@ -457,8 +457,6 @@ class MainWindow(QMainWindow):
         self.tray.retranslate()
         self.toolbar.update_compact()
         self.torrent_list.viewport().update()
-        self._refresh_status()
-        self._refresh_free_space()
 
     def _switch_language(self, s: Settings) -> None:
         """Язык из настроек — сразу, без перезапуска: тексты, стандартные кнопки Qt, окно."""

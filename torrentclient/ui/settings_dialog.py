@@ -465,9 +465,11 @@ class SettingsDialog(QDialog):
         s = self._s
         page, col = self._page(settings_sections()[2])
 
-        col.addWidget(_label(t("settings.language"), "small"))
+        language_label = _label(t("settings.language"), "small")
+        col.addWidget(language_label)
         col.addSpacing(8)
         self.language_combo = self._language_combo(s.language)
+        language_label.setBuddy(self.language_combo)
         col.addWidget(self.language_combo, 0, Qt.AlignmentFlag.AlignLeft)
         col.addSpacing(18)
 
