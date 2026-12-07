@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
@@ -68,13 +67,13 @@ from torrentclient.ui.wording import (
     SETTINGS_MAX_SEED,
     SETTINGS_MAX_TOTAL,
     SETTINGS_NO_LIMIT,
-    SETTINGS_OK,
     SETTINGS_PORT,
     SETTINGS_PORT_ERROR,
     SETTINGS_PORT_HINT,
     SETTINGS_PORT_PLACEHOLDER,
     SETTINGS_QUEUE,
     SETTINGS_QUEUE_HINT,
+    SETTINGS_SAVE,
     SETTINGS_SECTIONS,
     SETTINGS_SUBFOLDER,
     SETTINGS_SUBFOLDER_HINT,
@@ -632,15 +631,19 @@ class SettingsDialog(QDialog):
         footer.setProperty("role", "footer")
         row = QHBoxLayout(footer)
         row.setContentsMargins(20, 12, 20, 12)
-        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                        | QDialogButtonBox.StandardButton.Cancel)
-        ok = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
-        ok.setText(SETTINGS_OK)
-        ok.setProperty("primary", True)
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(SETTINGS_CANCEL)
-        self.buttons.accepted.connect(self.accept)
-        self.buttons.rejected.connect(self.reject)
-        row.addWidget(self.buttons)
+        row.setSpacing(8)
+        row.addStretch(1)
+        # Порядок как во всём приложении (макет): «Отмена» слева, главная кнопка справа.
+        # Enter — «Сохранить» (кнопка по умолчанию), Esc и крестик — «Отмена» (reject).
+        self.cancel_button = QPushButton(SETTINGS_CANCEL)
+        self.cancel_button.setAutoDefault(False)
+        self.cancel_button.clicked.connect(self.reject)
+        self.save_button = QPushButton(SETTINGS_SAVE)
+        self.save_button.setProperty("primary", True)
+        self.save_button.setDefault(True)
+        self.save_button.clicked.connect(self.accept)
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.save_button)
         return footer
 
     # --- вид окна ---
@@ -742,7 +745,7 @@ class SettingsDialog(QDialog):
 
     def _validate(self) -> None:
         ok = self._port() is not None
-        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(ok)
+        self.save_button.setEnabled(ok)
         self.port_error.setVisible(not ok)
 
     # --- действия ---

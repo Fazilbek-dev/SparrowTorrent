@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QAbstractButton, QDialogButtonBox, QLabel
+from PySide6.QtWidgets import QAbstractButton, QDialog, QLabel
 
 from torrentclient import APP_NAME
 from torrentclient.settings import Settings
@@ -20,7 +20,7 @@ from torrentclient.ui.wording import (
 
 
 def _ok(dialog) -> bool:
-    return dialog.buttons.button(QDialogButtonBox.StandardButton.Ok).isEnabled()
+    return dialog.save_button.isEnabled()
 
 
 def _dialog(qtbot, s: Settings | None = None, **kw) -> SettingsDialog:
@@ -237,7 +237,7 @@ def test_clicking_light_tile_previews_and_cancel_restores(qtbot):
     qtbot.mouseClick(tile, Qt.MouseButton.LeftButton, pos=tile.rect().center())
     assert len(calls) == 1 and calls[0].theme == "light"
     assert calls[0] == replace(s, theme="light")
-    dialog.buttons.button(QDialogButtonBox.StandardButton.Cancel).click()
+    dialog.cancel_button.click()
     assert calls[-1] == s
     assert len(calls) == 2
 
@@ -252,6 +252,56 @@ def test_accent_and_text_size_preview_immediately(qtbot):
     # Повторный щелчок по уже выбранному ничего не меняет и не применяется заново.
     dialog.large_button.click()
     assert len(calls) == 2
+
+
+def test_footer_cancel_then_primary_save(qtbot):
+    """Как во всём приложении (макет): слева «Отмена», справа главная кнопка «Сохранить»."""
+    dialog = _dialog(qtbot)
+    dialog.show()
+    assert dialog.cancel_button.text() == "Отмена"
+    assert dialog.save_button.text() == "Сохранить"
+    assert dialog.save_button.property("primary") is True
+    assert not dialog.cancel_button.property("primary")
+    assert dialog.cancel_button.x() < dialog.save_button.x()
+    assert dialog.cancel_button.parent() is dialog.save_button.parent()
+    assert dialog.save_button.isDefault()
+
+
+def test_enter_saves_and_escape_cancels(qtbot):
+    dialog = _dialog(qtbot)
+    dialog.show()
+    dialog.port_edit.setFocus()
+    qtbot.keyClick(dialog.port_edit, Qt.Key.Key_Return)
+    assert dialog.result() == QDialog.DialogCode.Accepted
+    other = _dialog(qtbot)
+    other.show()
+    qtbot.keyClick(other, Qt.Key.Key_Escape)
+    assert other.result() == QDialog.DialogCode.Rejected and not other.isVisible()
+
+
+def test_enter_does_not_save_bad_port(qtbot):
+    dialog = _dialog(qtbot, Settings(listen_port=40000))
+    dialog.show()
+    dialog.port_edit.setText("80")
+    dialog.port_edit.setFocus()
+    qtbot.keyClick(dialog.port_edit, Qt.Key.Key_Return)
+    assert dialog.isVisible()
+
+
+@pytest.mark.parametrize("how", ["escape", "close"])
+def test_escape_and_close_restore_appearance(qtbot, how):
+    s = Settings(theme="dark")
+    calls = []
+    dialog = _dialog(qtbot, s, preview=calls.append)
+    dialog.show()
+    dialog.theme_tiles["light"].click()
+    assert calls[-1].theme == "light"
+    if how == "escape":
+        qtbot.keyClick(dialog, Qt.Key.Key_Escape)
+    else:
+        dialog.close()
+    assert not dialog.isVisible()
+    assert calls[-1] == s and len(calls) == 2
 
 
 def test_cancel_without_changes_does_not_preview(qtbot):
