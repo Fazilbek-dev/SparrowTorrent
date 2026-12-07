@@ -54,6 +54,9 @@ ETA: dict[str, dict[str, str]] = {
     "de": {"s": f"{{s}}{N}Sek.", "ms": f"{{m}}{N}Min. {{s:02d}}{N}Sek.",
            "hms": f"{{h}}{N}Std. {{m:02d}}{N}Min. {{s:02d}}{N}Sek.",
            "dh": f"{{d}}{N}Tg. {{h}}{N}Std."},
+    # «10 dk 23 sn», «2 sa 41 dk 05 sn», «3 gün 4 sa».
+    "tr": {"s": f"{{s}}{N}sn", "ms": f"{{m}}{N}dk {{s:02d}}{N}sn",
+           "hms": f"{{h}}{N}sa {{m:02d}}{N}dk {{s:02d}}{N}sn", "dh": f"{{d}}{N}gün {{h}}{N}sa"},
 }
 
 

@@ -22,3 +22,9 @@ def one_other(n: int) -> int:
 def zero_one_other(n: int) -> int:
     """Две формы (французский): 0 — ноль и один («0 fichier», «1 fichier»); 1 — остальные."""
     return 0 if abs(n) <= 1 else 1
+
+
+def single(n: int) -> int:
+    """Одна форма (турецкий, узбекский, китайский, японский): после числа слово не меняется
+    («5 dosya»)."""
+    return 0

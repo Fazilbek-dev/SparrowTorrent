@@ -1,0 +1,361 @@
+"""Турецкий словарь.
+
+Устройство — как в `ru.py`. Переведён смысл русских и английских текстов простыми словами, на
+«siz» (как в турецкой Windows), без жаргона на главном экране: «Başkalarıyla paylaşılıyor», а
+не «Seed». Термины: torrent, magnet bağlantısı, paylaşmak (раздача), sıra («Sırada»), öncelik,
+kişiler (участники), Duraklat/Sürdür, Kaldır (из списка) и Sil (файлы), Geri Dönüşüm Kutusu,
+Ayarlar, bildirim alanı (трей), bağlantı noktası (порт). Кавычки “…”.
+
+Подстановки не получают турецких окончаний (их форма зависит от слова): окончание стоит у
+слова рядом («{path} klasörüne», «“{app}” uygulamasını»). Форма по числу одна: после числа
+существительное в турецком не меняется («5 dosya»). Процент — «%63».
+"""
+from __future__ import annotations
+
+from torrentclient import APP_NAME
+from torrentclient.i18n.plurals import single
+
+NBSP = " "
+
+NAME = "Türkçe"
+
+TEXTS: dict[str, str] = {
+    "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": ("{app} zaten çalışıyor ancak henüz yanıt vermiyor; hâlâ açılıyor "
+                           "olabilir. Biraz bekleyip yeniden deneyin."),
+    "app.crash": "Beklenmeyen bir hata oluştu:\n{error}\n\nAyrıntılar günlüğe kaydedildi.",
+    "app.mutex_failed": "Mutex oluşturulamadı (kod {code})",
+    "app.pipe_failed": "Kanal açılamadı: {error}",
+    "app.about": "{app} {version}\n\nKaynak kod: {url}",
+
+    # Общие кнопки.
+    "button.cancel": "İptal",
+    "button.browse": "Gözat…",
+
+    # Состояния торрента (метка на карточке).
+    "state.metadata": "Hazırlanıyor",
+    "state.checking": "Denetleniyor",
+    "state.downloading": "İndiriliyor",
+    "state.seeding": "Tamamlandı",
+    "state.paused": "Duraklatıldı",
+    "state.queued": "Sırada",
+    "state.error": "Hata",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "Torrent bilgileri alınıyor…",
+    "status.checking": "İndirilen dosyalar denetleniyor…",
+    "status.searching": "İndirmek için kişi aranıyor…",
+    "status.stalled": "Kişiler bekleniyor…",
+    "status.downloading": "İndiriliyor",
+    "status.seeding": "Başkalarıyla paylaşılıyor",
+    "status.paused": "Sizin tarafınızdan duraklatıldı",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "Sırası gelince paylaşmaya başlayacak",
+    "status.queued_after": "“{name}” bitince devam edecek",
+    "status.queued": "Diğerleri bitince başlayacak",
+    "size.of": "{done} / {total}",
+    "status.remaining": "{eta} kaldı",
+
+    # Ошибка торрента.
+    "error.no_access": "{path} klasörüne erişim yok",
+    "error.not_found": "Klasör bulunamadı: {path}",
+    "error.disk_full": "Diskte yer kalmadı",
+    "error.other": "Hata: {error}",
+
+    # Строка размера карточки.
+    "size.unknown": "Boyut henüz bilinmiyor",
+    "size.done": "Tamamlandı · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("Eski klasördeki dosyalara ulaşılamıyor. Yeni bir klasör seçin: dosyaları "
+                      "oraya taşıdıysanız bulunurlar, yoksa indirme baştan başlar."),
+    "relocate.button": "Başka klasör seç",
+    "relocate.choose": "Klasör seç…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "Duraklat",
+    "action.resume": "Sürdür",
+    "action.folder": "Klasörü aç",
+    "action.more": "Diğer",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "Önce indir",
+    "menu.priority": "Öncelik",
+    "menu.copy_magnet": "Magnet bağlantısını kopyala",
+    "menu.recheck": "Dosyaları denetle",
+    "menu.remove": "Kaldır…",
+    "menu.open_folder_failed": "{path} klasörü açılamadı: {error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "Yüksek",
+    "priority.normal": "Normal",
+    "priority.low": "Düşük",
+    "priority.skip": "İndirilmesin",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "Karışık",
+    "priority.hint.high": "Yüksek — hemen başlar, diğerleri bekler",
+    "priority.hint.normal": "Normal — sırası gelince başlar",
+    "priority.hint.low": "Düşük — başka biri bitince başlar",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "Tümü",
+    "filter.downloading": "İndiriliyor",
+    "filter.seeding": "Paylaşılıyor",
+    "filter.paused": "Duraklatıldı",
+    "filter.queued": "Sırada",
+    "filter.error": "Hatalı",
+    "sidebar.title": "Torrentler",
+    "sidebar.speed_now": "Anlık hız",
+    "sidebar.speed_in": "indirme",
+    "sidebar.speed_out": "yükleme",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "Torrent ekle…",
+    "main.add_magnet": "Magnet bağlantısı ekle…",
+    "main.settings": "Ayarlar…",
+    "main.check_updates": "Güncellemeleri denetle…",
+    "main.about": "Hakkında",
+    "main.exit": "Çıkış",
+    "main.add_button": "Torrent ekle",
+    "main.magnet_button": "Magnet bağlantısı",
+    "main.remove_button": "Kaldır",
+    "main.search": "Ada göre ara",
+    "main.menu": "Ayarlar ve menü",
+    "main.sort": "Sırala:",
+    "main.settings_save_failed": "Ayarlar diske kaydedilemedi.",
+    "main.open_failed": "Torrent açılamadı: {error}",
+    "main.already_added": "Bu torrent zaten listede",
+    "main.file_filter": "Torrent dosyaları (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "Magnet bağlantısı ekle",
+    "magnet.label": "Magnet bağlantısı:",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "Önce en yeni",
+    "sort.name": "Ada göre",
+    "sort.size": "Boyuta göre",
+    "sort.progress": "İlerlemeye göre",
+    "sort.priority": "Önceliğe göre",
+
+    # Пустой список.
+    "empty.title": "İndirmeleriniz burada görünecek",
+    "empty.hint": "ya da bir .torrent dosyasını pencereye sürükleyin",
+    "empty.nothing_found": "Hiçbir şey bulunamadı",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "Bağlanılıyor…",
+    "connection.online": "Bağlandı",
+    "connection.no_incoming": "Gelen bağlantı yok — indirme daha yavaş olabilir",
+    "connection.offline": "Bağlantı yok",
+    "connection.no_incoming_tip": ("Hız düşük olabilir. Yönlendiricinizde UPnP’yi açın ya da "
+                                   "{port} numaralı bağlantı noktasını elle yönlendirin."),
+    "connection.offline_tip": "Kimseye ulaşılamıyor. İnternet bağlantınızı denetleyin.",
+    "limit.tip": "Sınırı değiştirmek için tıklayın",
+    "limit.none": "Sınırsız",
+    "limit.current": "(sınır {speed})",
+    # «D: sürücüsünde 412 GB boş»; без буквы диска — «Diskte 412 GB boş».
+    "space.free_drive": "{drive} sürücüsünde {size} boş",
+    "space.free_place": "{place} {size} boş",
+    "space.disk": "Diskte",
+    "space.enough": "{free} — yeterli",
+    "space.short": "Yer yetmiyor: {size} daha gerekli",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "Dosyalar",
+    "details.details": "Ayrıntılar",
+    "details.column.name": "Ad",
+    "details.column.size": "Boyut",
+    "details.column.done": "İlerleme",
+    "details.column.priority": "Öncelik",
+    "details.location": "Konum",
+    "details.advanced": "Gelişmiş",
+    "details.copy": "Kopyala",
+    "details.peers": "Kişiler",
+    "details.column.address": "Adres",
+    "details.column.state": "Durum",
+    "details.column.client": "Uygulama",
+    "details.column.have": "Onlarda olan",
+    "details.added": "Eklenme tarihi: {date}",
+    "details.added_unknown": "Eklenme tarihi: —",
+    "details.ratio": "Gönderilen: indirilenin {ratio}",
+    # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
+    # строки не попадают.
+    "details.ratio_hint": "Yalnızca özel izleyicilerde önemli",
+    "details.advanced_hint": "hash, izleyiciler, kişiler",
+    "details.hash": "Hash",
+    "details.trackers": "İzleyiciler",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "Güncelleniyor",
+    "tracker.working": "Çalışıyor",
+    "tracker.error": "Hata: {error}",
+    "tracker.error_code": "kod {code}",
+    "tracker.not_contacted": "Henüz sorgulanmadı",
+
+    # Окно «Добавить торрент».
+    "add.title": "Torrent ekle",
+    "add.magnet_title": "Magnet bağlantısı",  # вместо названия, если в ссылке его нет
+    "add.save_to": "Kayıt yeri",
+    "add.subfolder": "Ayrı bir klasöre koy",
+    "add.subfolder_named": "“{name}” adlı ayrı bir klasöre koy",
+    "add.subfolder_hint": "Kapalıysa dosyalar doğrudan seçilen klasöre gider",
+    "add.select_all": "Tümünü seç",
+    "add.clear_all": "Seçimi kaldır",
+    "add.start": "Hemen başlat",
+    "add.first": "Önce indir",
+    "add.button": "Ekle",
+    "add.no_files_yet": "Dosya listesi, torrent bilgileri alınınca görünecek",
+    "add.selected": "Seçilen: {selected} / {total}",
+
+    # Окно «Настройки».
+    "settings.title": "Ayarlar",
+    "settings.section.general": "Genel",
+    "settings.section.speed": "Hız",
+    "settings.section.appearance": "Görünüm",
+    "settings.section.expert": "Gelişmiş",
+    "settings.save": "Kaydet",
+    # «Основные».
+    "settings.dir": "İndirme klasörü",
+    "settings.subfolder": "Her torrenti ayrı bir klasöre koy",
+    "settings.subfolder_hint": "Her torrent için eklerken değiştirilebilir",
+    "settings.tray": "Kapat düğmesi bildirim alanına küçültsün",
+    "settings.tray_hint": ("İndirmeler sürer; çıkmak için saatin yanındaki simgenin menüsünü "
+                           "kullanın"),
+    "settings.assoc": ".torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç",
+    "settings.updates": "Güncellemeleri otomatik denetle",
+    "settings.updates_hint": "Günde bir kez; güncelleme yalnızca onayınızla yüklenir",
+    # «Скорость».
+    "settings.limits": "Hız sınırları",
+    "settings.limit_down": "İndirme hızı sınırı",
+    "settings.limit_up": "Yükleme hızı sınırı",
+    "settings.no_limit": "sınırsız",
+    "settings.queue": "Aynı anda kaç torrent çalışsın",
+    "settings.max_down": "Aynı anda indirilen",
+    "settings.max_seed": "Aynı anda paylaşılan",
+    "settings.max_total": "Toplam etkin",
+    "settings.queue_hint": "Diğerleri “Sırada” bekler ve yer açılınca kendiliğinden başlar",
+    # «Внешний вид».
+    "settings.language": "Dil",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "Windows ile aynı ({name})",
+    "theme.dark": "Koyu",
+    "theme.light": "Açık",
+    "theme.system": "Windows ile aynı",
+    "settings.accent": "Vurgu rengi",
+    "accent.teal": "Turkuaz",
+    "accent.blue": "Mavi",
+    "accent.purple": "Mor",
+    "accent.orange": "Turuncu",
+    "accent.pink": "Pembe",
+    "settings.text_size": "Metin boyutu",
+    "text_size.normal": "Normal",
+    "text_size.large": "Büyük",
+    "settings.appearance_hint": "Değişiklikler hemen görünür; “İptal” eski görünümü geri getirir",
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "Bağlantı noktası",
+    "settings.port_placeholder": "otomatik seçilir",
+    "settings.port_hint": "0 — otomatik seç",
+    "settings.port_error": "Bağlantı noktası: 0 ya da {low}–{high} arası bir sayı",
+    "settings.encryption": "Şifreleme",
+    "encryption.prefer": "Tercih et",
+    "encryption.require": "Zorunlu kıl",
+    "settings.encryption_hint": "“Zorunlu kıl” — yalnızca şifreli bağlantılar, ama daha az kişi",
+    "settings.dht": "DHT",
+    "settings.dht_hint": "İzleyici olmadan kişi bul",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "Ev ağında kişi bul",
+    "settings.upnp": "UPnP ve NAT-PMP",
+    "settings.upnp_hint": "Yönlendiricide bağlantı noktasını otomatik aç",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("Tamam. .torrent dosyaları başka bir uygulamayla açılıyorsa Windows bir "
+                   "uygulama seçmenizi isteyecek — “{app}” uygulamasını seçin."),
+    "assoc.already": ("Tamam. .torrent dosyaları “{app}” ile açılıyor. Bir magnet bağlantısına "
+                      "ilk tıkladığınızda tarayıcı izin isteyecek — bu normal."),
+    "assoc.failed": "Uygulama kaydedilemedi: {error}",
+    "assoc.settings_failed": "Windows ayarları açılamadı: {error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "Torrent dosyası ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "İndirilen dosyaları da sil (Geri Dönüşüm Kutusu’na taşınır)",
+    "remove.no_bin": ("Bu sürücüde Geri Dönüşüm Kutusu yok, dosyalar kalıcı olarak silinecek. "
+                      "Silinsin mi?"),
+    "remove.button": "Kaldır",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Kalıcı olarak sil",
+    "remove.more": "… ve {n} tane daha",
+    "remove.recycle_failed": "Geri Dönüşüm Kutusu’na taşınamadı",
+    "remove.delete_failed": "Silinemedi",
+    "remove.shared": ("Listedeki başka torrentler bu dosyaları kullanıyor, bu yüzden yerinde "
+                      "bırakıldılar:"),
+    "remove.left": "{failure} ({error}). Dosyalar yerinde bırakıldı:",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "Yol bulunamadı: {path}",
+    "recycle.no_bin": "{path} için Geri Dönüşüm Kutusu yok, silme iptal edildi",
+    "recycle.busy": "Dosyalar kullanımda; Geri Dönüşüm Kutusu’na taşınamadı (kod {code})",
+    "recycle.failed_code": "Geri Dönüşüm Kutusu’na taşınamadı (kod {code})",
+    "recycle.aborted": "Geri Dönüşüm Kutusu’na taşıma yarıda kesildi",
+    "recycle.failed_path": "Geri Dönüşüm Kutusu’na taşınamadı: {path}",
+
+    # Обновление программы.
+    "update.no_network": ("Güncellemeler denetlenemedi: GitHub’a ulaşılamıyor. Daha sonra "
+                          "yeniden deneyin."),
+    "update.up_to_date": "En son sürümü kullanıyorsunuz ({version}).",
+    "update.not_authentic": "Güncelleme orijinallik denetiminden geçemedi ve yüklenmeyecek.",
+    "update.download_failed": "Güncelleme indirilemedi. Daha sonra yeniden deneyin.",
+    "update.launch_failed": "Güncelleme yükleyicisi başlatılamadı.",
+    "update.available": "Güncelleme var",
+    "update.version": "{version} sürümü çıktı (sizdeki: {current}).",
+    "update.now": "Şimdi güncelle",
+    "update.later": "Daha sonra",
+    "update.downloading": "Güncelleme indiriliyor…",
+
+    # Значок в трее.
+    "tray.open": "Aç",
+    "tray.pause_all": "Tümünü duraklat",
+    "tray.resume_all": "Tümünü sürdür",
+    "tray.finished": "İndirildi: {name}",
+    "tray.update": "{app} {version}. Güncellemek için tıklayın.",
+}
+
+PLURALS: dict[str, tuple[str, ...]] = {
+    # «5 kişiye bağlı» (одна форма).
+    "people.count": ("{n} kişiye bağlı",),
+    # «5,7 GB (2 dosya)».
+    "add.files_summary": ("{size} ({n} dosya)",),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("{n} torrent listeden kaldırılsın mı?",),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path} — bu torrentin {n} dosyası (klasördeki başka hiçbir şeye "
+                        "dokunulmaz)",),
+}
+
+
+# Одна форма: после числа слово не меняется.
+plural_index = single
+
+
+NUMBERS = {
+    "decimal": ",",
+    "units": ("B", "KB", "MB", "GB", "TB", "PB"),
+    "speed": "{size}/s",
+    "bits": f"≈{NBSP}{{n}}{NBSP}Mbit/s",
+    "percent": "%{n}",
+    # Время до конца: «8 sn», «10 dk 23 sn», «2 sa 41 dk 05 sn», «3 gün 4 sa».
+    "eta": {
+        "s": f"{{s}}{NBSP}sn",
+        "ms": f"{{m}}{NBSP}dk {{s:02d}}{NBSP}sn",
+        "hms": f"{{h}}{NBSP}sa {{m:02d}}{NBSP}dk {{s:02d}}{NBSP}sn",
+        "dh": f"{{d}}{NBSP}gün {{h}}{NBSP}sa",
+    },
+}
+
+# Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием):
+# seed, peer, DHT, hash, tracker, izleyici (трекер; и с заглавной «İ»: `casefold` даёт «i̇» —
+# «i» с точкой сверху отдельным знаком), eş (участник: «eşler»), gönderen (так турецкие клиенты
+# зовут раздающих), oran (ratio: «paylaşım oranı»), tohum (seed дословно). На главном экране нет
+# слов, начинающихся с «eş» («eşit», «eşleşme», «eşzamanlı») и с «oran».
+FORBIDDEN: tuple[str, ...] = ("seed", "peer", "dht", "hash", "tracker", "izleyici",
+                              "i̇zleyici", "eş", "gönderen", "oran", "tohum")
