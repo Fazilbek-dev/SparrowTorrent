@@ -1,42 +1,63 @@
 """Human-readable formatting of sizes, speeds, ETAs and ratios (Russian UI)."""
 
 _UNITS = ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ")
+NBSP = " "
+
+
+def _number(value: float) -> str:
+    """Меньше 100 — один знак после запятой, от 100 — целое; запятая как разделитель."""
+    if round(value, 1) < 100:
+        return f"{value:.1f}".replace(".", ",")
+    return f"{value:.0f}"
 
 
 def format_size(n: int) -> str:
     if n < 1024:
-        return f"{n} Б"
+        return f"{n}{NBSP}Б"
     value = float(n)
     unit = 0
     while value >= 1024 and unit < len(_UNITS) - 1:
         value /= 1024
         unit += 1
-    return f"{value:.1f} {_UNITS[unit]}"
+    return f"{_number(value)}{NBSP}{_UNITS[unit]}"
 
 
 def format_speed(bps: int) -> str:
     if bps <= 0:
-        return "—"
+        return ""
     return f"{format_size(bps)}/с"
+
+
+def format_bits(bps: int) -> str:
+    """Скорость в мегабитах, как её называет провайдер: «≈ 32 Мбит/с»."""
+    if bps <= 0:
+        return ""
+    mbit = bps * 8 / 1_000_000
+    text = f"{mbit:.1f}".replace(".", ",") if round(mbit, 1) < 10 else f"{mbit:.0f}"
+    return f"≈{NBSP}{text}{NBSP}Мбит/с"
 
 
 def format_eta(seconds: int | None) -> str:
     if seconds is None:
         return "—"
     if seconds < 60:
-        return "< 1 мин"
-    minutes = seconds // 60
+        return f"{seconds}{NBSP}с"
+    minutes, sec = divmod(seconds, 60)
     if minutes < 60:
-        return f"{minutes} мин"
+        return f"{minutes}{NBSP}мин {sec:02d}{NBSP}с"
     hours, minutes = divmod(minutes, 60)
     if hours < 24:
-        return f"{hours} ч {minutes} мин"
+        return f"{hours}{NBSP}ч {minutes:02d}{NBSP}мин {sec:02d}{NBSP}с"
     days, hours = divmod(hours, 24)
-    return f"{days} д {hours} ч"
+    return f"{days}{NBSP}дн {hours}{NBSP}ч"
 
 
 def format_ratio(r: float) -> str:
-    return f"{r:.2f}"
+    return f"{r:.2f}".replace(".", ",") + "×"
+
+
+def format_percent(progress: float) -> str:
+    return f"{int(progress * 100)}{NBSP}%"
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:

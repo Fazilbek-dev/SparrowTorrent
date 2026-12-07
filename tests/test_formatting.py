@@ -1,25 +1,50 @@
-from torrentclient.ui.formatting import format_eta, format_ratio, format_size, format_speed
+import pytest
+
+from torrentclient.ui.formatting import (
+    format_bits,
+    format_eta,
+    format_percent,
+    format_ratio,
+    format_size,
+    format_speed,
+    plural,
+)
+
+N = " "
 
 
 def test_format_size():
-    assert format_size(0) == "0 Б"
-    assert format_size(1023) == "1023 Б"
-    assert format_size(1536) == "1.5 КБ"
-    assert format_size(6_549_825_126) == "6.1 ГБ"
+    assert format_size(0) == f"0{N}Б"
+    assert format_size(1023) == f"1023{N}Б"
+    assert format_size(1536) == f"1,5{N}КБ"
+    assert format_size(375_390_208) == f"358{N}МБ"
+    assert format_size(6_120_328_396) == f"5,7{N}ГБ"
+    assert format_size(442_381_631_488) == f"412{N}ГБ"
 
 
-def test_format_speed():
-    assert format_speed(0) == "—"
-    assert format_speed(8_598_323) == "8.2 МБ/с"
+def test_format_speed_and_bits():
+    assert format_speed(0) == "" and format_bits(0) == ""
+    assert format_speed(4_194_304) == f"4,0{N}МБ/с"
+    assert format_bits(4_000_000) == f"≈{N}32{N}Мбит/с"
+    assert format_bits(200_000) == f"≈{N}1,6{N}Мбит/с"
+    assert format_bits(119_808) == f"≈{N}1,0{N}Мбит/с"
 
 
-def test_format_eta():
-    assert format_eta(None) == "—"
-    assert format_eta(45) == "< 1 мин"
-    assert format_eta(180) == "3 мин"
-    assert format_eta(3_900) == "1 ч 5 мин"
-    assert format_eta(183_600) == "2 д 3 ч"
+@pytest.mark.parametrize("sec,text", [
+    (None, "—"), (0, f"0{N}с"), (8, f"8{N}с"), (59, f"59{N}с"),
+    (60, f"1{N}мин 00{N}с"), (623, f"10{N}мин 23{N}с"), (3599, f"59{N}мин 59{N}с"),
+    (3600, f"1{N}ч 00{N}мин 00{N}с"), (9665, f"2{N}ч 41{N}мин 05{N}с"),
+    (86399, f"23{N}ч 59{N}мин 59{N}с"), (86400, f"1{N}дн 0{N}ч"), (273600, f"3{N}дн 4{N}ч"),
+])
+def test_format_eta(sec, text):
+    assert format_eta(sec) == text
 
 
-def test_format_ratio():
-    assert format_ratio(1.254) == "1.25"
+def test_ratio_and_percent():
+    assert format_ratio(0.1234) == "0,12×"
+    assert format_percent(0.63) == f"63{N}%" and format_percent(0.996) == f"99{N}%"
+
+
+def test_plural():
+    assert plural(1, "торрент", "торрента", "торрентов") == "торрент"
+    assert plural(12, "торрент", "торрента", "торрентов") == "торрентов"

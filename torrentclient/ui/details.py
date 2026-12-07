@@ -116,7 +116,7 @@ class DetailsPanel(QTabWidget):
         elif current is self.peers_tab:
             peers = self._engine.peers(self.tid) if self.tid else []
             _fill_table(self.peers_tab, [
-                [p.address, p.client, format_speed(p.down_rate), format_speed(p.up_rate),
+                [p.address, p.client, format_speed(p.down_rate) or "—", format_speed(p.up_rate) or "—",
                  progress_text(p.progress)] for p in peers])
 
     # --- «Общее» ---

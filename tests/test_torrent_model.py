@@ -60,7 +60,7 @@ def test_model_display_values():
                        "Рейтинг", "Добавлен"]
     assert headers == COLUMNS
     assert text(0) == "torrent a"
-    assert text(1) == "6.1 ГБ"
+    assert text(1) == "6,1 ГБ"
     assert text(2) == "64%"
     assert text(3) == "Загрузка"
     assert text(6) == "41 (120)/12 (30)"

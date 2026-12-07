@@ -72,7 +72,7 @@ def test_status_bar_shows_open_port_and_limits(qtbot, engine, tmp_path, monkeypa
         assert "Порт открыт" in text
         assert "Входящих подключений нет" not in text
         assert "лимит: нет" in text
-        assert "лимит: 1.0 МБ/с" in text
+        assert "лимит: 1,0 МБ/с" in text
     finally:
         w.timer.stop()
 
