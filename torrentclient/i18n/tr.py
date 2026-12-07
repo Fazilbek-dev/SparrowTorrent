@@ -50,7 +50,7 @@ TEXTS: dict[str, str] = {
     "status.downloading": "İndiriliyor",
     "status.seeding": "Başkalarıyla paylaşılıyor",
     "status.paused": "Elle duraklatıldı",
-    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    # Готовый торрент ждёт в очереди, пока до него не дойдёт очередь раздавать.
     "status.queued_done": "Sırası gelince paylaşmaya başlayacak",
     "status.queued_after": "“{name}” bitince devam edecek",
     "status.queued": "Diğerleri bitince başlayacak",
@@ -235,7 +235,7 @@ TEXTS: dict[str, str] = {
     "settings.max_down": "Aynı anda indirilen",
     "settings.max_seed": "Aynı anda paylaşılan",
     "settings.max_total": "Toplam etkin",
-    "settings.queue_hint": "Diğerleri “Sırada” bekler ve yer açılınca kendiliğinden başlar",
+    "settings.queue_hint": "Diğerleri “Sırada” bekler ve başka biri bitince kendiliğinden başlar",
     # «Внешний вид».
     "settings.language": "Dil",
     # В скобках — язык, который сейчас значит «как в Windows», на самом языке.

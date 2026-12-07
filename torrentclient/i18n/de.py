@@ -48,7 +48,7 @@ TEXTS: dict[str, str] = {
     "status.downloading": "Wird heruntergeladen",
     "status.seeding": "Wird mit anderen geteilt",
     "status.paused": "Von Ihnen pausiert",
-    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    # Готовый торрент ждёт в очереди, пока до него не дойдёт очередь раздавать.
     "status.queued_done": "Wird geteilt, sobald er an der Reihe ist",
     "status.queued_after": "Geht nach „{name}“ weiter",
     "status.queued": "Startet, wenn andere fertig sind",
@@ -221,7 +221,8 @@ TEXTS: dict[str, str] = {
     "settings.subfolder": "Jeden Torrent in einen eigenen Ordner legen",
     "settings.subfolder_hint": "Lässt sich beim Hinzufügen für jeden Torrent ändern",
     "settings.tray": "Beim Schließen in den Infobereich minimieren",
-    "settings.tray_hint": "Downloads laufen weiter; zum Beenden das Symbolmenü neben der Uhr verwenden",
+    "settings.tray_hint": ("Downloads laufen weiter; zum Beenden das Symbolmenü neben der Uhr "
+                          "verwenden"),
     "settings.assoc": ".torrent-Dateien und Magnet-Links mit diesem Programm öffnen",
     "settings.updates": "Automatisch nach Updates suchen",
     "settings.updates_hint": "Einmal täglich; ein Update wird nur mit Ihrer Zustimmung installiert",

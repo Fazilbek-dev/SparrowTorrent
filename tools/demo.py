@@ -347,7 +347,11 @@ def _window(app: QApplication, engine: DemoEngine, settings: Settings, storage_d
     _keep_off_screen(w)
     w.resize(*WINDOW_SIZE)
     w.show()
-    _check_off_screen(app, before)
+    try:
+        _check_off_screen(app, before)
+    except RuntimeError:
+        _close(app, w)
+        raise
     return w
 
 
@@ -450,18 +454,13 @@ def _dialog_shot(app: QApplication, dlg: QWidget, before: Set[int]) -> QPixmap:
     return pix
 
 
-def shoot_theme(app: QApplication, theme: str, out_dir: Path, work: Path,
-                before: Set[int] = frozenset()) -> list[Path]:
+def _shoot_main(app: QApplication, w, settings: Settings, out_dir: Path, theme: str,
+                before: Set[int]) -> list[Path]:
+    """Снимки главного окна с торрентами и окон поверх него (меню, добавление, настройки)."""
     from torrentclient.ui.add_dialog import AddTorrentDialog
-    from torrentclient.ui.theme import theme_manager
 
     saved: list[Path] = []
-    save_dir = demo_text()["save_dir"]
-    settings = Settings(download_dir=save_dir, theme=theme, accent=ACCENT,
-                        auto_check_updates=False, close_to_tray=False)
-    theme_manager().apply(settings)
-
-    w = _window(app, DemoEngine(), settings, work / f"{theme}-main", before)
+    save_dir = settings.download_dir
     w.select_tid("ubuntu")
     _settle(app)
     _save(w.grab(), out_dir / f"main-{theme}.png", saved)
@@ -483,12 +482,30 @@ def shoot_theme(app: QApplication, theme: str, out_dir: Path, work: Path,
     for name, row in SETTINGS_PAGES:
         _save(_dialog_shot(app, _settings_dialog(w, settings, row), before),
               out_dir / f"{name}-{theme}.png", saved)
-    _close(app, w)
+    return saved
+
+
+def shoot_theme(app: QApplication, theme: str, out_dir: Path, work: Path,
+                before: Set[int] = frozenset()) -> list[Path]:
+    from torrentclient.ui.theme import theme_manager
+
+    saved: list[Path] = []
+    settings = Settings(download_dir=demo_text()["save_dir"], theme=theme, accent=ACCENT,
+                        auto_check_updates=False, close_to_tray=False)
+    theme_manager().apply(settings)
+
+    w = _window(app, DemoEngine(), settings, work / f"{theme}-main", before)
+    try:
+        saved += _shoot_main(app, w, settings, out_dir, theme, before)
+    finally:  # и когда снимки прервались: таймеры и окно не остаются жить
+        _close(app, w)
 
     empty = _window(app, DemoEngine([]), settings, work / f"{theme}-empty", before)
-    _settle(app)
-    _save(empty.grab(), out_dir / f"empty-{theme}.png", saved)
-    _close(app, empty)
+    try:
+        _settle(app)
+        _save(empty.grab(), out_dir / f"empty-{theme}.png", saved)
+    finally:
+        _close(app, empty)
     return saved
 
 
@@ -529,7 +546,7 @@ def main(out_dir: str | os.PathLike, languages: Sequence[str] | None = None) -> 
     theme_manager()  # создаёт менеджер тем, если его ещё нет
     before = {id(top) for top in app.topLevelWidgets()}
     language = i18n.current()
-    had_qt_translations = id(app) in qt_translations._installed
+    had_qt_translations = qt_translations.has_qt_translations(app)
     real_free, real_tray = disk.free_space, tray.QSystemTrayIcon
     disk.free_space = lambda _path: FREE_BYTES
     tray.QSystemTrayIcon = _NoTray

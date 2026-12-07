@@ -92,7 +92,7 @@ def test_demo_shoots_each_language_into_its_folder(clean_app, tmp_path, code, th
     assert names == {f"{code}/{kind}-{theme}.png" for kind in kinds for theme in themes}
     # Язык, переводы Qt и значок в трее — как до снимков.
     assert i18n.current() == "ru"
-    assert id(QApplication.instance()) not in qt_translations._installed
+    assert not qt_translations.has_qt_translations(QApplication.instance())
     assert tray.QSystemTrayIcon is not demo._NoTray
 
 
@@ -106,3 +106,18 @@ def test_demo_data_follows_the_language():
     finally:
         i18n.set_language("ru")
     assert DemoEngine().torrents()[0].save_path == demo.SAVE_DIR
+
+
+def test_demo_closes_the_window_when_a_shot_fails(clean_app, tmp_path, monkeypatch):
+    """Снимок прервался (например, окно попало на экран) — главное окно закрыто, язык прежний."""
+    from torrentclient.ui.main_window import MainWindow
+
+    def fail(*_args):
+        raise RuntimeError("окно попало на экран")
+
+    monkeypatch.setattr(demo, "_menu_shot", fail)
+    with pytest.raises(RuntimeError):
+        demo.main(tmp_path, ["en"])
+    assert [w for w in QApplication.topLevelWidgets()
+            if isinstance(w, MainWindow) and w.isVisible()] == []
+    assert i18n.current() == "ru"

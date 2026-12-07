@@ -45,7 +45,7 @@ TEXTS: dict[str, str] = {
     "status.downloading": "Descargando",
     "status.seeding": "Compartiendo con otros",
     "status.paused": "Pausado por ti",
-    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    # Готовый торрент ждёт в очереди, пока до него не дойдёт очередь раздавать.
     "status.queued_done": "Empezará a compartir cuando le toque",
     "status.queued_after": "Seguirá después de “{name}”",
     "status.queued": "Empezará cuando terminen otros",
@@ -279,7 +279,8 @@ TEXTS: dict[str, str] = {
     "assoc.file_type": "Archivo torrent ({app})",
 
     # Удаление торрентов.
-    "remove.checkbox": "Eliminar también los archivos descargados (moverlos a la Papelera de reciclaje)",
+    "remove.checkbox": ("Eliminar también los archivos descargados (moverlos a la Papelera de "
+                        "reciclaje)"),
     "remove.no_bin": ("Esta unidad no tiene Papelera de reciclaje, así que los archivos se "
                       "eliminarán para siempre. ¿Eliminar?"),
     "remove.button": "Quitar",

@@ -53,7 +53,7 @@ TEXTS: dict[str, str] = {
     "status.downloading": "Yuklab olinmoqda",
     "status.seeding": "Boshqalarga tarqatilmoqda",
     "status.paused": "Qo‘lda to‘xtatilgan",
-    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    # Готовый торрент ждёт в очереди, пока до него не дойдёт очередь раздавать.
     "status.queued_done": "Navbat kelganda tarqatish boshlanadi",
     "status.queued_after": "“{name}” tugagach davom etadi",
     "status.queued": "Boshqalari tugagach boshlanadi",
@@ -239,7 +239,7 @@ TEXTS: dict[str, str] = {
     "settings.max_down": "Bir vaqtda yuklab olish",
     "settings.max_seed": "Bir vaqtda tarqatish",
     "settings.max_total": "Jami faol",
-    "settings.queue_hint": "Qolganlari “Navbatda” kutadi va joy bo‘shaganda o‘zi boshlanadi",
+    "settings.queue_hint": "Qolganlari “Navbatda” kutadi va boshqasi tugagach o‘zi boshlanadi",
     # «Внешний вид».
     "settings.language": "Til",
     # В скобках — язык, который сейчас значит «как в Windows», на самом языке.

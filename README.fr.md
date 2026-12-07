@@ -22,10 +22,10 @@ Le programme d’installation parle la langue de Windows : anglais, russe, espa
 
 - Dans l’application : bouton en forme d’engrenage → « Rechercher des mises à jour… ». S’il y a une nouvelle version, l’application affiche une fenêtre avec les nouveautés. « Mettre à jour » télécharge le programme d’installation, vérifie la signature de la version et la somme de contrôle du programme d’installation, installe la nouvelle version sans rien demander et relance l’application. Les téléchargements et les paramètres sont conservés.
 - Pour une recherche automatique, cochez « Rechercher les mises à jour automatiquement » dans « Paramètres → Général ». C’est désactivé par défaut. Une fois activée, la première recherche a lieu une minute après le lancement, puis une fois par jour.
-- L’application ne contacte GitHub (`github.com` et `*.githubusercontent.com`, vers lequel les téléchargements sont redirigés : l’API GitHub n’est pas utilisée) que lorsque vous cliquez sur ce bouton ou si la case est cochée. Avant de vous demander quoi que ce soit, elle ne télécharge que le manifeste, la signature et la liste des modifications parmi les fichiers de la version (quelques Ko). Le programme d’installation n’est ni téléchargé ni installé sans votre accord.
-- Les nouveautés s’affichent dans la langue de l’application (à partir de la 0.4.0 : la version 0.3.x les affiche en russe).
+- L’application ne contacte GitHub (`github.com` et `*.githubusercontent.com`, vers lequel les téléchargements sont redirigés ; l’API GitHub n’est pas utilisée) que lorsque vous cliquez sur ce bouton ou si la case est cochée. Avant de vous demander quoi que ce soit, elle ne télécharge que le manifeste, la signature et la liste des modifications parmi les fichiers de la version (quelques Ko). Le programme d’installation n’est ni téléchargé ni installé sans votre accord.
+- Les nouveautés s’affichent dans la langue de l’application (à partir de la 0.4.0 ; la version 0.3.x les affiche en russe).
 - La version 0.1.0 ne sait pas se mettre à jour toute seule : une fois, lancez vous-même le nouveau programme d’installation par-dessus l’ancienne version (si l’application est ouverte, il proposera de la fermer). Ensuite, les mises à jour arrivent depuis l’application.
-- Lors de la première installation, Windows peut afficher « Windows a protégé votre ordinateur » (SmartScreen), car le programme d’installation n’est pas signé par un certificat d’éditeur. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Les mises à jour depuis l’application sont vérifiées par une signature de version distincte : un fichier que l’application a téléchargé elle-même n’est pas marqué par Windows comme « provenant d’Internet », donc cette fenêtre n’apparaît en général pas lors d’une mise à jour.
+- Lors de la première installation, Windows peut afficher « Windows a protégé votre ordinateur » (SmartScreen), car le programme d’installation n’est pas signé par un certificat d’éditeur. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Les mises à jour depuis l’application sont vérifiées par une signature de version distincte ; un fichier que l’application a téléchargé elle-même n’est pas marqué par Windows comme « provenant d’Internet », donc cette fenêtre n’apparaît en général pas lors d’une mise à jour.
 
 ## Langue
 
@@ -106,7 +106,7 @@ Les tests tournent sans fenêtres : `tests/conftest.py` règle `QT_QPA_PLATFORM
 
 ### Organisation du code
 
-- `torrentclient/i18n/` : les traductions. `__init__.py` garde la langue actuelle et les fonctions `t()` (texte par clé) et `tp()` (forme selon le nombre) : si une clé manque dans une langue, on prend l’anglais, puis le russe. Chaque `<code>.py` est une langue : `NAME`, `TEXTS`, `PLURALS`, `plural_index`, `NUMBERS` (séparateur décimal, unités, durée) et `FORBIDDEN` (jargon interdit sur l’écran principal). `plurals.py` contient les règles de pluriel communes. L’ordre de `LANGUAGES` est l’ordre de la liste dans les paramètres.
+- `torrentclient/i18n/` : les traductions. `__init__.py` garde la langue actuelle et les fonctions `t()` (texte par clé) et `tp()` (forme selon le nombre) ; si une clé manque dans une langue, on prend l’anglais, puis le russe. Chaque `<code>.py` est une langue : `NAME`, `TEXTS`, `PLURALS`, `plural_index`, `NUMBERS` (séparateur décimal, unités, durée) et `FORBIDDEN` (jargon interdit sur l’écran principal). `plurals.py` contient les règles de pluriel communes. L’ordre de `LANGUAGES` est l’ordre de la liste dans les paramètres.
 - `torrentclient/ui/` : l’interface. `theme.py` (thèmes, couleurs d’accentuation, taille du texte), `icons.py` et `icons/` (icônes au trait recolorées selon le thème), `wording.py` (textes des états et des indications en mots simples), `formatting.py` (tailles, vitesse et durée dans la langue actuelle), `qt_translations.py` (boutons standard de Qt dans la langue actuelle), `torrent_list.py` (modèle, filtre et dessin des cartes), `sidebar.py` (filtres à gauche), `status_bar.py` (barre d’état), `window_geometry.py` (taille, position et écran), `torrent_actions.py` (actions du menu du torrent), `widgets.py` (widgets communs).
 - Hors interface : `torrentclient/engine.py` (libtorrent), `torrentclient/disk.py` (espace libre), `torrentclient/updater.py` (mises à jour). Outils : `tools/make_icon.py` (icône), `tools/version_info.py` (propriétés de l’exe), `tools/release.py` (signature de la version et notes de modifications).
 
@@ -117,7 +117,7 @@ Les tests tournent sans fenêtres : `tests/conftest.py` règle `QT_QPA_PLATFORM
 3. Tests : ajoutez la langue dans `tests/numbers_table.py` (`SPEC`, `PERCENT`, `ETA`) et dans `NAMES`, `PLURAL_RULES` et, pour une langue en alphabet latin, `LATIN_SCRIPT` de `tests/test_i18n_catalogs.py`. Pour une écriture sans espaces entre les mots, ajoutez-la à `SUBSTRING_LANGUAGES` dans `torrentclient/ui/wording.py`.
 4. Si Inno Setup fournit un fichier de messages pour cette langue (`compiler:Languages\<Name>.isl`), ajoutez-le dans `[Languages]` et `[CustomMessages]` de `installer/TorrentClient.iss` et dans `INSTALLER_LANGUAGES` de `tests/test_build_files.py`. Sinon, le programme d’installation sera en anglais pour cette langue.
 5. Écrivez `docs/changelog/CHANGELOG.<code>.md` avec une section pour la version actuelle et `README.<code>.md`, et ajoutez la langue dans la barre des langues de chaque README (et dans `README_BAR` de `tests/test_build_files.py`).
-6. Lancez tous les tests. `build.ps1` embarque tous les dictionnaires de lui-même. Les boutons standard de Qt sont traduits si PySide6 contient `qtbase_<code>.qm` : sinon, ils restent en anglais.
+6. Lancez tous les tests. `build.ps1` embarque tous les dictionnaires de lui-même. Les boutons standard de Qt sont traduits si PySide6 contient `qtbase_<code>.qm` ; sinon, ils restent en anglais.
 
 ### Compilation
 
@@ -133,9 +133,9 @@ Seulement le dossier de l’application, sans programme d’installation :
 powershell -File build.ps1 -NoInstaller
 ```
 
-Le programme d’installation demande Inno Setup 6 (seulement pour la compilation : les utilisateurs n’en ont pas besoin). Installez-le d’une de ces façons :
+Le programme d’installation demande Inno Setup 6 (seulement pour la compilation ; les utilisateurs n’en ont pas besoin). Installez-le d’une de ces façons :
 
-- `choco install innosetup` depuis un PowerShell lancé en administrateur :
+- `choco install innosetup` depuis un PowerShell lancé en administrateur ;
 - le programme d’installation officiel de jrsoftware.org, option « Install for me only ».
 
 `build.ps1` cherche `ISCC.exe` dans `PATH`, dans `%LOCALAPPDATA%\Programs\Inno Setup 6`, dans `C:\Program Files (x86)\Inno Setup 6` et dans `C:\Program Files\Inno Setup 6`.
@@ -156,6 +156,6 @@ powershell -File build.ps1 -Release
 
 Le dépôt GitHub doit être public : avec un dépôt privé, l’application reçoit une erreur 404 et dit à tout le monde « Vous avez la dernière version ». Le script refuse de continuer si le dépôt n’est pas public, si git a des modifications non validées, si le commit actuel n’est pas envoyé sur GitHub, si `gh` n’est pas connecté, si la version `v<version>` existe déjà sur GitHub ou s’il manque la section de la version dans `CHANGELOG.md` ou dans une traduction `docs/changelog/CHANGELOG.<code>.md`. Ensuite, il construit le programme d’installation, signe le manifeste `dist\update.json` (et `dist\update.json.sig`), écrit les notes de modifications `dist\release-notes.md` (en russe, pour la 0.3.x) et `dist\release-notes.<code>.md` dans toutes les langues (l’application affiche le fichier de sa langue), le texte de la page de version `dist\release-body.md` (anglais et russe en entier, les autres langues dans des blocs repliés) et demande s’il faut publier la version (y/n). Ce n’est qu’après `y` qu’il appelle `gh release create`. Il faut GitHub CLI installé et connecté (`gh auth login`) et la clé de publication.
 
-La première fois, créez la clé avec `.venv\Scripts\python -m tools.release keygen` : sa partie publique va dans `torrentclient/update_key.py`.
+La première fois, créez la clé avec `.venv\Scripts\python -m tools.release keygen` ; sa partie publique va dans `torrentclient/update_key.py`.
 
 **Faites une sauvegarde de `%USERPROFILE%\.torrentclient-release\release.key`.** Sans ce fichier, impossible de publier une mise à jour : les applications installées n’acceptent que les mises à jour signées avec cette clé. Ne faites jamais de commit de ce fichier et ne le donnez à personne.

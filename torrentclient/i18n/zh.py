@@ -48,7 +48,7 @@ TEXTS: dict[str, str] = {
     "status.downloading": "正在下载",
     "status.seeding": "正在分享给他人",
     "status.paused": "已手动暂停",
-    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    # Готовый торрент ждёт в очереди, пока до него не дойдёт очередь раздавать.
     "status.queued_done": "轮到它时将开始分享",
     "status.queued_after": "将在“{name}”之后继续",
     "status.queued": "其他种子完成后开始",

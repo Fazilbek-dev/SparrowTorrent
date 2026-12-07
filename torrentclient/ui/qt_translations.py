@@ -11,6 +11,11 @@ from torrentclient import i18n
 _installed: dict[int, QTranslator] = {}
 
 
+def has_qt_translations(app: QCoreApplication) -> bool:
+    """Стоит ли у приложения переводчик Qt, поставленный `install_qt_translations`."""
+    return id(app) in _installed
+
+
 def remove_qt_translations(app: QCoreApplication) -> None:
     """Снимает поставленный переводчик: надписи Qt — снова английские (как в самом Qt)."""
     translator = _installed.pop(id(app), None)
