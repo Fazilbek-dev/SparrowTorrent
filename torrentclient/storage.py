@@ -115,6 +115,10 @@ class Storage:
                             p.stem, e)
         return out
 
+    def resume_tids(self) -> set[str]:
+        """tid всех `.resume`, в том числе нечитаемых."""
+        return {p.stem for p in self._resume_dir.glob("*.resume")}
+
     def mark_resume_bad(self, tid: str) -> None:
         """`<tid>.resume` → `<tid>.resume.bad`: при запуске такой файл больше не читается."""
         path = self._resume_dir / f"{tid}.resume"

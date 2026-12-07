@@ -367,6 +367,16 @@ def _top_level_paths(save_path: str, paths: list[str]) -> list[str]:
     return [str(Path(save_path) / top) for top in dict.fromkeys(tops)]
 
 
+def _dir_names(path: str) -> frozenset[str] | None:
+    """Имена в папке `path` (без учёта регистра). Папки нет — пусто; не прочитать — None."""
+    try:
+        return frozenset(n.casefold() for n in os.listdir(path))
+    except FileNotFoundError:
+        return frozenset()
+    except OSError:
+        return None
+
+
 def _remove_empty_dirs(d: Path) -> None:
     """Удаляет папку `d` и папки внутри неё снизу вверх, только пустые: os.rmdir не удаляет
     непустую папку, чужие файлы остаются. В ссылки и точки соединения не заходит и не удаляет их."""
@@ -459,8 +469,13 @@ class Engine:
         # Данные по торрентам из meta.json: {tid: {...}}; меняются через _meta_update/_meta_drop.
         self._meta: dict[str, dict] = storage.load_meta()
         # Magnet-ссылки, чьи файлы переименовываются (отдельная папка выключена): номера файлов,
-        # для которых ещё не пришёл ответ, и прежняя корневая папка на диске.
-        self._renaming: dict[str, tuple[set[int], Path]] = {}
+        # для которых ещё не пришёл ответ, и прежняя корневая папка на диске (None — она была до
+        # переименования, и убирать её нельзя).
+        self._renaming: dict[str, tuple[set[int], Path | None]] = {}
+        # Magnet-ссылки без сведений, чьи файлы будут переименованы: что лежало в папке
+        # сохранения, пока торрент не мог ничего записать, — {tid: (папка, имена или None)}.
+        # Так видно, создал ли корневую папку сам торрент (см. _apply_subfolder).
+        self._names_before: dict[str, tuple[str, frozenset[str] | None]] = {}
         # Торренты, потеснённые в очередь другим: {tid: tid потеснившего}. Имя берётся при
         # построении вида, поэтому оно всегда текущее, а для удалённого потеснившего — пустое.
         self._waiting: dict[str, str] = {}
@@ -491,6 +506,8 @@ class Engine:
                 if self._find(atp.info_hashes) is not None:
                     log.warning("Данные возобновления %s повторяют уже добавленный торрент", name)
                     continue
+                # До add_torrent: пока торрента нет в сессии, он ничего не записал.
+                before = self._names_without_metadata(_tid(atp.info_hashes), atp)
                 h = self._ses.add_torrent(atp)
             # Не только RuntimeError: сбой внутри имени ключа оставляет bencode правильным,
             # и тогда add_torrent бросает KeyError (например, «save_path must be set»).
@@ -505,6 +522,8 @@ class Engine:
             tid = _tid(atp.info_hashes)
             self._handles[tid] = h
             restored.append(tid)
+            if before is not None:
+                self._names_before[tid] = before
         # Пока торрент проверяет данные возобновления, он показывался бы как «Проверка» с 0 %.
         deadline = time.monotonic() + RESTORE_WAIT
         pending = list(restored)
@@ -524,6 +543,14 @@ class Engine:
             # Сведения есть, а выбор не применён (закрылась сразу после их прихода): применяется
             # сейчас. Правило считается от исходных путей торрента, повтор ничего не портит.
             self._apply_subfolder(tid)
+        # Записи торрентов, которых больше нет (данные повреждены, файл удалён), ни к чему: при
+        # повторном добавлении они применились бы к новой копии. Нечитаемый сейчас `.resume`
+        # прочитается при следующем запуске — его запись остаётся.
+        stale = set(self._meta) - set(restored) - self._storage.resume_tids()
+        if stale:
+            for tid in stale:
+                del self._meta[tid]
+            self._save_meta()
         # Порядок очереди из данных возобновления не восстанавливается: он задаётся приоритетами.
         self._reorder()
 
@@ -560,8 +587,12 @@ class Engine:
                    subfolder: bool = True, priority: Priority = "normal") -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
-        return self._add(atp, atp.info_hashes, save_path, start, priority,
-                         {"subfolder": subfolder, "subfolder_applied": False})
+        before = _dir_names(save_path)
+        tid = self._add(atp, atp.info_hashes, save_path, start, priority,
+                        {"subfolder": subfolder, "subfolder_applied": False})
+        if not subfolder:
+            self._names_before[tid] = (save_path, before)
+        return tid
 
     def _add(self, atp, ih, save_path: str, start: bool, priority: Priority,
              meta: dict | None = None) -> str:
@@ -586,8 +617,12 @@ class Engine:
         values = dict(meta or {})
         if priority != "normal":
             values["priority"] = priority
-        if values:
-            self._meta_update(tid, **values)
+        # Запись заменяется целиком: то, что осталось от прежней копии торрента (приоритет,
+        # отдельная папка), к новой не относится.
+        if self._meta.pop(tid, None) is not None or values:
+            if values:
+                self._meta[tid] = values
+            self._save_meta()
         # Новый торрент стоит в конце очереди; высокий или обычный встаёт перед низкими. Обычный
         # без низких уже на своём месте: при добавлении пачки очередь не перебирается каждый раз.
         if priority != "normal" or any(self._priority(t) == "low" for t in self._handles):
@@ -703,6 +738,15 @@ class Engine:
         except OSError:
             log.exception("Не удалось записать meta.json")
 
+    def _names_without_metadata(self, tid: str, atp) -> tuple[str, frozenset[str] | None] | None:
+        """Для magnet-ссылки без сведений, чьи файлы будут переименованы (отдельная папка
+        выключена), — папка сохранения и что в ней лежит; для остальных — None."""
+        m = self._meta.get(tid)
+        if (atp.ti is not None or m is None or m.get("subfolder") is not False
+                or m.get("subfolder_applied")):
+            return None
+        return atp.save_path, _dir_names(atp.save_path)
+
     def _apply_subfolder(self, tid: str) -> None:
         """Применяет к magnet-ссылке выбор «отдельная папка», если сведения уже есть,
         а выбор ещё не применён. После этого ставит `subfolder_applied`."""
@@ -717,9 +761,20 @@ class Engine:
         renames = _subfolder_renames(layout, bool(m["subfolder"]))
         if renames and not m["subfolder"]:
             # Куски, записанные до переименования, лежали в корневой папке торрента: когда все
-            # файлы перенесены, она убирается, если пуста (см. _renamed).
-            root = Path(layout.file_path(next(iter(renames)))).parts[0]
-            self._renaming[tid] = (set(renames), Path(h.status().save_path) / root)
+            # файлы перенесены, она убирается, если пуста (см. _renamed). Папка, которая была
+            # до прихода сведений, может быть папкой пользователя: её не трогаем, даже пустую.
+            # Смотрим на папку сохранения до сведений, а не сейчас: куски могли записаться ещё
+            # до этого вызова. Не знаем, что там было, — папку, которая уже есть, не трогаем.
+            top = Path(layout.file_path(next(iter(renames)))).parts[0]
+            save_path = h.status().save_path
+            root = Path(save_path) / top
+            folder, names = self._names_before.get(tid, (None, None))
+            if folder == save_path and names is not None:
+                existed = top.casefold() in names
+            else:
+                existed = root.exists()
+            self._renaming[tid] = (set(renames), None if existed else root)
+        self._names_before.pop(tid, None)
         # Асинхронно: уже записанные куски libtorrent переносит сам.
         for i, new_path in renames.items():
             h.rename_file(i, new_path)
@@ -735,7 +790,8 @@ class Engine:
         left.discard(index)
         if not left:
             del self._renaming[tid]
-            _remove_empty_dirs(root)
+            if root is not None:
+                _remove_empty_dirs(root)
 
     # --- приоритет торрента и очередь ---
 
@@ -882,6 +938,7 @@ class Engine:
         self._flushing.discard(tid)
         self._pending_prio.pop(tid, None)
         self._renaming.pop(tid, None)
+        self._names_before.pop(tid, None)
         self._errored.discard(tid)
         self._saving.pop(tid, None)
         # Ждавшие этот торрент больше никого не ждут: карточка покажет общий текст очереди.

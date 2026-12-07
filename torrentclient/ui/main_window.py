@@ -180,6 +180,8 @@ class MainWindow(QMainWindow):
         # Панель подробностей можно свернуть разделителем, список — нет.
         self.splitter.setCollapsible(0, False)
         self.splitter.setCollapsible(1, True)
+        # Раскрытая снова панель обновляется сразу, не дожидаясь таймера.
+        self.splitter.splitterMoved.connect(lambda *_: self._tick_details())
         body.addWidget(self.splitter, 1)
         root.addLayout(body, 1)
         self.setCentralWidget(central)
@@ -478,7 +480,7 @@ class MainWindow(QMainWindow):
         self.model.update(self._engine.torrents())
         self.sidebar.set_counts(self.proxy.counts())
         self._update_stack()
-        self._refresh_details()
+        self._tick_details()
         self._refresh_status()
 
     def _on_events(self, events: list[Event]) -> None:
@@ -488,6 +490,16 @@ class MainWindow(QMainWindow):
             self.remove_flow.on_event(ev)
             if isinstance(ev, TorrentFinished):
                 self.tray.notify_finished(ev.name)
+
+    def _details_shown(self) -> bool:
+        """Панель подробностей видна: окно не скрыто и разделитель её не свернул."""
+        return self.details.isVisible() and self.splitter.sizes()[1] > 0
+
+    def _tick_details(self) -> None:
+        """Ежесекундное обновление панели — только пока её видно (выбор другого торрента
+        обновляет её всегда, см. _refresh_details)."""
+        if self._details_shown():
+            self._refresh_details()
 
     def _refresh_details(self) -> None:
         row = self._details_row()

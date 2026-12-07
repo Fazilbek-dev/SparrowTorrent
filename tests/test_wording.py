@@ -1,4 +1,5 @@
 """Тексты состояний торрентов (простые слова, без жаргона)."""
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -51,6 +52,7 @@ from torrentclient.ui.wording import (
     TRACKER_COLUMNS,
     added_text,
     can_relocate,
+    display_state,
     error_text,
     files_summary,
     forbidden_words,
@@ -104,6 +106,20 @@ def test_status_line_queued():
     assert status_line(make(state="queued"), False) == "Начнётся, когда закончатся другие"
     v = make(state="queued", waiting_for="Другой")
     assert status_line(v, False) == "Продолжит после „Другой“"
+
+
+def test_finished_torrent_waiting_in_queue_reads_as_finished():
+    # Готовый торрент, которого очередь не пускает раздавать, — не «не начатый».
+    done = make(state="queued", progress=1.0, waiting_for="Другой")
+    assert status_line(done, False) == "Раздача начнётся, когда освободится место"
+    assert status_line(replace(done, waiting_for=""), False) == (
+        "Раздача начнётся, когда освободится место")
+    assert display_state(done) == "seeding"
+    assert STATE_LABEL[display_state(done)] == "Готово"
+    assert display_state(make(state="queued", progress=0.5)) == "queued"
+    for state in STATES:
+        if state != "queued":
+            assert display_state(make(state=state, progress=1.0)) == state
 
 
 def test_status_line_error_uses_error_text():
@@ -198,9 +214,10 @@ def _texts():
             for stalled in (False, True):
                 for seeds in (0, 3):
                     for waiting in ("", "Имя"):
-                        v = make(state=state, error_kind=kind, seeds=seeds,
-                                 peers=seeds, waiting_for=waiting, error="x")
-                        out.append(status_line(v, stalled))
+                        for progress in (0.632, 1.0):
+                            v = make(state=state, error_kind=kind, seeds=seeds, peers=seeds,
+                                     waiting_for=waiting, error="x", progress=progress)
+                            out.append(status_line(v, stalled))
         for progress, total in ((0.0, 0), (0.5, 1000), (1.0, 5000)):
             out.append(size_line(make(state=state, progress=progress, total_size=total)))
     out += [people(n) for n in (0, 1, 2, 5, 21)]

@@ -9,6 +9,7 @@ from conftest import make_payload, wait_until
 
 import torrentclient.engine as engine_mod
 from torrentclient.engine import MetadataReceived, TorrentFinished, TorrentRemoved
+from torrentclient.storage import Storage
 
 MAGNET_HASH = "c" * 40
 
@@ -252,3 +253,46 @@ def test_parseable_but_invalid_resume_is_skipped_and_renamed(make_engine, tmp_pa
     assert [v.tid for v in e2.torrents()] == [good]
     assert not path.exists()
     assert (tmp_path / "data" / "resume" / f"{broken}.resume.bad").exists()
+
+
+def test_readd_replaces_leftover_meta_entry(make_engine, tmp_path, payload):
+    # Запись в meta.json, оставшаяся от прежней копии торрента, не применяется к новой.
+    e = make_engine("data")
+    tid = str(lt.load_torrent_buffer(Path(payload.torrent).read_bytes()).ti.info_hashes().v1)
+    e._meta[tid] = {"priority": "high", "subfolder": False}
+    assert e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False) == tid
+    assert _view(e, tid).priority == "normal"
+    assert tid not in Storage(tmp_path / "data").load_meta()
+
+    uri = f"magnet:?xt=urn:btih:{MAGNET_HASH}&dn=x"
+    e._meta[MAGNET_HASH] = {"priority": "low", "subfolder": True, "subfolder_applied": True}
+    e.add_magnet(uri, str(tmp_path / "dl"), subfolder=False)
+    assert Storage(tmp_path / "data").load_meta()[MAGNET_HASH] == {
+        "subfolder": False, "subfolder_applied": False}
+    assert _view(e, MAGNET_HASH).priority == "normal"
+
+
+def test_restore_drops_meta_of_torrents_that_did_not_load(make_engine, tmp_path, monkeypatch):
+    e = make_engine("data")
+    tid = e.add_magnet(f"magnet:?xt=urn:btih:{MAGNET_HASH}&dn=x", str(tmp_path / "dl"),
+                       priority="high")
+    busy = e.add_magnet(f"magnet:?xt=urn:btih:{'e' * 40}&dn=y", str(tmp_path / "dl"),
+                        priority="low")
+    bad = e.add_magnet(f"magnet:?xt=urn:btih:{'f' * 40}&dn=z", str(tmp_path / "dl"),
+                       priority="high")
+    e.shutdown()
+    storage = Storage(tmp_path / "data")
+    gone = "d" * 40
+    storage.save_meta(storage.load_meta() | {gone: {"priority": "low"}})
+    (tmp_path / "data" / "resume" / f"{bad}.resume").write_bytes(b"not bencode")
+    # `.resume` занят и не прочитался: прочитается в следующий раз, запись нужна.
+    load = Storage.load_all_resume
+    monkeypatch.setattr(Storage, "load_all_resume",
+                        lambda self: [(n, d) for n, d in load(self) if n != busy])
+
+    e2 = make_engine("data")
+    assert [v.tid for v in e2.torrents()] == [tid]
+    meta = Storage(tmp_path / "data").load_meta()
+    assert gone not in meta and bad not in meta
+    assert meta[tid]["priority"] == "high"
+    assert meta[busy]["priority"] == "low"

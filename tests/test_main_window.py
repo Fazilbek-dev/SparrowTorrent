@@ -841,6 +841,87 @@ def test_double_click_opens_folder_only_when_finished(qtbot, window, engine, pay
     assert opened.calls == [(str(payload.parent / "Сериал S01"),)]
 
 
+def test_finished_torrent_waiting_in_queue_is_finished():
+    base = TorrentView(tid="t", name="t", total_size=1000, progress=1.0, state="queued",
+                       down_rate=0, up_rate=0, seeds=0, peers=0, seeds_total=0, peers_total=0,
+                       eta=None, ratio=0.0, added=0, save_path="C:/dl", error="")
+    assert torrent_actions.is_finished(base)
+    assert not torrent_actions.is_finished(replace(base, progress=0.5))
+
+
+def test_double_click_on_finished_waiting_torrent_opens_folder(qtbot, window, engine, payload,
+                                                               tmp_path, monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    view = window.model.view_at(0)
+    monkeypatch.setattr(window.torrent_actions, "_view_of",
+                        lambda t: replace(view, state="queued", progress=1.0))
+    opened = Recorder()
+    monkeypatch.setattr(main_window.os, "startfile", opened)
+    window.torrent_list.activated_tid.emit(tid)
+    assert len(opened.calls) == 1
+
+
+def test_open_folder_never_launches_a_file(qtbot, window, engine, payload, tmp_path,
+                                           monkeypatch):
+    # На месте папки торрента лежит файл: открывается папка сохранения, а не файл.
+    dl = tmp_path / "dl"
+    dl.mkdir()
+    tid = engine.add_torrent_file(payload.torrent, str(dl), start=False)
+    (dl / "Сериал S01").write_text("x")
+    assert engine.content_path(tid) == str(dl / "Сериал S01")
+    _tick(qtbot, window)
+    opened = Recorder()
+    monkeypatch.setattr(main_window.os, "startfile", opened)
+    window.torrent_list.open_folder_requested.emit(tid)
+    assert opened.calls == [(str(dl),)]
+
+
+def test_card_resume_button_retries_errored_torrent(qtbot, window, engine, payload, tmp_path,
+                                                    monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    view = window.model.view_at(0)
+    monkeypatch.setattr(window.torrent_actions, "_view_of",
+                        lambda t: replace(view, state="error", error_kind="disk_full"))
+    resumed, paused = Recorder(), Recorder()
+    monkeypatch.setattr(engine, "resume", resumed)
+    monkeypatch.setattr(engine, "pause", paused)
+    window.torrent_list.toggle_requested.emit(tid)
+    assert resumed.calls == [([tid],)] and paused.calls == []
+
+
+def test_hidden_details_panel_is_not_refreshed(qtbot, window, engine, payload, tmp_path,
+                                               monkeypatch):
+    engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    window.show()
+    qtbot.waitExposed(window)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    window.timer.stop()
+    # Панель показана вместе с первым торрентом; разделитель отдаёт ей место после раскладки.
+    qtbot.waitUntil(lambda: window.splitter.sizes()[1] > 0, timeout=3000)
+    refreshed = Recorder()
+    monkeypatch.setattr(window.details, "set_torrent", refreshed)
+    window._tick()
+    assert len(refreshed.calls) == 1
+    # Панель свёрнута разделителем.
+    total = sum(window.splitter.sizes())
+    window.splitter.setSizes([total, 0])
+    assert window.splitter.sizes()[1] == 0
+    window._tick()
+    assert len(refreshed.calls) == 1
+    # Снова видна — обновляется.
+    window.splitter.setSizes([total - 190, 190])
+    window._tick()
+    assert len(refreshed.calls) >= 2
+    # Окно скрыто (в трее).
+    count = len(refreshed.calls)
+    window.hide()
+    window._tick()
+    assert len(refreshed.calls) == count
+
+
 @pytest.fixture
 def relocate_dialogs(window, monkeypatch):
     """Подменяет пояснение перед выбором папки и сам выбор папки."""

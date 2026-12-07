@@ -159,6 +159,42 @@ def test_counts_filters_and_search(qtmodeltester):
     qtmodeltester.check(proxy)
 
 
+def test_finished_torrent_waiting_in_queue_counts_as_seeding(qtmodeltester):
+    # Готовый, но не раздающийся из-за очереди — «Раздаются», а не «В очереди».
+    views = [_view("qd", state="queued", progress=1.0), _view("qu", state="queued"),
+             _view("sd", state="seeding", progress=1.0)]
+    _, proxy = _proxy(views)
+    counts = proxy.counts()
+    assert (counts["seeding"], counts["queued"]) == (2, 1)
+    proxy.set_filter("seeding")
+    assert sorted(_tids(proxy)) == ["qd", "sd"]
+    proxy.set_filter("queued")
+    assert _tids(proxy) == ["qu"]
+    qtmodeltester.check(proxy)
+
+
+def test_finished_torrent_waiting_in_queue_has_ready_chip(qtbot, monkeypatch):
+    chips, tones = [], []
+    chip, tone = CardDelegate._chip, CardDelegate._tone
+
+    def record_chip(self, painter, right, cy, text, m, color, fill, border):
+        chips.append((text, color, fill.name() if fill is not None else None))
+        return chip(self, painter, right, cy, text, m, color, fill, border)
+
+    def record_tone(self, p, state):
+        tones.append(state)
+        return tone(self, p, state)
+
+    monkeypatch.setattr(CardDelegate, "_chip", record_chip)
+    monkeypatch.setattr(CardDelegate, "_tone", record_tone)
+    view, _ = _shown_view(qtbot, [_view("qd", state="queued", progress=1.0)])
+    view.grab()
+    from torrentclient.ui.theme import theme_manager
+    text, fill = state_chip_colors(theme_manager().palette(), "seeding")
+    assert chips and set(chips) == {("Готово", text, fill)}
+    assert tones and set(tones) == {"seeding"}
+
+
 def test_search_casefold_and_transliteration():
     _, proxy = _proxy([_view("u", name="Ubuntu 24.04"), _view("s", name="Сериал ФИЛЬМ"),
                        _view("d", name="Debian")])
@@ -283,6 +319,37 @@ def test_click_on_toggle_emits_and_keeps_selection(qtbot):
         qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rects["more"].center())
     assert blocker.args[0] == "a"
     assert [i.row() for i in view.selectionModel().selectedRows()] == before
+
+
+def test_error_card_has_resume_button(qtbot, monkeypatch):
+    # Ошибку, которую не исправить выбором папки (нет места и т. п.), можно повторить ▶.
+    delegate = CardDelegate()
+    rect = QRect(0, 0, 1000, 88)
+    for kind in ("disk_full", "other", "no_access"):
+        err = _view("e", state="error", error_kind=kind)
+        assert {"toggle", "more"} <= set(delegate.button_rects(rect, err, True))
+        assert "folder" not in delegate.button_rects(rect, err, True)
+        assert delegate.button_tip("toggle", err) == ACTION_LABEL["resume"]
+    err = _view("e", state="error", error_kind="disk_full")
+    view, proxy = _shown_view(qtbot, [err])
+    idx = proxy.index(0, 0)
+    rects = view.itemDelegate().button_rects(view.visualRect(idx), err, True)
+    with qtbot.waitSignal(view.toggle_requested, timeout=1000) as blocker:
+        qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rects["toggle"].center())
+    assert blocker.args == ["e"]
+    # Рисуется ▶, как у остановленного.
+    from torrentclient.ui import torrent_list
+    names = []
+    pixmap = torrent_list.icons.pixmap
+
+    def record(name, *args, **kw):
+        names.append(name)
+        return pixmap(name, *args, **kw)
+
+    view.selectionModel().select(idx, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+    monkeypatch.setattr(torrent_list.icons, "pixmap", record)
+    view.grab()
+    assert "play" in names and "pause" not in names
 
 
 def test_click_on_card_selects_and_double_click_activates(qtbot):

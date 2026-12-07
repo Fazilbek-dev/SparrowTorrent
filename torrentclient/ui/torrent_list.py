@@ -47,6 +47,7 @@ from torrentclient.ui.wording import (
     RELOCATE_BUTTON,
     STATE_LABEL,
     can_relocate,
+    display_state,
     error_text,
     remaining,
     size_line,
@@ -59,7 +60,8 @@ STALLED_ROLE = Qt.ItemDataRole.UserRole + 2
 # Скорость 0 при скачивании дольше этого — «Ждём участников…».
 STALL_SECONDS = 30.0
 
-# Фильтры слева: ключ — какие состояния показывать (None — все).
+# Фильтры слева: ключ — какие состояния показывать (None — все). Состояние — как его видит
+# пользователь (`display_state`): готовый торрент в очереди — среди раздающихся.
 FILTERS: dict[str, frozenset[str] | None] = {
     "all": None,
     "downloading": frozenset({"downloading", "metadata", "checking"}),
@@ -239,13 +241,14 @@ class TorrentProxy(QSortFilterProxyModel):
         """Сколько торрентов в каждом фильтре — по всей модели, без учёта поиска."""
         src = self.sourceModel()
         views = src.views() if src is not None else []
-        return {key: len(views) if states is None else sum(v.state in states for v in views)
+        shown = [display_state(v) for v in views]
+        return {key: len(shown) if states is None else sum(s in states for s in shown)
                 for key, states in FILTERS.items()}
 
     def filterAcceptsRow(self, source_row: int, source_parent) -> bool:
         v = self.sourceModel().view_at(source_row)
         states = FILTERS[self._filter]
-        if states is not None and v.state not in states:
+        if states is not None and display_state(v) not in states:
             return False
         if not self._search:
             return True
@@ -273,7 +276,6 @@ _STATE_TONE = {
     "checking": "queue",
     "error": "bad",
 }
-_PAUSABLE = {"downloading", "seeding", "queued", "metadata", "checking"}
 # Метадата ещё не пришла — неподвижная полоса на эту долю.
 _INDETERMINATE = 0.38
 # Прозрачность фона метки состояния и рамки метки приоритета (`#…18` и `#…55` макета).
@@ -368,6 +370,11 @@ def _has_error_row(v: TorrentView) -> bool:
     return v.state == "error" and can_relocate(v)
 
 
+def _resumes(v: TorrentView) -> bool:
+    """Быстрая кнопка toggle — ▶ «Продолжить» (а не «Пауза»)."""
+    return v.state in ("paused", "error")
+
+
 def speed_segments(v: TorrentView) -> list[tuple[str, str]]:
     """Правая часть нижней строки по кусочкам: (текст, вид) — вид down, bits, time или up."""
     if v.state == "downloading":
@@ -447,9 +454,9 @@ class CardDelegate(QStyledItemDelegate):
     # --- Где что лежит ---
 
     def _quick_keys(self, v: TorrentView) -> list[str]:
-        keys = []
-        if v.state in _PAUSABLE or v.state == "paused":
-            keys.append("toggle")
+        # «Пауза» или ▶ «Продолжить» есть всегда; у ошибки ▶ снимает её и пробует снова (как
+        # кнопка панели), даже если выбрать другую папку нельзя (нет места и т. п.).
+        keys = ["toggle"]
         if v.state not in ("metadata", "error"):
             keys.append("folder")
         keys.append("more")
@@ -573,8 +580,9 @@ class CardDelegate(QStyledItemDelegate):
             text, base = priority_chip_colors(p, v.priority)
             right = self._chip(painter, right, cy, PRIORITY_LABEL[v.priority], m, text, None,
                                _qcolor(base, _CHIP_BORDER)) - m.s(6)
-        text, fill = state_chip_colors(p, v.state)
-        return self._chip(painter, right, cy, STATE_LABEL[v.state], m, text, QColor(fill), None)
+        state = display_state(v)
+        text, fill = state_chip_colors(p, state)
+        return self._chip(painter, right, cy, STATE_LABEL[state], m, text, QColor(fill), None)
 
     def _paint_title(self, painter: QPainter, rect: QRect, v: TorrentView, p: Palette,
                      m: _Metrics, chips_left: int) -> None:
@@ -587,7 +595,7 @@ class CardDelegate(QStyledItemDelegate):
 
     def _paint_buttons(self, painter: QPainter, v: TorrentView, p: Palette, m: _Metrics,
                        buttons: dict[str, QRect], mouse: QPoint | None) -> None:
-        names = {"toggle": "play" if v.state == "paused" else "pause", "folder": "folder",
+        names = {"toggle": "play" if _resumes(v) else "pause", "folder": "folder",
                  "more": "more"}
         size = m.s(14)
         for key, r in buttons.items():
@@ -619,7 +627,7 @@ class CardDelegate(QStyledItemDelegate):
         if v.state == "metadata":
             fraction, color = _INDETERMINATE, p.queue
         else:
-            fraction, color = max(0.0, min(1.0, v.progress)), self._tone(p, v.state)
+            fraction, color = max(0.0, min(1.0, v.progress)), self._tone(p, display_state(v))
         if fraction <= 0:
             return
         fill = QRectF(bar)
@@ -675,7 +683,7 @@ class CardDelegate(QStyledItemDelegate):
 
     def button_tip(self, key: str, v: TorrentView) -> str | None:
         if key == "toggle":
-            return ACTION_LABEL["resume" if v.state == "paused" else "pause"]
+            return ACTION_LABEL["resume" if _resumes(v) else "pause"]
         return ACTION_LABEL.get(key)
 
 

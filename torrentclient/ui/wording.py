@@ -25,6 +25,9 @@ STATE_LABEL: dict[State, str] = {
     "error": "Ошибка",
 }
 
+# Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+QUEUED_DONE = "Раздача начнётся, когда освободится место"
+
 RELOCATE_NOTE = (
     "Скачанное в старой папке недоступно. Выберите новую папку: если вы перенесли туда "
     "файлы, они найдутся, иначе скачивание начнётся заново."
@@ -282,6 +285,14 @@ def can_relocate(v: TorrentView) -> bool:
     return v.error_kind in ("no_access", "not_found")
 
 
+def display_state(v: TorrentView) -> State:
+    """Состояние, каким его видит пользователь (метка, фильтр, двойной щелчок). Готовый
+    торрент, которого очередь пока не пускает раздавать, — «Готово», а не «В очереди»."""
+    if v.state == "queued" and v.progress >= 1:
+        return "seeding"
+    return v.state
+
+
 def status_line(v: TorrentView, stalled: bool) -> str:
     if v.state == "metadata":
         return "Получаем сведения о торренте…"
@@ -298,6 +309,8 @@ def status_line(v: TorrentView, stalled: bool) -> str:
     if v.state == "paused":
         return "Остановлено вручную"
     if v.state == "queued":
+        if display_state(v) == "seeding":
+            return QUEUED_DONE
         if v.waiting_for:
             return f"Продолжит после „{v.waiting_for}“"
         return "Начнётся, когда закончатся другие"

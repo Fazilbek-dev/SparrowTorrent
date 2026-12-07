@@ -24,6 +24,7 @@ from torrentclient.ui.wording import (
     RELOCATE_CANCEL,
     RELOCATE_CHOOSE,
     RELOCATE_NOTE,
+    display_state,
 )
 
 PRIORITIES = ("high", "normal", "low")
@@ -31,9 +32,10 @@ MENU_ICON_PX = 16
 
 
 def is_finished(v: TorrentView) -> bool:
-    """Готов: раздаётся или скачан целиком и остановлен."""
-    return v.state == "seeding" or (v.state == "paused" and v.total_size > 0
-                                    and v.progress >= 1)
+    """Готов: раздаётся (или ждёт в очереди, чтобы раздавать) либо скачан целиком и
+    остановлен."""
+    return display_state(v) == "seeding" or (v.state == "paused" and v.total_size > 0
+                                              and v.progress >= 1)
 
 
 def wants_resume(views: list[TorrentView]) -> bool:
@@ -156,7 +158,8 @@ class TorrentActions(QObject):
         if path is None:
             return
         v = self._view_of(tid)
-        if (v is not None and path != v.save_path and not os.path.exists(path)
+        # Не папка (её ещё нет или на её месте файл) — папка сохранения: файл не запускается.
+        if (v is not None and path != v.save_path and not os.path.isdir(path)
                 and os.path.isdir(v.save_path)):
             path = v.save_path
         try:

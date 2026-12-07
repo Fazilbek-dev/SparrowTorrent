@@ -129,13 +129,18 @@ def test_magnet_subfolder_applied_after_restart(make_engine, tmp_path, payload):
     tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
     assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
                                                            "subfolder_applied": False}
-    # Корневая папка торрента, будто в неё успели записаться куски до переименования.
     old = dl / "Сериал S01"
-    (old / "пустая").mkdir(parents=True)
-
     seed = make_engine("seed")
     seed.add_torrent_file(payload.torrent, str(payload.parent))
     leech = make_engine("leech")
+    apply = leech._apply_subfolder
+
+    def apply_then_write(t):
+        # Корневая папка торрента, будто в неё успели записаться куски до переименования.
+        apply(t)
+        (old / "пустая").mkdir(parents=True, exist_ok=True)
+
+    leech._apply_subfolder = apply_then_write
     events = _download(seed, leech, tid)
     assert MetadataReceived(tid) in events
     assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
@@ -169,6 +174,26 @@ def test_former_root_with_foreign_file_is_kept(make_engine, tmp_path, payload):
     wait_until(lambda: leech._renaming == {}, leech)
     assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
     assert (old / "чужой.txt").read_text() == "x"
+
+
+@pytest.mark.parametrize("restart", [False, True])
+def test_own_folder_named_like_torrent_root_is_kept(make_engine, tmp_path, payload, restart):
+    # Пустые папки, которые были у пользователя до прихода сведений, программа не трогает.
+    dl = tmp_path / "dl"
+    old = dl / "Сериал S01"
+    (old / "пустая").mkdir(parents=True)
+    if restart:
+        tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
+        leech = make_engine("leech")
+    else:
+        leech = make_engine("leech")
+        tid = leech.add_magnet(_magnet(payload.torrent), str(dl), subfolder=False)
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    _download(seed, leech, tid)
+    wait_until(lambda: leech._renaming == {}, leech)
+    assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
+    assert (old / "пустая").is_dir()
 
 
 def test_subfolder_reapplied_when_metadata_was_not_saved(make_engine, tmp_path, payload):
