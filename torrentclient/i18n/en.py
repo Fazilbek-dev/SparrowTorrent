@@ -101,7 +101,7 @@ TEXTS: dict[str, str] = {
     "filter.queued": "Queued",
     "filter.error": "Errors",
     "sidebar.title": "Torrents",
-    "sidebar.speed_now": "Speed now",
+    "sidebar.speed_now": "Current speed",
     "sidebar.speed_in": "down",
     "sidebar.speed_out": "up",
 
@@ -174,7 +174,7 @@ TEXTS: dict[str, str] = {
     "details.column.have": "They have",
     "details.added": "Added: {date}",
     "details.added_unknown": "Added: —",
-    "details.ratio": "Uploaded: {ratio} of downloaded",
+    "details.ratio": "Uploaded: {ratio} the downloaded amount",
     # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
     # строки не попадают.
     "details.ratio_hint": "Only matters on private trackers",
@@ -229,7 +229,7 @@ TEXTS: dict[str, str] = {
     "settings.max_down": "Download at once",
     "settings.max_seed": "Share at once",
     "settings.max_total": "Active in total",
-    "settings.queue_hint": ("The rest wait as “Queued” and start by themselves when another "
+    "settings.queue_hint": ("The rest wait in “Queued” and start automatically when another "
                             "one finishes"),
     # «Внешний вид».
     "settings.language": "Language",

@@ -2,7 +2,7 @@
 
 # Sparrow Torrent
 
-Windows 10/11 (x64) için Python, libtorrent ve PySide6 ile yazılmış basit bir BitTorrent istemcisi. Uygulama 11 dil konuşur. Yönetici izni gerektirmez ve yalnızca `%APPDATA%\TorrentClient\` klasörüne ve `HKCU` altına yazar.
+Windows 10/11 (x64) için Python, libtorrent ve PySide6 ile yazılmış basit bir BitTorrent istemcisi. Uygulama 11 dilde kullanılabilir. Yönetici izni gerektirmez ve yalnızca `%APPDATA%\TorrentClient\` klasörüne ve `HKCU` altına yazar.
 
 **Ad hakkında.** 0.4.0 sürümünden önce uygulamanın adı “Vorobey” idi (Rusçada “serçe”). Dosyalar, klasörler, `TorrentClient.exe` ve kurulum programı hâlâ `TorrentClient` adını taşır: böylece eski sürümlerden yapılan güncellemeler eskisinin üzerine kurulur, indirmeleriniz ve ayarlarınız korunur.
 

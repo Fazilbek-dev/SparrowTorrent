@@ -50,8 +50,8 @@ TEXTS: dict[str, str] = {
     "status.seeding": "Раздаётся другим",
     "status.paused": "Остановлено вручную",
     # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
-    "status.queued_done": "Раздача начнётся, когда освободится место",
-    "status.queued_after": "Продолжит после „{name}“",
+    "status.queued_done": "Раздача начнётся, когда подойдёт очередь",
+    "status.queued_after": "Продолжит после «{name}»",
     "status.queued": "Начнётся, когда закончатся другие",
     "size.of": "{done} из {total}",
     "status.remaining": "Осталось {eta}",
@@ -95,7 +95,7 @@ TEXTS: dict[str, str] = {
     "priority.mixed": "Разный",
     "priority.hint.high": "Высокий — начнёт качаться сразу, остальные подождут",
     "priority.hint.normal": "Обычный — в порядке очереди",
-    "priority.hint.low": "Низкий — начнёт, когда освободится место",
+    "priority.hint.low": "Низкий — начнёт, когда закончится другая загрузка",
 
     # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
     "filter.all": "Все",
@@ -222,7 +222,7 @@ TEXTS: dict[str, str] = {
     "settings.subfolder_hint": "Можно поменять для каждого торрента при добавлении",
     "settings.tray": "Крестик сворачивает в трей",
     "settings.tray_hint": "Закачки продолжатся; выйти можно из меню значка у часов",
-    "settings.assoc": "Открывать .torrent и magnet этой программой",
+    "settings.assoc": "Открывать файлы .torrent и magnet-ссылки этой программой",
     "settings.updates": "Проверять обновления автоматически",
     "settings.updates_hint": "Раз в день; обновление ставится только после вашего согласия",
     # «Скорость».
@@ -234,7 +234,7 @@ TEXTS: dict[str, str] = {
     "settings.max_down": "Одновременно качать",
     "settings.max_seed": "Одновременно раздавать",
     "settings.max_total": "Всего активных",
-    "settings.queue_hint": "Остальные ждут «В очереди» и начнут сами, когда освободится место",
+    "settings.queue_hint": "Остальные ждут «В очереди» и начнут сами, когда закончится другая загрузка",
     # «Внешний вид».
     "settings.language": "Язык",
     # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
@@ -254,7 +254,7 @@ TEXTS: dict[str, str] = {
     "settings.appearance_hint": "Изменения видны сразу; «Отмена» вернёт прежний вид",
     # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
     "settings.port": "Порт",
-    "settings.port_placeholder": "выберется автоматически",
+    "settings.port_placeholder": "выбирается автоматически",
     "settings.port_hint": "0 — выбрать автоматически",
     "settings.port_error": "Порт: 0 или число от {low} до {high}",
     "settings.encryption": "Шифрование",

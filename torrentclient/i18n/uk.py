@@ -90,7 +90,7 @@ TEXTS: dict[str, str] = {
     "priority.low": "Низький",
     "priority.skip": "Не завантажувати",
     # Приоритет папки, у файлов которой приоритеты разные.
-    "priority.mixed": "Різний",
+    "priority.mixed": "Змішаний",
     "priority.hint.high": "Високий — почне завантажуватися одразу, решта зачекає",
     "priority.hint.normal": "Звичайний — у порядку черги",
     "priority.hint.low": "Низький — почне, коли звільниться місце",
@@ -123,7 +123,7 @@ TEXTS: dict[str, str] = {
     "main.settings_save_failed": "Не вдалося зберегти параметри на диск.",
     "main.open_failed": "Не вдалося відкрити торент: {error}",
     "main.already_added": "Цей торент уже є в списку",
-    "main.file_filter": "Торент-файли (*.torrent)",
+    "main.file_filter": "Файли торентів (*.torrent)",
     # Окно «Добавить magnet-ссылку».
     "magnet.title": "Додати magnet-посилання",
     "magnet.label": "Magnet-посилання:",
@@ -168,7 +168,7 @@ TEXTS: dict[str, str] = {
     "details.column.done": "Готово",
     "details.column.priority": "Пріоритет",
     "details.location": "Розташування",
-    "details.advanced": "Для досвідчених",
+    "details.advanced": "Додатково",
     "details.copy": "Копіювати",
     "details.peers": "Учасники",
     "details.column.address": "Адреса",
@@ -212,7 +212,7 @@ TEXTS: dict[str, str] = {
     "settings.section.general": "Основні",
     "settings.section.speed": "Швидкість",
     "settings.section.appearance": "Вигляд",
-    "settings.section.expert": "Для досвідчених",
+    "settings.section.expert": "Додатково",
     "settings.save": "Зберегти",
     # «Основные».
     "settings.dir": "Папка для завантажень",
@@ -276,23 +276,23 @@ TEXTS: dict[str, str] = {
     "assoc.file_type": "Торент-файл ({app})",
 
     # Удаление торрентов.
-    "remove.checkbox": "Видалити завантажені файли (у Кошик)",
+    "remove.checkbox": "Видалити завантажені файли (до Кошика)",
     "remove.no_bin": "На цьому диску немає Кошика, файли буде видалено назавжди. Видалити?",
     "remove.button": "Видалити",
     # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
     "remove.delete_permanently": "Видалити назавжди",
     "remove.more": "… і ще {n}",
-    "remove.recycle_failed": "Не вдалося перемістити в Кошик",
+    "remove.recycle_failed": "Не вдалося перемістити до Кошика",
     "remove.delete_failed": "Не вдалося видалити",
     "remove.shared": "Ці файли потрібні іншим торентам зі списку, тому їх залишено на місці:",
     "remove.left": "{failure} ({error}). Файли залишилися на місці:",
     # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
     "recycle.not_found": "Не знайдено шлях: {path}",
     "recycle.no_bin": "Для {path} немає Кошика, видалення скасовано",
-    "recycle.busy": "Файли зайняті, не вдалося перемістити в Кошик (код {code})",
-    "recycle.failed_code": "Не вдалося перемістити в Кошик (код {code})",
-    "recycle.aborted": "Переміщення в Кошик перервано",
-    "recycle.failed_path": "Не вдалося перемістити в Кошик: {path}",
+    "recycle.busy": "Файли зайняті, не вдалося перемістити до Кошика (код {code})",
+    "recycle.failed_code": "Не вдалося перемістити до Кошика (код {code})",
+    "recycle.aborted": "Переміщення до Кошика перервано",
+    "recycle.failed_path": "Не вдалося перемістити до Кошика: {path}",
 
     # Обновление программы.
     "update.no_network": ("Не вдалося перевірити оновлення: немає зв’язку з GitHub. Спробуйте "

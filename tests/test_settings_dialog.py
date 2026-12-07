@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QAbstractButton, QDialog, QLabel
 
-from torrentclient import APP_NAME
+from torrentclient import APP_NAME, i18n
 from torrentclient.settings import Settings
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.settings_dialog import SettingsDialog
@@ -38,6 +38,28 @@ def test_four_sections_in_order(qtbot):
     assert names == list(settings_sections())
     assert dialog.pages.count() == 4
     assert dialog.nav.currentRow() == 0 and dialog.pages.currentIndex() == 0
+
+
+@pytest.mark.parametrize("large_text", [False, True])
+@pytest.mark.parametrize("code", i18n.LANGUAGES)
+def test_section_names_fit_without_ellipsis(code, large_text, qtbot, clean_app):
+    """Названия разделов слева видны целиком на каждом языке (колонка узкая, как в макете)."""
+    from torrentclient.ui.theme import ThemeManager
+
+    settings = Settings(language=code, large_text=large_text)
+    i18n.set_language(code)
+    try:
+        ThemeManager(clean_app).apply(settings)
+        dialog = _dialog(qtbot, settings)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        dialog.show()
+        nav = dialog.nav
+        # Пункт шире колонки — Qt обрезает его многоточием («Для досвідче…»).
+        wide = [nav.item(row).text() for row in range(nav.count())
+                if nav.visualItemRect(nav.item(row)).width() > nav.viewport().width()]
+        assert wide == []
+    finally:
+        i18n.set_language("ru")
 
 
 def test_clicking_section_switches_page(qtbot):
@@ -158,7 +180,7 @@ def test_general_section_controls(qtbot):
     assert dialog.subfolder_check.isChecked()
     assert dialog.tray_check.text() == "Крестик сворачивает в трей"
     assert not dialog.tray_check.isChecked()
-    assert dialog.assoc_button.text() == "Открывать .torrent и magnet этой программой"
+    assert dialog.assoc_button.text() == "Открывать файлы .torrent и magnet-ссылки этой программой"
     assert dialog.update_check.isChecked()
     general = dialog.pages.widget(0)
     for w in (dialog.dir_edit, dialog.subfolder_check, dialog.tray_check, dialog.assoc_button,

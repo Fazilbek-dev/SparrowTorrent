@@ -86,7 +86,7 @@ TEXTS: dict[str, str] = {
     # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
     "menu.move_top": "Birinchi bo‘lib yuklab olish",
     "menu.priority": "Ustuvorlik",
-    "menu.copy_magnet": "Magnet havolani nusxalash",
+    "menu.copy_magnet": "Magnet havolasini nusxalash",
     "menu.recheck": "Fayllarni tekshirish",
     "menu.remove": "Olib tashlash…",
     "menu.open_folder_failed": "{path} jildini ochib bo‘lmadi: {error}",
@@ -201,12 +201,12 @@ TEXTS: dict[str, str] = {
     # Окно «Добавить торрент».
     "add.title": "Torrent qo‘shish",
     "add.magnet_title": "Magnet havola",  # вместо названия, если в ссылке его нет
-    "add.save_to": "Saqlash joyi",
+    "add.save_to": "Saqlash jildi",
     "add.subfolder": "Alohida jildga joylash",
     "add.subfolder_named": "“{name}” alohida jildiga joylash",
     "add.subfolder_hint": "Belgilanmasa, fayllar to‘g‘ridan-to‘g‘ri tanlangan jildga tushadi",
     "add.select_all": "Hammasini belgilash",
-    "add.clear_all": "Belgilarni olib tashlash",
+    "add.clear_all": "Barcha belgilarni olib tashlash",
     "add.start": "Darhol boshlash",
     "add.first": "Birinchi bo‘lib yuklab olish",
     "add.button": "Qo‘shish",

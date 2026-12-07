@@ -41,7 +41,7 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 **Tezlik va vaqt.** Tezlik MB/s (baytlar) da va yonida taxminan Mbit/s (bitlar) da ko‘rsatiladi: internet provayderlari odatda bitlarda hisoblaydi. Qolgan vaqt soniyalari bilan ko‘rsatiladi.
 
-**Torrent ustuvorligi.** Ustuvorlik hech narsani tezlashtirmaydi, u hozir qaysi torrentlar yuklanishini hal qiladi. “Yuqori” ustuvorlikdagi torrent yuklab olishda darhol joy oladi. Yuklanayotganlarning eng pastdagisi “Navbatda” holatiga o‘tadi va ““…” tugagach davom etadi” deb ko‘rsatadi. Pauzadagi torrentlarga ustuvorlik ta’sir qilmaydi.
+**Torrent ustuvorligi.** Ustuvorlik hech narsani tezlashtirmaydi, u hozir qaysi torrentlar yuklanishini hal qiladi. “Yuqori” ustuvorlikdagi torrent yuklab olishda darhol joy oladi. Yuklanayotganlarning eng pastdagisi “Navbatda” holatiga o‘tadi va “… tugagach davom etadi” deb ko‘rsatadi. Pauzadagi torrentlarga ustuvorlik ta’sir qilmaydi.
 
 **Fayllar ustuvorligi.** “Fayllar” yorlig‘ida har bir faylda “Yuqori”, “Oddiy”, “Past” yoki “Yuklab olinmasin” bor. Olib tashlangan belgi “Yuklab olinmasin” degani.
 

@@ -744,7 +744,7 @@ def test_context_menu_items_and_order(qtbot, window, engine, payload, tmp_path):
     assert [a.toolTip() for a in prios] == [
         "Высокий — начнёт качаться сразу, остальные подождут",
         "Обычный — в порядке очереди",
-        "Низкий — начнёт, когда освободится место"]
+        "Низкий — начнёт, когда закончится другая загрузка"]
     assert all(a.isCheckable() for a in prios)
     assert prios[0].actionGroup() is not None and prios[0].actionGroup().isExclusive()
     assert [a.isChecked() for a in prios] == [False, True, False]

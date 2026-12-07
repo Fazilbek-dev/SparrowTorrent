@@ -162,6 +162,23 @@ def test_readme_names_app_and_translation_file(code):
     assert f"docs/changelog/CHANGELOG.{code}.md" in text or code == "ru"
 
 
+def _docs_for_people() -> list[Path]:
+    return [*ROOT.glob("README*.md"), ROOT / "CHANGELOG.md", *ROOT.glob("docs/changelog/*.md")]
+
+
+def test_readmes_and_changelogs_have_no_control_characters():
+    """Ни одного управляющего символа (кроме перевода строки и табуляции): в README.fr.md
+    однажды вместо « :» после неразрывного пробела оказался U+0001."""
+    bad = {}
+    for path in _docs_for_people():
+        text = path.read_text(encoding="utf-8")
+        found = sorted({f"U+{ord(ch):04X}" for ch in text
+                        if ord(ch) < 32 and ch not in "\n\r\t"})
+        if found:
+            bad[path.name] = found
+    assert bad == {}
+
+
 def _iss_lines():
     return (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig").splitlines()
 

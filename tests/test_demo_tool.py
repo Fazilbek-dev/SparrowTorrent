@@ -4,9 +4,11 @@ import ast
 import inspect
 from pathlib import Path
 
+import pytest
 from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication
 
-from torrentclient import disk
+from torrentclient import disk, i18n
 from torrentclient.engine import Engine
 from tools import demo
 from tools.demo import DemoEngine
@@ -65,8 +67,42 @@ def test_demo_shoots_every_window_in_both_themes(clean_app, tmp_path):
     saved = demo.main(tmp_path)
     names = {p.name for p in saved}
     for theme in ("dark", "light"):
-        for kind in ("main", "cards", "menu", "add", "settings", "empty"):
+        for kind in ("main", "cards", "menu", "add", "settings", "settings-expert", "empty"):
             assert f"{kind}-{theme}.png" in names
     main = QImage(str(tmp_path / "main-dark.png"))
     assert (main.width(), main.height()) == demo.WINDOW_SIZE
     assert disk.free_space is not None and disk.free_space.__module__ == "torrentclient.disk"
+
+
+def test_demo_language_option_parses_one_language_or_all(tmp_path):
+    assert demo.parse_args([str(tmp_path)]) == (tmp_path, None)
+    assert demo.parse_args([str(tmp_path), "--lang", "de"]) == (tmp_path, ["de"])
+    assert demo.parse_args([str(tmp_path), "--lang", "all"]) == (tmp_path, list(i18n.LANGUAGES))
+    with pytest.raises(SystemExit):
+        demo.parse_args([str(tmp_path), "--lang", "xx"])
+
+
+@pytest.mark.parametrize(("code", "themes"), [("es", ("dark",)), ("ja", ("dark", "light"))])
+def test_demo_shoots_each_language_into_its_folder(clean_app, tmp_path, code, themes):
+    from torrentclient.ui import qt_translations, tray
+
+    saved = demo.main(tmp_path, [code])
+    names = {p.relative_to(tmp_path).as_posix() for p in saved}
+    kinds = ("main", "cards", "menu", "add", "settings", "settings-expert", "empty")
+    assert names == {f"{code}/{kind}-{theme}.png" for kind in kinds for theme in themes}
+    # Язык, переводы Qt и значок в трее — как до снимков.
+    assert i18n.current() == "ru"
+    assert id(QApplication.instance()) not in qt_translations._installed
+    assert tray.QSystemTrayIcon is not demo._NoTray
+
+
+def test_demo_data_follows_the_language():
+    try:
+        i18n.set_language("fr")
+        views = {v.tid: v for v in DemoEngine().torrents()}
+        assert views["ubuntu"].save_path == r"D:\Downloads"
+        assert views["film"].name == "Film 2001 (1080p).mkv"
+        assert DemoEngine().trackers("ubuntu")[0].status == i18n.t("tracker.working")
+    finally:
+        i18n.set_language("ru")
+    assert DemoEngine().torrents()[0].save_path == demo.SAVE_DIR

@@ -220,7 +220,7 @@ TEXTS: dict[str, str] = {
     "settings.dir": "Pasta de downloads",
     "settings.subfolder": "Colocar cada torrent em sua própria pasta",
     "settings.subfolder_hint": "Dá para mudar isso para cada torrent ao adicioná-lo",
-    "settings.tray": "O botão Fechar minimiza para a bandeja",
+    "settings.tray": "O botão Fechar minimiza para a área de notificação",
     "settings.tray_hint": ("Os downloads continuam; para sair, use o menu do ícone perto do "
                            "relógio"),
     "settings.assoc": "Abrir arquivos .torrent e links magnet com este programa",

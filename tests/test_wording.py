@@ -78,15 +78,15 @@ def test_status_line_downloading_branches():
 def test_status_line_queued():
     assert status_line(make(state="queued"), False) == "Начнётся, когда закончатся другие"
     v = make(state="queued", waiting_for="Другой")
-    assert status_line(v, False) == "Продолжит после „Другой“"
+    assert status_line(v, False) == "Продолжит после «Другой»"
 
 
 def test_finished_torrent_waiting_in_queue_reads_as_finished():
     # Готовый торрент, которого очередь не пускает раздавать, — не «не начатый».
     done = make(state="queued", progress=1.0, waiting_for="Другой")
-    assert status_line(done, False) == "Раздача начнётся, когда освободится место"
+    assert status_line(done, False) == "Раздача начнётся, когда подойдёт очередь"
     assert status_line(replace(done, waiting_for=""), False) == (
-        "Раздача начнётся, когда освободится место")
+        "Раздача начнётся, когда подойдёт очередь")
     assert display_state(done) == "seeding"
     assert state_label(display_state(done)) == "Готово"
     assert display_state(make(state="queued", progress=0.5)) == "queued"
@@ -156,7 +156,7 @@ def test_priority_tables():
     assert priority_hints() == {
         "high": "Высокий — начнёт качаться сразу, остальные подождут",
         "normal": "Обычный — в порядке очереди",
-        "low": "Низкий — начнёт, когда освободится место",
+        "low": "Низкий — начнёт, когда закончится другая загрузка",
     }
     assert file_priority_labels() == {7: "Высокий", 4: "Обычный", 1: "Низкий", 0: "Не скачивать"}
 

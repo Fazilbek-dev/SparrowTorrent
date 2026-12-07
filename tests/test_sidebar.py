@@ -112,3 +112,31 @@ def test_large_text_grows_rows(qtbot):
     font.setPixelSize(15)
     row.setFont(font)
     assert row.sizeHint().height() > normal
+
+
+def test_captions_are_letter_spaced_only_in_cased_scripts(qtbot):
+    """Подписи разделов — прописными с разрядкой; у иероглифов и каны прописных нет, и разрядки
+    тоже (она бы разорвала слово)."""
+    from PySide6.QtGui import QFont
+
+    from torrentclient import i18n
+    from torrentclient.ui.sidebar import CAPTION_SPACING
+
+    s = _sidebar(qtbot)
+    captions = (s._title, s._speed_title)
+
+    def spacing() -> list[float]:  # Qt хранит разрядку в 1/64 px
+        return [round(c.font().letterSpacing(), 1) for c in captions]
+
+    assert all(c.font().capitalization() == QFont.Capitalization.AllUppercase for c in captions)
+    assert spacing() == [CAPTION_SPACING] * 2
+    try:
+        for code in ("ja", "zh"):
+            i18n.set_language(code)
+            s.retranslate()
+            assert spacing() == [0.0, 0.0], code
+        i18n.set_language("de")
+        s.retranslate()
+        assert spacing() == [CAPTION_SPACING] * 2
+    finally:
+        i18n.set_language("ru")

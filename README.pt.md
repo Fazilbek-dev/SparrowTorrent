@@ -41,7 +41,7 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 
 **Velocidade e tempo.** A velocidade aparece em MB/s (bytes) e, ao lado, aproximadamente em Mbit/s (bits): os provedores de internet costumam contar em bits. O tempo restante mostra os segundos.
 
-**Prioridade do torrent.** A prioridade não acelera nada: ela decide quais torrents baixam agora. Um torrent com prioridade “Alta” ganha uma vaga de download na hora. O mais baixo dos que estão baixando vai para “Na fila” e mostra “Vai continuar depois de “…””. Torrents pausados não são afetados.
+**Prioridade do torrent.** A prioridade não acelera nada: ela decide quais torrents baixam agora. Um torrent com prioridade “Alta” ganha uma vaga de download na hora. O mais baixo dos que estão baixando vai para “Na fila” e mostra “Vai continuar depois de ‘…’”. Torrents pausados não são afetados.
 
 **Prioridade dos arquivos.** Na aba “Arquivos” cada arquivo tem “Alta”, “Normal”, “Baixa” ou “Não baixar”. Uma caixa desmarcada significa “Não baixar”.
 

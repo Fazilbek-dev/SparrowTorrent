@@ -41,11 +41,11 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 **Speed and time.** Speed is shown in MB/s (bytes) and, next to it, roughly in Mbit/s (bits): internet providers usually count in bits. Time left includes seconds.
 
-**Torrent priority.** Priority doesn't make anything faster; it decides which torrents download now. A torrent with “High” priority takes a download slot right away. The lowest of the downloading torrents moves to “Queued” and shows “Will continue after “…””. Paused torrents are not affected.
+**Torrent priority.** Priority doesn't make anything faster; it decides which torrents download now. A torrent with “High” priority takes a download slot right away. The lowest of the downloading torrents moves to “Queued” and shows “Will continue after ‘…’”. Paused torrents are not affected.
 
 **File priority.** On the “Files” tab every file has “High”, “Normal”, “Low” or “Don't download”. An unchecked box means “Don't download”.
 
-**Uploaded: 0.12× of downloaded.** This is how much you have given to others compared to what you downloaded: 0.12× means you uploaded 12% of the downloaded amount. It only matters on private trackers that require you to keep this number high enough. On public torrents it doesn't affect anything.
+**Uploaded: 0.12× the downloaded amount.** This is how much you have given to others compared to what you downloaded: 0.12× means you uploaded 12% of the downloaded amount. It only matters on private trackers that require you to keep this number high enough. On public torrents it doesn't affect anything.
 
 **Separate folder.** By default every torrent goes into its own folder inside the chosen one, even if it has a single file. To turn this off, uncheck “Put in a separate folder” in the add window (the choice is remembered) or “Put each torrent in its own folder” in “Settings → General”.
 

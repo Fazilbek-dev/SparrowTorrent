@@ -351,7 +351,7 @@ def test_english_basics(lang):
     assert i18n.t("status.stalled") == "Waiting for people…"
     assert i18n.t("status.queued_after", name="Film") == "Will continue after “Film”"
     assert i18n.t("status.queued") == "Will start when others finish"
-    assert wording.ratio_text(0.1234) == "Uploaded: 0.12× of downloaded"
+    assert wording.ratio_text(0.1234) == "Uploaded: 0.12× the downloaded amount"
     assert wording.remaining(623) == f"10{N}min 23{N}s left"
     assert wording.files_summary(10, 1) == f"10{N}B (1 file)"
     assert wording.files_summary(10, 0) == f"10{N}B (0 files)"

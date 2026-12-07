@@ -204,12 +204,12 @@ TEXTS: dict[str, str] = {
     "add.subfolder_named": "別のフォルダー「{name}」に入れる",
     "add.subfolder_hint": "オフにすると、ファイルは選んだフォルダーに直接保存されます",
     "add.select_all": "すべて選択",
-    "add.clear_all": "すべて解除",
+    "add.clear_all": "すべて選択解除",
     "add.start": "すぐに開始",
     "add.first": "最初にダウンロード",
     "add.button": "追加",
     "add.no_files_yet": "トレントの情報を取得すると、ファイルの一覧が表示されます",
-    "add.selected": "{total} 個中 {selected} 個を選択",
+    "add.selected": "{total} 中 {selected} を選択",
 
     # Окно «Настройки».
     "settings.title": "設定",
@@ -234,9 +234,9 @@ TEXTS: dict[str, str] = {
     "settings.limit_up": "アップロードの上限",
     "settings.no_limit": "制限なし",
     "settings.queue": "同時に実行するトレントの数",
-    "settings.max_down": "同時にダウンロード",
-    "settings.max_seed": "同時に共有",
-    "settings.max_total": "合計",
+    "settings.max_down": "同時ダウンロード数",
+    "settings.max_seed": "同時共有数",
+    "settings.max_total": "合計の同時実行数",
     "settings.queue_hint": "残りは「待機中」になり、空きができると自動的に始まります",
     # «Внешний вид».
     "settings.language": "言語",

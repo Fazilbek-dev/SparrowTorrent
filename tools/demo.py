@@ -1,6 +1,6 @@
 """Снимки окон Sparrow Torrent с данными макета — для сверки с `mockup.html`.
 
-Запуск из корня репозитория: .venv\\Scripts\\python.exe -m tools.demo <папка>
+Запуск из корня репозитория: .venv\\Scripts\\python.exe -m tools.demo <папка> [--lang <код>|all]
 
 Настоящий движок не нужен: `DemoEngine` отвечает на те же вызовы, что главное окно и его части
 делают у `Engine`, и показывает шесть торрентов из макета. Для каждой темы (тёмная, светлая;
@@ -8,20 +8,30 @@
 - `main-<тема>.png` — главное окно 1180×720, выделена Ubuntu;
 - `add-<тема>.png` — окно «Добавить торрент»;
 - `settings-<тема>.png` — настройки на разделе «Внешний вид»;
+- `settings-expert-<тема>.png` — настройки на разделе «Для опытных»;
 - `menu-<тема>.png` — меню торрента с раскрытым «Приоритет ▸» поверх окна;
 - `cards-<тема>.png` — то же окно со свёрнутой панелью подробностей: видны все шесть карточек;
 - `empty-<тема>.png` — окно без торрентов.
 
-Окна на экран не выводятся: по умолчанию платформа Qt — offscreen (экран 1920×1080 из
-`tests/offscreen.json`), шрифты — из папки Windows. Настоящие настройки, реестр и сеть не
-трогаются: хранилище — во временной папке, проверка обновлений выключена.
+Без `--lang` — на текущем языке (русском), в обеих темах. С `--lang <код>` или `--lang all` —
+каждый язык в свою папку `<папка>/<код>/`: тёмная тема, а у `de`, `fr`, `ja` (длинные подписи и
+иероглифы) — ещё и светлая.
+
+Окна на экран не выводятся: у каждого окна и меню стоит `WA_DontShowOnScreen`, значок в трее не
+создаётся. По умолчанию платформа Qt — offscreen (экран 1920×1080 из `tests/offscreen.json`),
+шрифты — из папки Windows. Жирные иероглифы offscreen иногда рисует квадратиками; настоящие
+шрифты даёт `QT_QPA_PLATFORM=windows` — окна и тогда не появляются на экране (это проверяется).
+Настоящие настройки, реестр и сеть не трогаются: хранилище — во временной папке, проверка
+обновлений выключена.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import tempfile
+from collections.abc import Sequence, Set
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WINDOW_SIZE = (1180, 720)
 CARDS_HEIGHT = 790
 THEMES = ("dark", "light")
+LIGHT_TOO = ("de", "fr", "ja")  # с `--lang`: эти языки снимаются и в светлой теме
 ACCENT = "teal"
 SAVE_DIR = "D:\\Загрузки"
 FREE_BYTES = 412 * 1024**3  # «Свободно на D: 412 ГБ», как в макете
@@ -64,9 +75,9 @@ if __name__ == "__main__":
 
 from PySide6.QtCore import QPoint, QRect, Qt  # noqa: E402
 from PySide6.QtGui import QPainter, QPixmap  # noqa: E402
-from PySide6.QtWidgets import QApplication, QMenu, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget  # noqa: E402
 
-from torrentclient import disk  # noqa: E402
+from torrentclient import disk, i18n  # noqa: E402
 from torrentclient.args import AddRequest  # noqa: E402
 from torrentclient.engine import (  # noqa: E402
     Event,
@@ -91,26 +102,43 @@ def _at(hour: int, minute: int) -> int:
 def _view(tid: str, name: str, size: int, progress: float, state, **extra) -> TorrentView:
     values = dict(tid=tid, name=name, total_size=size, progress=progress, state=state,
                   down_rate=0, up_rate=0, seeds=0, peers=0, seeds_total=0, peers_total=0,
-                  eta=None, ratio=0.0, added=_at(10, 0), save_path=SAVE_DIR, error="")
+                  eta=None, ratio=0.0, added=_at(10, 0), save_path=demo_text()["save_dir"],
+                  error="")
     values.update(extra)
     return TorrentView(**values)
 
 
+# Данные макета, которые зависят от языка: на русском — как в макете, на остальных — английские
+# (так выглядели бы папки и имена у пользователя не из России).
+_DEMO_TEXT = {
+    "ru": dict(save_dir=SAVE_DIR, movies="D:\\Фильмы", series="Сериал — сезон 1 (1080p)",
+               film="Фильм 2001 (1080p).mkv", denied="Отказано в доступе"),
+    "en": dict(save_dir="D:\\Downloads", movies="D:\\Movies", series="Series — Season 1 (1080p)",
+               film="Film 2001 (1080p).mkv", denied="Access is denied"),
+}
+
+
+def demo_text() -> dict[str, str]:
+    """Папки и имена макета для текущего языка."""
+    return _DEMO_TEXT.get(i18n.current(), _DEMO_TEXT["en"])
+
+
 def mockup_torrents() -> list[TorrentView]:
     """Шесть торрентов макета; порядок «Сначала новые» совпадает с макетом."""
+    text = demo_text()
     return [
         _view("ubuntu", UBUNTU, round(5.7 * GIB), 0.63, "downloading",
               down_rate=4 * MIB, up_rate=300 * KIB, seeds=11, peers=4, seeds_total=120,
               peers_total=40, eta=10 * 60 + 23, ratio=0.12, added=_at(10, 42),
               priority="high"),
-        _view("series", "Сериал — сезон 1 (1080p)", 18 * GIB, 0.12, "queued",
+        _view("series", text["series"], 18 * GIB, 0.12, "queued",
               added=_at(10, 30), waiting_for=UBUNTU, ratio=0.03),
         _view("blender", "Blender 4.2 LTS", 358 * MIB, 1.0, "seeding",
               up_rate=117 * KIB, peers=3, peers_total=12, ratio=1.4, added=_at(10, 20)),
-        _view("film", "Фильм 2001 (1080p).mkv", 10 * GIB, 0.48, "paused", added=_at(10, 10)),
+        _view("film", text["film"], 10 * GIB, 0.48, "paused", added=_at(10, 10)),
         _view("debian", "Debian 12 netinst", 0, 0.0, "metadata", added=_at(10, 5)),
         _view("old", "Old.Movie.2001.mkv", round(1.4 * GIB), 0.0, "error",
-              save_path="D:\\Фильмы", error="Отказано в доступе", error_kind="no_access",
+              save_path=text["movies"], error=text["denied"], error_kind="no_access",
               added=_at(10, 0)),
     ]
 
@@ -190,8 +218,9 @@ class DemoEngine:
     def trackers(self, tid: str) -> list[TrackerView]:
         if tid not in self._views:
             return []
-        return [TrackerView("https://torrent.ubuntu.com/announce", "Работает"),
-                TrackerView("udp://tracker.example.org:6969/announce", "Не отвечает")]
+        timeout = i18n.t("tracker.error", error=demo_text()["denied"])
+        return [TrackerView("https://torrent.ubuntu.com/announce", i18n.t("tracker.working")),
+                TrackerView("udp://tracker.example.org:6969/announce", timeout)]
 
     def peers(self, tid: str) -> list[PeerView]:
         if tid != "ubuntu":
@@ -268,17 +297,57 @@ class DemoEngine:
 
 # --- Снимки ---
 
+_OFF_SCREEN = Qt.WidgetAttribute.WA_DontShowOnScreen
+
+
 def _settle(app: QApplication, rounds: int = 5) -> None:
     for _ in range(rounds):
         app.processEvents()
 
 
-def _window(engine: DemoEngine, settings: Settings, storage_dir: Path):
+def _keep_off_screen(widget: QWidget) -> None:
+    """Окно считается показанным (раскладка, отрисовка, `grab()`), но на экран не выводится."""
+    widget.setAttribute(_OFF_SCREEN)
+
+
+def _check_off_screen(app: QApplication, before: Set[int]) -> None:
+    """Ни одно окно, открытое снимками, не видно на экране; иначе окно прячется, снимки
+    прекращаются. `before` — окна, которые были до снимков (`id`)."""
+    for top in app.topLevelWidgets():
+        if id(top) in before or not top.isVisible():
+            continue
+        if top.testAttribute(_OFF_SCREEN) and not _on_windows_screen(top):
+            continue
+        top.hide()
+        raise RuntimeError(f"окно {type(top).__name__} попало на экран")
+
+
+def _on_windows_screen(widget: QWidget) -> bool:
+    """На настоящей платформе Windows: видно ли окно на рабочем столе (по самой Windows)."""
+    if QApplication.platformName() != "windows" or sys.platform != "win32":
+        return False
+    import ctypes
+
+    return bool(ctypes.windll.user32.IsWindowVisible(int(widget.winId())))
+
+
+class _NoTray(QSystemTrayIcon):
+    """Значок в трее для снимков: трея «нет», и значок не появляется у владельца."""
+
+    @staticmethod
+    def isSystemTrayAvailable() -> bool:
+        return False
+
+
+def _window(app: QApplication, engine: DemoEngine, settings: Settings, storage_dir: Path,
+            before: Set[int]):
     from torrentclient.ui.main_window import MainWindow
 
     w = MainWindow(engine, Storage(storage_dir), settings)
+    _keep_off_screen(w)
     w.resize(*WINDOW_SIZE)
     w.show()
+    _check_off_screen(app, before)
     return w
 
 
@@ -288,7 +357,31 @@ def _save(pixmap: QPixmap, path: Path, saved: list[Path]) -> None:
     saved.append(path)
 
 
-def _menu_shot(app: QApplication, w) -> QPixmap:
+def _open_torrent_menu(w, tid: str, pos: QPoint) -> QMenu:
+    """Открывает меню торрента так же, как «⋯» на карточке, но вне экрана; возвращает его."""
+    from torrentclient.ui import torrent_actions
+
+    created: list[QMenu] = []
+
+    class OffScreenMenu(QMenu):
+        def __init__(self, *args) -> None:
+            super().__init__(*args)
+            _keep_off_screen(self)
+            created.append(self)
+
+    real = torrent_actions.QMenu
+    torrent_actions.QMenu = OffScreenMenu
+    try:
+        w.show_torrent_menu(tid, pos)
+    finally:
+        torrent_actions.QMenu = real
+    menu = next((m for m in created if m.isVisible()), None)
+    if menu is None:
+        raise RuntimeError("меню торрента не открылось")
+    return menu
+
+
+def _menu_shot(app: QApplication, w, before: Set[int]) -> QPixmap:
     """Окно с меню «⋯» выделенной карточки и раскрытым «Приоритет ▸» (рисуются поверх снимка
     окна по своим местам на экране)."""
     from torrentclient.ui.wording import menu_label
@@ -299,16 +392,15 @@ def _menu_shot(app: QApplication, w) -> QPixmap:
     card = view.visualRect(index)
     more = view.itemDelegate().button_rects(card, w.model.view_at(w.model.row_of(tid)),
                                             True)["more"]
-    w.show_torrent_menu(tid, view.viewport().mapToGlobal(more.bottomLeft()))
+    menu = _open_torrent_menu(w, tid, view.viewport().mapToGlobal(more.bottomLeft()))
     _settle(app)
-    menu = app.activePopupWidget()
-    if not isinstance(menu, QMenu):
-        raise RuntimeError("меню торрента не открылось")
     priority = next(a for a in menu.actions() if a.text() == menu_label("priority"))
     menu.setActiveAction(priority)
     sub = priority.menu()
+    _keep_off_screen(sub)
     sub.popup(menu.mapToGlobal(QPoint(menu.width() - 4, menu.actionGeometry(priority).top())))
     _settle(app)
+    _check_off_screen(app, before)
 
     origin = w.mapToGlobal(QPoint(0, 0))
     base = w.grab()
@@ -327,24 +419,30 @@ def _menu_shot(app: QApplication, w) -> QPixmap:
     painter.end()
     sub.close()
     menu.close()
+    menu.deleteLater()
     _settle(app)
     return canvas
 
 
-def _settings_dialog(w, settings: Settings):
+SETTINGS_PAGES = (("settings", 2), ("settings-expert", 3))  # «Внешний вид», «Для опытных»
+
+
+def _settings_dialog(w, settings: Settings, row: int):
     from torrentclient.ui.settings_dialog import SettingsDialog
 
     # Реестр не читается и не меняется: связи с файлами подставные.
     dlg = SettingsDialog(settings, w, register=lambda _cmd: None,
                          open_default_apps=lambda: None, info=lambda _text: None,
                          launch=lambda: "TorrentClient.exe", is_default=lambda _cmd: False)
-    dlg.nav.setCurrentRow(2)  # «Внешний вид»
+    dlg.nav.setCurrentRow(row)
     return dlg
 
 
-def _dialog_shot(app: QApplication, dlg: QWidget) -> QPixmap:
+def _dialog_shot(app: QApplication, dlg: QWidget, before: Set[int]) -> QPixmap:
+    _keep_off_screen(dlg)
     dlg.show()
     _settle(app)
+    _check_off_screen(app, before)
     pix = dlg.grab()
     dlg.close()
     dlg.deleteLater()
@@ -352,20 +450,22 @@ def _dialog_shot(app: QApplication, dlg: QWidget) -> QPixmap:
     return pix
 
 
-def shoot_theme(app: QApplication, theme: str, out_dir: Path, work: Path) -> list[Path]:
+def shoot_theme(app: QApplication, theme: str, out_dir: Path, work: Path,
+                before: Set[int] = frozenset()) -> list[Path]:
     from torrentclient.ui.add_dialog import AddTorrentDialog
     from torrentclient.ui.theme import theme_manager
 
     saved: list[Path] = []
-    settings = Settings(download_dir=SAVE_DIR, theme=theme, accent=ACCENT,
+    save_dir = demo_text()["save_dir"]
+    settings = Settings(download_dir=save_dir, theme=theme, accent=ACCENT,
                         auto_check_updates=False, close_to_tray=False)
     theme_manager().apply(settings)
 
-    w = _window(DemoEngine(), settings, work / f"{theme}-main")
+    w = _window(app, DemoEngine(), settings, work / f"{theme}-main", before)
     w.select_tid("ubuntu")
     _settle(app)
     _save(w.grab(), out_dir / f"main-{theme}.png", saved)
-    _save(_menu_shot(app, w), out_dir / f"menu-{theme}.png", saved)
+    _save(_menu_shot(app, w, before), out_dir / f"menu-{theme}.png", saved)
     # Все шесть карточек, как в макете: панель подробностей свёрнута, окно выше (как окно
     # макета без строки заголовка).
     sizes = w.splitter.sizes()
@@ -377,17 +477,33 @@ def shoot_theme(app: QApplication, theme: str, out_dir: Path, work: Path) -> lis
     w.splitter.setSizes(sizes)
     _settle(app)
 
-    add = AddTorrentDialog(AddRequest("file", f"{SAVE_DIR}\\{UBUNTU_FOLDER}.torrent"), SAVE_DIR,
+    add = AddTorrentDialog(AddRequest("file", f"{save_dir}\\{UBUNTU_FOLDER}.torrent"), save_dir,
                            ubuntu_meta(), subfolder=True, parent=w)
-    _save(_dialog_shot(app, add), out_dir / f"add-{theme}.png", saved)
-    _save(_dialog_shot(app, _settings_dialog(w, settings)), out_dir / f"settings-{theme}.png",
-          saved)
+    _save(_dialog_shot(app, add, before), out_dir / f"add-{theme}.png", saved)
+    for name, row in SETTINGS_PAGES:
+        _save(_dialog_shot(app, _settings_dialog(w, settings, row), before),
+              out_dir / f"{name}-{theme}.png", saved)
     _close(app, w)
 
-    empty = _window(DemoEngine([]), settings, work / f"{theme}-empty")
+    empty = _window(app, DemoEngine([]), settings, work / f"{theme}-empty", before)
     _settle(app)
     _save(empty.grab(), out_dir / f"empty-{theme}.png", saved)
     _close(app, empty)
+    return saved
+
+
+def shoot_language(app: QApplication, code: str, out_dir: Path, work: Path,
+                   before: Set[int] = frozenset()) -> list[Path]:
+    """Все окна на языке `code` в `out_dir/<код>/`: тёмная тема, у `LIGHT_TOO` — и светлая."""
+    from torrentclient.ui.qt_translations import install_qt_translations
+
+    i18n.set_language(code)
+    install_qt_translations(app, code)
+    folder = out_dir / code
+    folder.mkdir(parents=True, exist_ok=True)
+    saved: list[Path] = []
+    for theme in THEMES if code in LIGHT_TOO else THEMES[:1]:
+        saved += shoot_theme(app, theme, folder, work / code, before)
     return saved
 
 
@@ -400,29 +516,55 @@ def _close(app: QApplication, w) -> None:
     _settle(app)
 
 
-def main(out_dir: str | os.PathLike) -> list[Path]:
-    """Снимает все окна в обеих темах в `out_dir` и возвращает пути к снимкам."""
+def main(out_dir: str | os.PathLike, languages: Sequence[str] | None = None) -> list[Path]:
+    """Снимает окна в `out_dir` и возвращает пути к снимкам. Без `languages` — на текущем
+    языке в обеих темах; с ними — каждый язык в свою папку (`shoot_language`). Язык
+    интерфейса и переводы Qt после снимков — прежние."""
+    from torrentclient.ui import qt_translations, tray
     from torrentclient.ui.theme import theme_manager
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication(sys.argv[:1])
     theme_manager()  # создаёт менеджер тем, если его ещё нет
-    real_free = disk.free_space
+    before = {id(top) for top in app.topLevelWidgets()}
+    language = i18n.current()
+    had_qt_translations = id(app) in qt_translations._installed
+    real_free, real_tray = disk.free_space, tray.QSystemTrayIcon
     disk.free_space = lambda _path: FREE_BYTES
+    tray.QSystemTrayIcon = _NoTray
     try:
         with tempfile.TemporaryDirectory(prefix="sparrow-torrent-demo-") as tmp:
             saved: list[Path] = []
-            for theme in THEMES:
-                saved += shoot_theme(app, theme, out, Path(tmp))
+            if languages is None:
+                for theme in THEMES:
+                    saved += shoot_theme(app, theme, out, Path(tmp), before)
+            for code in languages or ():
+                saved += shoot_language(app, code, out, Path(tmp), before)
             return saved
     finally:
-        disk.free_space = real_free
+        disk.free_space, tray.QSystemTrayIcon = real_free, real_tray
+        if languages is not None:
+            i18n.set_language(language)
+            if had_qt_translations:
+                qt_translations.install_qt_translations(app, language)
+            else:
+                qt_translations.remove_qt_translations(app)
+
+
+def parse_args(argv: Sequence[str]) -> tuple[Path, list[str] | None]:
+    """Папка для снимков и языки (`--lang <код>` или `--lang all`; без него — None)."""
+    parser = argparse.ArgumentParser(prog="python -m tools.demo",
+                                     description="Снимки окон Sparrow Torrent с данными макета.")
+    parser.add_argument("out_dir", type=Path, help="папка для снимков")
+    parser.add_argument("--lang", choices=(*i18n.LANGUAGES, "all"),
+                        help="язык интерфейса или all — все языки, каждый в свою папку")
+    args = parser.parse_args(list(argv))
+    if args.lang is None:
+        return args.out_dir, None
+    return args.out_dir, list(i18n.LANGUAGES) if args.lang == "all" else [args.lang]
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print("Запуск: python -m tools.demo <папка для снимков>", file=sys.stderr)
-        sys.exit(2)
-    for path in main(sys.argv[1]):
+    for path in main(*parse_args(sys.argv[1:])):
         print(path)

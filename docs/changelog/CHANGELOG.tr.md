@@ -4,7 +4,7 @@
 
 Uygulamanın adı artık Sparrow Torrent (önceki adı “Vorobey”). Dosyalar, klasörler, `TorrentClient.exe` ve kurulum programı hâlâ `TorrentClient` adını taşır; bu yüzden güncelleme her zamanki gibi çalışır, indirmeleriniz ve ayarlarınız korunur.
 
-- Uygulama 11 dil konuşur: English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Dili “Ayarlar → Görünüm → Dil” bölümünden seçin; “Kaydet”e basınca hemen değişir, yeniden başlatmak gerekmez.
+- Uygulama 11 dilde kullanılabilir: English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Dili “Ayarlar → Görünüm → Dil” bölümünden seçin; “Kaydet”e basınca hemen değişir, yeniden başlatmak gerekmez.
 - “Windows ile aynı”, Windows’un dilini, uygulamada o dil yoksa İngilizceyi kullanır. 0.3.x’ten güncellemeden sonra, siz başka bir dil seçene kadar uygulama Rusça kalır.
 - Sayılar, boyutlar, hız ve süre seçilen dilin kurallarına uyar: örneğin Türkçede “0,12×” ve “%63”, İngilizcede “0.12×” ve “63%”.
 - Bir sonraki güncellemeden itibaren “Güncelleme var” penceresi yenilikleri uygulamanın dilinde gösterir.

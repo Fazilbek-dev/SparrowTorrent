@@ -198,7 +198,7 @@ TEXTS: dict[str, str] = {
     "add.subfolder_named": "Poner en una carpeta aparte “{name}”",
     "add.subfolder_hint": "Si lo desactivas, los archivos irán directamente a la carpeta elegida",
     "add.select_all": "Seleccionar todo",
-    "add.clear_all": "Anular selección",
+    "add.clear_all": "Deseleccionar todo",
     "add.start": "Empezar ya",
     "add.first": "Descargar primero",
     "add.button": "Añadir",
@@ -217,7 +217,7 @@ TEXTS: dict[str, str] = {
     "settings.dir": "Carpeta de descargas",
     "settings.subfolder": "Poner cada torrent en su propia carpeta",
     "settings.subfolder_hint": "Puedes cambiarlo para cada torrent al añadirlo",
-    "settings.tray": "El botón Cerrar minimiza a la bandeja",
+    "settings.tray": "El botón Cerrar minimiza al área de notificación",
     "settings.tray_hint": ("Las descargas siguen; para salir, usa el menú del icono junto al "
                            "reloj"),
     "settings.assoc": "Abrir archivos .torrent y enlaces magnet con este programa",
@@ -279,7 +279,7 @@ TEXTS: dict[str, str] = {
     "assoc.file_type": "Archivo torrent ({app})",
 
     # Удаление торрентов.
-    "remove.checkbox": "Eliminar también los archivos descargados (a la Papelera de reciclaje)",
+    "remove.checkbox": "Eliminar también los archivos descargados (moverlos a la Papelera de reciclaje)",
     "remove.no_bin": ("Esta unidad no tiene Papelera de reciclaje, así que los archivos se "
                       "eliminarán para siempre. ¿Eliminar?"),
     "remove.button": "Quitar",

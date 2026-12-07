@@ -162,6 +162,19 @@ class FilterRow(QAbstractButton):
         painter.end()
 
 
+CAPTION_SPACING = 0.9  # разрядка подписи раздела, px (`letter-spacing` макета)
+
+
+def _set_caption(label: QLabel, text: str) -> None:
+    """Текст подписи раздела. Разрядка — только у письма с прописными буквами: иероглифы и
+    кана прописных не имеют, и разрядка лишь разрывает слово («現 在 の 速 度»)."""
+    font = label.font()
+    cased = any(ch.isupper() or ch.islower() for ch in text)
+    font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, CAPTION_SPACING if cased else 0.0)
+    label.setFont(font)
+    label.setText(text)
+
+
 class FilterSidebar(QFrame):
     """Фильтры «Все / Качаются / …» и блок «Скорость сейчас»."""
 
@@ -196,11 +209,11 @@ class FilterSidebar(QFrame):
 
     def retranslate(self) -> None:
         """Надписи на текущем языке (при построении и при смене языка)."""
-        self._title.setText(t("sidebar.title"))
+        _set_caption(self._title, t("sidebar.title"))
         for key, row in self._rows.items():
             row.setText(filter_label(key))
             row.updateGeometry()
-        self._speed_title.setText(t("sidebar.speed_now"))
+        _set_caption(self._speed_title, t("sidebar.speed_now"))
         self._down_note.setText(t("sidebar.speed_in"))
         self._up_note.setText(t("sidebar.speed_out"))
         self.set_speeds(*self._speeds)
@@ -214,7 +227,6 @@ class FilterSidebar(QFrame):
         label.setProperty("role", "caption")
         font = label.font()
         font.setCapitalization(QFont.Capitalization.AllUppercase)
-        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.9)
         label.setFont(font)
         label.setContentsMargins(side, 0, side, bottom)
         return label

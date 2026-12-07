@@ -4,9 +4,9 @@
 
 Un client BitTorrent simple pour Windows 10/11 (x64), écrit en Python avec libtorrent et PySide6. L’application parle 11 langues. Elle n’a pas besoin des droits d’administrateur et n’écrit que dans `%APPDATA%\TorrentClient\` et dans `HKCU`.
 
-**À propos du nom.** Avant la version 0.4.0, l’application s’appelait « Vorobey » (« moineau » en russe). Les fichiers, les dossiers, `TorrentClient.exe` et le programme d’installation s’appellent toujours `TorrentClient`  ainsi, les mises à jour depuis les anciennes versions s’installent par-dessus, et vos téléchargements et paramètres sont conservés.
+**À propos du nom.** Avant la version 0.4.0, l’application s’appelait « Vorobey » (« moineau » en russe). Les fichiers, les dossiers, `TorrentClient.exe` et le programme d’installation s’appellent toujours `TorrentClient` : ainsi, les mises à jour depuis les anciennes versions s’installent par-dessus, et vos téléchargements et paramètres sont conservés.
 
-Ce qui a changé dans chaque version  [journal des modifications](docs/changelog/CHANGELOG.fr.md).
+Ce qui a changé dans chaque version : [journal des modifications](docs/changelog/CHANGELOG.fr.md).
 
 ## Installation
 
@@ -14,48 +14,48 @@ Ce qui a changé dans chaque version  [journal des modifications](docs/changel
 2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Cela arrive parce que le programme d’installation n’a pas de signature numérique.
 3. L’application s’installe dans `%LOCALAPPDATA%\Programs\TorrentClient`. Dans l’assistant, vous pouvez laisser cochée la case « Ouvrir les fichiers .torrent et les liens magnet avec cette application » et ajouter un raccourci sur le bureau.
 
-Le programme d’installation parle la langue de Windows  anglais, russe, espagnol, portugais du Brésil, français, allemand, turc, ukrainien ou japonais. Avec une autre langue de Windows, il est en anglais.
+Le programme d’installation parle la langue de Windows : anglais, russe, espagnol, portugais du Brésil, français, allemand, turc, ukrainien ou japonais. Avec une autre langue de Windows, il est en anglais.
 
 **Désinstallation.** « Paramètres » de Windows → « Applications » → « Sparrow Torrent » → « Désinstaller ». Si l’application est ouverte, on vous proposera de la fermer. Le programme de désinstallation demande s’il faut supprimer les paramètres et la liste des téléchargements. Les fichiers téléchargés ne sont jamais supprimés, quelle que soit la réponse.
 
 ## Mise à jour
 
-- Dans l’application  bouton en forme d’engrenage → « Rechercher des mises à jour… ». S’il y a une nouvelle version, l’application affiche une fenêtre avec les nouveautés. « Mettre à jour » télécharge le programme d’installation, vérifie la signature de la version et la somme de contrôle du programme d’installation, installe la nouvelle version sans rien demander et relance l’application. Les téléchargements et les paramètres sont conservés.
+- Dans l’application : bouton en forme d’engrenage → « Rechercher des mises à jour… ». S’il y a une nouvelle version, l’application affiche une fenêtre avec les nouveautés. « Mettre à jour » télécharge le programme d’installation, vérifie la signature de la version et la somme de contrôle du programme d’installation, installe la nouvelle version sans rien demander et relance l’application. Les téléchargements et les paramètres sont conservés.
 - Pour une recherche automatique, cochez « Rechercher les mises à jour automatiquement » dans « Paramètres → Général ». C’est désactivé par défaut. Une fois activée, la première recherche a lieu une minute après le lancement, puis une fois par jour.
-- L’application ne contacte GitHub (`github.com` et `*.githubusercontent.com`, vers lequel les téléchargements sont redirigés  l’API GitHub n’est pas utilisée) que lorsque vous cliquez sur ce bouton ou si la case est cochée. Avant de vous demander quoi que ce soit, elle ne télécharge que le manifeste, la signature et la liste des modifications parmi les fichiers de la version (quelques Ko). Le programme d’installation n’est ni téléchargé ni installé sans votre accord.
-- Les nouveautés s’affichent dans la langue de l’application (à partir de la 0.4.0  la version 0.3.x les affiche en russe).
-- La version 0.1.0 ne sait pas se mettre à jour toute seule  une fois, lancez vous-même le nouveau programme d’installation par-dessus l’ancienne version (si l’application est ouverte, il proposera de la fermer). Ensuite, les mises à jour arrivent depuis l’application.
-- Lors de la première installation, Windows peut afficher « Windows a protégé votre ordinateur » (SmartScreen), car le programme d’installation n’est pas signé par un certificat d’éditeur. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Les mises à jour depuis l’application sont vérifiées par une signature de version distincte  un fichier que l’application a téléchargé elle-même n’est pas marqué par Windows comme « provenant d’Internet », donc cette fenêtre n’apparaît en général pas lors d’une mise à jour.
+- L’application ne contacte GitHub (`github.com` et `*.githubusercontent.com`, vers lequel les téléchargements sont redirigés : l’API GitHub n’est pas utilisée) que lorsque vous cliquez sur ce bouton ou si la case est cochée. Avant de vous demander quoi que ce soit, elle ne télécharge que le manifeste, la signature et la liste des modifications parmi les fichiers de la version (quelques Ko). Le programme d’installation n’est ni téléchargé ni installé sans votre accord.
+- Les nouveautés s’affichent dans la langue de l’application (à partir de la 0.4.0 : la version 0.3.x les affiche en russe).
+- La version 0.1.0 ne sait pas se mettre à jour toute seule : une fois, lancez vous-même le nouveau programme d’installation par-dessus l’ancienne version (si l’application est ouverte, il proposera de la fermer). Ensuite, les mises à jour arrivent depuis l’application.
+- Lors de la première installation, Windows peut afficher « Windows a protégé votre ordinateur » (SmartScreen), car le programme d’installation n’est pas signé par un certificat d’éditeur. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Les mises à jour depuis l’application sont vérifiées par une signature de version distincte : un fichier que l’application a téléchargé elle-même n’est pas marqué par Windows comme « provenant d’Internet », donc cette fenêtre n’apparaît en général pas lors d’une mise à jour.
 
 ## Langue
 
-Bouton en forme d’engrenage → « Paramètres… » → « Apparence » → « Langue ». Il y a 11 langues, chacune écrite dans sa propre langue, et « Comme Windows »  l’application prend la langue de Windows, ou l’anglais si elle ne l’a pas. La nouvelle langue s’applique dès que vous cliquez sur « Enregistrer », sans redémarrage.
+Bouton en forme d’engrenage → « Paramètres… » → « Apparence » → « Langue ». Il y a 11 langues, chacune écrite dans sa propre langue, et « Comme Windows » : l’application prend la langue de Windows, ou l’anglais si elle ne l’a pas. La nouvelle langue s’applique dès que vous cliquez sur « Enregistrer », sans redémarrage.
 
 Une nouvelle installation commence avec « Comme Windows ». Si vous avez fait la mise à jour depuis la 0.3.x, l’application reste en russe jusqu’à ce que vous choisissiez une autre langue.
 
-Les nombres, les tailles et la durée suivent les règles de la langue  « 0,12× » et « Mo/s » en français, « 0.12× » et « MB/s » en anglais, « 10分23秒 » en chinois et en japonais.
+Les nombres, les tailles et la durée suivent les règles de la langue : « 0,12× » et « Mo/s » en français, « 0.12× » et « MB/s » en anglais, « 10分23秒 » en chinois et en japonais.
 
 ## Utilisation
 
-**États.** Chaque carte de torrent dit en mots simples ce qui se passe  téléchargement, en partage avec d’autres, en attente, en pause, vérification, erreur. Si un torrent s’est arrêté, la carte explique pourquoi et quoi faire.
+**États.** Chaque carte de torrent dit en mots simples ce qui se passe : téléchargement, en partage avec d’autres, en attente, en pause, vérification, erreur. Si un torrent s’est arrêté, la carte explique pourquoi et quoi faire.
 
-**Vitesse et durée.** La vitesse est affichée en Mo/s (octets) et, à côté, environ en Mbit/s (bits)  les fournisseurs d’accès comptent en général en bits. Le temps restant inclut les secondes.
+**Vitesse et durée.** La vitesse est affichée en Mo/s (octets) et, à côté, environ en Mbit/s (bits) : les fournisseurs d’accès comptent en général en bits. Le temps restant inclut les secondes.
 
-**Priorité du torrent.** La priorité n’accélère rien  elle décide quels torrents se téléchargent maintenant. Un torrent en priorité « Haute » prend tout de suite une place de téléchargement. Le plus bas des torrents en cours passe « En attente » et affiche « Reprendra après … ». Les torrents en pause ne sont pas concernés.
+**Priorité du torrent.** La priorité n’accélère rien : elle décide quels torrents se téléchargent maintenant. Un torrent en priorité « Haute » prend tout de suite une place de téléchargement. Le plus bas des torrents en cours passe « En attente » et affiche « Reprendra après … ». Les torrents en pause ne sont pas concernés.
 
 **Priorité des fichiers.** Dans l’onglet « Fichiers », chaque fichier a « Haute », « Normale », « Basse » ou « Ne pas télécharger ». Une case décochée signifie « Ne pas télécharger ».
 
-**Envoyé  0,12× du volume téléchargé.** C’est ce que vous avez donné aux autres par rapport à ce que vous avez téléchargé  0,12× veut dire que vous avez envoyé 12 % du volume téléchargé. Cela ne compte que sur les trackers privés, qui exigent de garder ce nombre assez haut. Sur les torrents publics, cela n’a aucun effet.
+**Envoyé : 0,12× du volume téléchargé.** C’est ce que vous avez donné aux autres par rapport à ce que vous avez téléchargé : 0,12× veut dire que vous avez envoyé 12 % du volume téléchargé. Cela ne compte que sur les trackers privés, qui exigent de garder ce nombre assez haut. Sur les torrents publics, cela n’a aucun effet.
 
 **Dossier à part.** Par défaut, chaque torrent va dans son propre dossier à l’intérieur du dossier choisi, même s’il ne contient qu’un fichier. Pour désactiver cela, décochez « Mettre dans un dossier à part » dans la fenêtre d’ajout (le choix est mémorisé) ou « Mettre chaque torrent dans son propre dossier » dans « Paramètres → Général ».
 
 **L’espace libre** est affiché dans la fenêtre d’ajout et dans la barre d’état.
 
-**Erreur de dossier.** Sur une carte d’erreur, le bouton « Choisir un autre dossier » ne déplace rien  le torrent se met à chercher dans le nouveau dossier et vérifie à nouveau les fichiers.
+**Erreur de dossier.** Sur une carte d’erreur, le bouton « Choisir un autre dossier » ne déplace rien : le torrent se met à chercher dans le nouveau dossier et vérifie à nouveau les fichiers.
 
-**Apparence.** Bouton en forme d’engrenage → « Paramètres… » → « Apparence »  thème « Sombre », « Clair » ou « Comme Windows », cinq couleurs d’accentuation, texte « Normale » ou « Grande », et la langue. La fenêtre se souvient de sa taille, de sa position et de l’écran. L’engrenage propose aussi « Rechercher des mises à jour… », « À propos » et « Quitter ».
+**Apparence.** Bouton en forme d’engrenage → « Paramètres… » → « Apparence » : thème « Sombre », « Clair » ou « Comme Windows », cinq couleurs d’accentuation, texte « Normale » ou « Grande », et la langue. La fenêtre se souvient de sa taille, de sa position et de l’écran. L’engrenage propose aussi « Rechercher des mises à jour… », « À propos » et « Quitter ».
 
-**Supprimer les fichiers.** En retirant un torrent de la liste, vous pouvez aussi supprimer ses fichiers téléchargés  ils vont dans la Corbeille. Si le lecteur n’a pas de Corbeille, l’application redemande, et le bouton indique « Supprimer définitivement ».
+**Supprimer les fichiers.** En retirant un torrent de la liste, vous pouvez aussi supprimer ses fichiers téléchargés : ils vont dans la Corbeille. Si le lecteur n’a pas de Corbeille, l’application redemande, et le bouton indique « Supprimer définitivement ».
 
 ## Reprendre des téléchargements d’un autre client
 
@@ -67,7 +67,7 @@ Les nombres, les tailles et la durée suivent les règles de la langue  « 0,
 
 ## Comment s’assurer que l’application n’utilise pas le réseau plus que nécessaire
 
-- Le test `tests/test_no_network.py` vérifie que le code ne contient pas d’imports réseau interdits (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` et d’autres). La seule exception est `torrentclient/updater.py`  il a le droit d’utiliser `urllib`, `ssl` et `http`, et le test vérifie que toutes ses adresses mènent uniquement à `https://github.com/Fazilbek-dev/TorrentClient/`.
+- Le test `tests/test_no_network.py` vérifie que le code ne contient pas d’imports réseau interdits (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` et d’autres). La seule exception est `torrentclient/updater.py` : il a le droit d’utiliser `urllib`, `ssl` et `http`, et le test vérifie que toutes ses adresses mènent uniquement à `https://github.com/Fazilbek-dev/TorrentClient/`.
 - Le module `libtorrent` n’est importé que dans `torrentclient/engine.py`.
 - Dans le « Moniteur de ressources » de Windows, onglet « Réseau », on ne doit voir que des connexions avec des pairs, des trackers, le DHT et votre routeur. La recherche de mises à jour n’y apparaît qu’après un clic sur « Rechercher des mises à jour… » ou si la recherche automatique est activée, et uniquement vers GitHub. Il n’y a pas de statistiques.
 
@@ -76,13 +76,13 @@ Les nombres, les tailles et la durée suivent les règles de la langue  « 0,
 Tous les textes d’une langue sont dans un seul fichier, `torrentclient/i18n/<code>.py`. Les textes français sont dans [torrentclient/i18n/fr.py](torrentclient/i18n/fr.py).
 
 1. Trouvez le texte dans `TEXTS` (les formes qui dépendent d’un nombre sont dans `PLURALS`) et modifiez-le. Laissez tels quels les champs comme `{name}` et les accolades `{{ }}`.
-2. Lancez les tests  `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. Ils repèrent une clé manquante, un champ cassé ou du jargon technique sur l’écran principal.
+2. Lancez les tests : `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. Ils repèrent une clé manquante, un champ cassé ou du jargon technique sur l’écran principal.
 
 Si vous ne voulez pas toucher au code, ouvrez une issue sur [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) avec le texte actuel, l’endroit où vous l’avez vu et votre correction.
 
 ## Pour les développeurs
 
-Il faut Python 3.13  libtorrent n’a pas de builds pour 3.14.
+Il faut Python 3.13 : libtorrent n’a pas de builds pour 3.14.
 
 ```powershell
 py install 3.13
@@ -90,34 +90,34 @@ py -V:3.13 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Lancer depuis les sources 
+Lancer depuis les sources :
 
 ```powershell
 .venv\Scripts\python -m torrentclient
 ```
 
-Tests 
+Tests :
 
 ```powershell
 .venv\Scripts\python -m pytest -q
 ```
 
-Les tests tournent sans fenêtres  `tests/conftest.py` règle `QT_QPA_PLATFORM=offscreen` par défaut. Pour que les captures d’écran dans ce mode affichent le texte, définissez `QT_QPA_FONTDIR=C:/Windows/Fonts`. `tools/demo.py` fait des captures des fenêtres.
+Les tests tournent sans fenêtres : `tests/conftest.py` règle `QT_QPA_PLATFORM=offscreen` par défaut. Pour que les captures d’écran dans ce mode affichent le texte, définissez `QT_QPA_FONTDIR=C:/Windows/Fonts`. `tools/demo.py` fait des captures des fenêtres.
 
 ### Organisation du code
 
-- `torrentclient/i18n/`  les traductions. `__init__.py` garde la langue actuelle et les fonctions `t()` (texte par clé) et `tp()` (forme selon le nombre)  si une clé manque dans une langue, on prend l’anglais, puis le russe. Chaque `<code>.py` est une langue  `NAME`, `TEXTS`, `PLURALS`, `plural_index`, `NUMBERS` (séparateur décimal, unités, durée) et `FORBIDDEN` (jargon interdit sur l’écran principal). `plurals.py` contient les règles de pluriel communes. L’ordre de `LANGUAGES` est l’ordre de la liste dans les paramètres.
-- `torrentclient/ui/`  l’interface. `theme.py` (thèmes, couleurs d’accentuation, taille du texte), `icons.py` et `icons/` (icônes au trait recolorées selon le thème), `wording.py` (textes des états et des indications en mots simples), `formatting.py` (tailles, vitesse et durée dans la langue actuelle), `qt_translations.py` (boutons standard de Qt dans la langue actuelle), `torrent_list.py` (modèle, filtre et dessin des cartes), `sidebar.py` (filtres à gauche), `status_bar.py` (barre d’état), `window_geometry.py` (taille, position et écran), `torrent_actions.py` (actions du menu du torrent), `widgets.py` (widgets communs).
-- Hors interface  `torrentclient/engine.py` (libtorrent), `torrentclient/disk.py` (espace libre), `torrentclient/updater.py` (mises à jour). Outils  `tools/make_icon.py` (icône), `tools/version_info.py` (propriétés de l’exe), `tools/release.py` (signature de la version et notes de modifications).
+- `torrentclient/i18n/` : les traductions. `__init__.py` garde la langue actuelle et les fonctions `t()` (texte par clé) et `tp()` (forme selon le nombre) : si une clé manque dans une langue, on prend l’anglais, puis le russe. Chaque `<code>.py` est une langue : `NAME`, `TEXTS`, `PLURALS`, `plural_index`, `NUMBERS` (séparateur décimal, unités, durée) et `FORBIDDEN` (jargon interdit sur l’écran principal). `plurals.py` contient les règles de pluriel communes. L’ordre de `LANGUAGES` est l’ordre de la liste dans les paramètres.
+- `torrentclient/ui/` : l’interface. `theme.py` (thèmes, couleurs d’accentuation, taille du texte), `icons.py` et `icons/` (icônes au trait recolorées selon le thème), `wording.py` (textes des états et des indications en mots simples), `formatting.py` (tailles, vitesse et durée dans la langue actuelle), `qt_translations.py` (boutons standard de Qt dans la langue actuelle), `torrent_list.py` (modèle, filtre et dessin des cartes), `sidebar.py` (filtres à gauche), `status_bar.py` (barre d’état), `window_geometry.py` (taille, position et écran), `torrent_actions.py` (actions du menu du torrent), `widgets.py` (widgets communs).
+- Hors interface : `torrentclient/engine.py` (libtorrent), `torrentclient/disk.py` (espace libre), `torrentclient/updater.py` (mises à jour). Outils : `tools/make_icon.py` (icône), `tools/version_info.py` (propriétés de l’exe), `tools/release.py` (signature de la version et notes de modifications).
 
 ### Ajouter une langue
 
-1. Copiez `torrentclient/i18n/en.py` en `torrentclient/i18n/<code>.py` et traduisez  `NAME` (le nom de la langue dans cette langue), `TEXTS`, `PLURALS` avec autant de formes qu’il en faut, `plural_index`, `NUMBERS` et `FORBIDDEN`.
+1. Copiez `torrentclient/i18n/en.py` en `torrentclient/i18n/<code>.py` et traduisez : `NAME` (le nom de la langue dans cette langue), `TEXTS`, `PLURALS` avec autant de formes qu’il en faut, `plural_index`, `NUMBERS` et `FORBIDDEN`.
 2. Ajoutez le code dans `LANGUAGES` de `torrentclient/i18n/__init__.py`. Si Windows désigne la langue par un code inhabituel, vérifiez `resolve_system()` dans le même fichier.
-3. Tests  ajoutez la langue dans `tests/numbers_table.py` (`SPEC`, `PERCENT`, `ETA`) et dans `NAMES`, `PLURAL_RULES` et, pour une langue en alphabet latin, `LATIN_SCRIPT` de `tests/test_i18n_catalogs.py`. Pour une écriture sans espaces entre les mots, ajoutez-la à `SUBSTRING_LANGUAGES` dans `torrentclient/ui/wording.py`.
+3. Tests : ajoutez la langue dans `tests/numbers_table.py` (`SPEC`, `PERCENT`, `ETA`) et dans `NAMES`, `PLURAL_RULES` et, pour une langue en alphabet latin, `LATIN_SCRIPT` de `tests/test_i18n_catalogs.py`. Pour une écriture sans espaces entre les mots, ajoutez-la à `SUBSTRING_LANGUAGES` dans `torrentclient/ui/wording.py`.
 4. Si Inno Setup fournit un fichier de messages pour cette langue (`compiler:Languages\<Name>.isl`), ajoutez-le dans `[Languages]` et `[CustomMessages]` de `installer/TorrentClient.iss` et dans `INSTALLER_LANGUAGES` de `tests/test_build_files.py`. Sinon, le programme d’installation sera en anglais pour cette langue.
 5. Écrivez `docs/changelog/CHANGELOG.<code>.md` avec une section pour la version actuelle et `README.<code>.md`, et ajoutez la langue dans la barre des langues de chaque README (et dans `README_BAR` de `tests/test_build_files.py`).
-6. Lancez tous les tests. `build.ps1` embarque tous les dictionnaires de lui-même. Les boutons standard de Qt sont traduits si PySide6 contient `qtbase_<code>.qm`  sinon, ils restent en anglais.
+6. Lancez tous les tests. `build.ps1` embarque tous les dictionnaires de lui-même. Les boutons standard de Qt sont traduits si PySide6 contient `qtbase_<code>.qm` : sinon, ils restent en anglais.
 
 ### Compilation
 
@@ -127,15 +127,15 @@ powershell -File build.ps1
 
 Le script construit le dossier de l’application `dist\TorrentClient` avec PyInstaller (mode `--onedir`), puis le programme d’installation `dist\TorrentClient-Setup-<version>.exe` avec Inno Setup. La version est lue dans `torrentclient/__init__.py`.
 
-Seulement le dossier de l’application, sans programme d’installation 
+Seulement le dossier de l’application, sans programme d’installation :
 
 ```powershell
 powershell -File build.ps1 -NoInstaller
 ```
 
-Le programme d’installation demande Inno Setup 6 (seulement pour la compilation  les utilisateurs n’en ont pas besoin). Installez-le d’une de ces façons 
+Le programme d’installation demande Inno Setup 6 (seulement pour la compilation : les utilisateurs n’en ont pas besoin). Installez-le d’une de ces façons :
 
-- `choco install innosetup` depuis un PowerShell lancé en administrateur 
+- `choco install innosetup` depuis un PowerShell lancé en administrateur :
 - le programme d’installation officiel de jrsoftware.org, option « Install for me only ».
 
 `build.ps1` cherche `ISCC.exe` dans `PATH`, dans `%LOCALAPPDATA%\Programs\Inno Setup 6`, dans `C:\Program Files (x86)\Inno Setup 6` et dans `C:\Program Files\Inno Setup 6`.
@@ -146,16 +146,16 @@ L’icône `torrentclient/ui/icon.ico` est construite à partir de `docs/superpo
 
 1. Augmentez `__version__` dans `torrentclient/__init__.py`.
 2. Ajoutez une section `## <version>` avec les modifications dans `CHANGELOG.md` (en russe) et la même section dans chaque traduction `docs/changelog/CHANGELOG.<code>.md` (toutes les langues de l’application).
-3. Faites un commit de tout  le dossier de travail doit être propre.
-4. Envoyez le commit sur GitHub  `git push`.
-5. Lancez 
+3. Faites un commit de tout : le dossier de travail doit être propre.
+4. Envoyez le commit sur GitHub : `git push`.
+5. Lancez :
 
 ```powershell
 powershell -File build.ps1 -Release
 ```
 
-Le dépôt GitHub doit être public  avec un dépôt privé, l’application reçoit une erreur 404 et dit à tout le monde « Vous avez la dernière version ». Le script refuse de continuer si le dépôt n’est pas public, si git a des modifications non validées, si le commit actuel n’est pas envoyé sur GitHub, si `gh` n’est pas connecté, si la version `v<version>` existe déjà sur GitHub ou s’il manque la section de la version dans `CHANGELOG.md` ou dans une traduction `docs/changelog/CHANGELOG.<code>.md`. Ensuite, il construit le programme d’installation, signe le manifeste `dist\update.json` (et `dist\update.json.sig`), écrit les notes de modifications `dist\release-notes.md` (en russe, pour la 0.3.x) et `dist\release-notes.<code>.md` dans toutes les langues (l’application affiche le fichier de sa langue), le texte de la page de version `dist\release-body.md` (anglais et russe en entier, les autres langues dans des blocs repliés) et demande s’il faut publier la version (y/n). Ce n’est qu’après `y` qu’il appelle `gh release create`. Il faut GitHub CLI installé et connecté (`gh auth login`) et la clé de publication.
+Le dépôt GitHub doit être public : avec un dépôt privé, l’application reçoit une erreur 404 et dit à tout le monde « Vous avez la dernière version ». Le script refuse de continuer si le dépôt n’est pas public, si git a des modifications non validées, si le commit actuel n’est pas envoyé sur GitHub, si `gh` n’est pas connecté, si la version `v<version>` existe déjà sur GitHub ou s’il manque la section de la version dans `CHANGELOG.md` ou dans une traduction `docs/changelog/CHANGELOG.<code>.md`. Ensuite, il construit le programme d’installation, signe le manifeste `dist\update.json` (et `dist\update.json.sig`), écrit les notes de modifications `dist\release-notes.md` (en russe, pour la 0.3.x) et `dist\release-notes.<code>.md` dans toutes les langues (l’application affiche le fichier de sa langue), le texte de la page de version `dist\release-body.md` (anglais et russe en entier, les autres langues dans des blocs repliés) et demande s’il faut publier la version (y/n). Ce n’est qu’après `y` qu’il appelle `gh release create`. Il faut GitHub CLI installé et connecté (`gh auth login`) et la clé de publication.
 
-La première fois, créez la clé avec `.venv\Scripts\python -m tools.release keygen`  sa partie publique va dans `torrentclient/update_key.py`.
+La première fois, créez la clé avec `.venv\Scripts\python -m tools.release keygen` : sa partie publique va dans `torrentclient/update_key.py`.
 
-**Faites une sauvegarde de `%USERPROFILE%\.torrentclient-release\release.key`.** Sans ce fichier, impossible de publier une mise à jour  les applications installées n’acceptent que les mises à jour signées avec cette clé. Ne faites jamais de commit de ce fichier et ne le donnez à personne.
+**Faites une sauvegarde de `%USERPROFILE%\.torrentclient-release\release.key`.** Sans ce fichier, impossible de publier une mise à jour : les applications installées n’acceptent que les mises à jour signées avec cette clé. Ne faites jamais de commit de ce fichier et ne le donnez à personne.

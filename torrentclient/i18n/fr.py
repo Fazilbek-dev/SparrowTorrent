@@ -186,7 +186,7 @@ TEXTS: dict[str, str] = {
     "details.ratio": "Envoyé : {ratio} du volume téléchargé",
     # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
     # строки не попадают.
-    "details.ratio_hint": "Ne compte que sur les trackers privés",
+    "details.ratio_hint": "Ne compte que pour les trackers privés",
     "details.advanced_hint": "hachage, trackers, personnes",
     "details.hash": "Hachage",
     "details.trackers": "Trackers",

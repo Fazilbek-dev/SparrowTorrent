@@ -176,10 +176,10 @@ TEXTS: dict[str, str] = {
     "details.column.address": "Adres",
     "details.column.state": "Durum",
     "details.column.client": "Uygulama",
-    "details.column.have": "Onlarda olan",
+    "details.column.have": "Onlarda bulunan",
     "details.added": "Eklenme tarihi: {date}",
     "details.added_unknown": "Eklenme tarihi: —",
-    "details.ratio": "Yüklenen: indirilenin {ratio}",
+    "details.ratio": "Yüklenen: indirilenin {ratio} kadarı",
     # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
     # строки не попадают.
     "details.ratio_hint": "Yalnızca özel izleyicilerde önemli",
@@ -220,7 +220,7 @@ TEXTS: dict[str, str] = {
     "settings.dir": "İndirme klasörü",
     "settings.subfolder": "Her torrenti ayrı bir klasöre koy",
     "settings.subfolder_hint": "Her torrent için eklerken değiştirilebilir",
-    "settings.tray": "Kapat düğmesi bildirim alanına küçültsün",
+    "settings.tray": "Kapat düğmesine basınca bildirim alanına küçült",
     "settings.tray_hint": ("İndirmeler sürer; çıkmak için saatin yanındaki simgenin menüsünü "
                            "kullanın"),
     "settings.assoc": ".torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç",
@@ -231,7 +231,7 @@ TEXTS: dict[str, str] = {
     "settings.limit_down": "İndirme hızı sınırı",
     "settings.limit_up": "Yükleme hızı sınırı",
     "settings.no_limit": "sınırsız",
-    "settings.queue": "Aynı anda kaç torrent çalışsın",
+    "settings.queue": "Aynı anda kaç torrent etkin olsun",
     "settings.max_down": "Aynı anda indirilen",
     "settings.max_seed": "Aynı anda paylaşılan",
     "settings.max_total": "Toplam etkin",
