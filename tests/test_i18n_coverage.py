@@ -15,9 +15,6 @@ LOGGERS = {"log", "logging"}
 
 # Временные исключения: файл → разрешённые строки (None — весь файл).
 TEMPORARY: dict[str, frozenset[str] | None] = {
-    # Единицы и числа `formatting.py` переходят на `i18n.numbers()` в задаче 3.
-    # Task 3 removes this.
-    "ui/formatting.py": None,
     # Имя программы: `APP_NAME` переименовывается в «Sparrow Torrent» в задаче 7 (до неё — как
     # было). Task 7 removes this.
     "__init__.py": frozenset({"Воробей"}),

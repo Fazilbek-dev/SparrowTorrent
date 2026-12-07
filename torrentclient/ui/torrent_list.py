@@ -115,7 +115,7 @@ class TorrentListModel(QAbstractListModel):
             self.beginInsertRows(QModelIndex(), first, first + len(new) - 1)
             self._rows.extend(new.values())
             self.endInsertRows()
-            self._stalled_shown.update(t for t in new if self._stalled_at(t, now))
+            self._stalled_shown.update(tid for tid in new if self._stalled_at(tid, now))
 
     def _remove_missing(self, new: dict[str, TorrentView]) -> None:
         gone = [row for row, v in enumerate(self._rows) if v.tid not in new]

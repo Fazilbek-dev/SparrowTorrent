@@ -53,6 +53,7 @@ TEXTS: dict[str, str] = {
     "status.queued_done": "Раздача начнётся, когда освободится место",
     "status.queued_after": "Продолжит после „{name}“",
     "status.queued": "Начнётся, когда закончатся другие",
+    "size.of": "{done} из {total}",
     "status.remaining": "Осталось {eta}",
 
     # Ошибка торрента.

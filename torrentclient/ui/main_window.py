@@ -423,7 +423,7 @@ class MainWindow(QMainWindow):
         иначе карточка выделяется, и меню — для неё одной."""
         tids = self.selected_tids()
         if tid in tids:
-            tids = [tid] + [t for t in tids if t != tid]
+            tids = [tid] + [x for x in tids if x != tid]
         else:
             self.select_tid(tid)
             tids = [tid]

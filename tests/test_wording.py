@@ -318,3 +318,13 @@ def test_texts_follow_current_language(monkeypatch):
     finally:
         i18n.set_language("ru")
     assert state_label("paused") == "На паузе"
+
+
+def test_added_text_date_follows_language():
+    from torrentclient import i18n
+    stamp = int(datetime(2026, 12, 7, 14, 5).timestamp())
+    try:
+        i18n.set_language("de")
+        assert "07.12.26 14:05" in added_text(stamp)
+    finally:
+        i18n.set_language("ru")

@@ -145,10 +145,8 @@ def test_ru_people_matches_wording(n, text):
 @pytest.mark.parametrize("n,index", [
     (0, 2), (1, 0), (2, 1), (4, 1), (5, 2), (11, 2), (12, 2), (14, 2), (15, 2), (21, 0), (22, 1),
     (24, 1), (25, 2), (111, 2), (1001, 0)])
-def test_ru_plural_index_matches_formatting(n, index):
+def test_ru_plural_index(n, index):
     assert i18n._catalog("ru").plural_index(n) == index
-    # Задачи 2–3 могут убрать эту сверку (`formatting.plural` уходит).
-    assert index == ("1", "2", "5").index(formatting.plural(n, "1", "2", "5"))
 
 
 def test_tp_substitutes_extra_values(monkeypatch):
@@ -162,7 +160,7 @@ def test_ru_numbers_match_formatting():
     строки — главное; сверку с `formatting` задача 3 может убрать (она станет круговой)."""
     num = i18n.numbers()
     assert num["decimal"] == ","
-    assert tuple(num["units"]) == formatting._UNITS == ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ")
+    assert tuple(num["units"]) == ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ")
     assert num["speed"].format(size=f"4,0{N}МБ") == formatting.format_speed(4_194_304) == f"4,0{N}МБ/с"
     assert num["bits"].format(n="32") == formatting.format_bits(4_000_000) == f"≈{N}32{N}Мбит/с"
     assert num["percent"].format(n=63) == formatting.format_percent(0.63) == f"63{N}%"

@@ -782,7 +782,7 @@ class DetailsPanel(QTabWidget):
     def _fill_advanced(self, v: TorrentView) -> None:
         self.hash_label.setText(v.tid)
         _fill_table(self.trackers_table,
-                    [[t.url, t.status] for t in self._engine.trackers(v.tid)])
+                    [[tr.url, tr.status] for tr in self._engine.trackers(v.tid)])
         _fill_table(self.peers_table, [
             [p.address, p.client, format_speed(p.down_rate) or "—",
              format_speed(p.up_rate) or "—", format_percent(p.progress)]

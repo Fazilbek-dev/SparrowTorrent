@@ -6,11 +6,12 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from functools import lru_cache
 
+from PySide6.QtCore import QDateTime, QLocale
+
 from torrentclient.engine import State, TorrentView
-from torrentclient.i18n import forbidden, raw, t, tp
+from torrentclient.i18n import current, forbidden, raw, t, tp
 from torrentclient.ui.formatting import (
     format_eta,
     format_percent,
@@ -186,7 +187,9 @@ def added_text(timestamp: int) -> str:
     """«Добавлен: 07.12.2026 14:05» (местное время); без даты — «Добавлен: —»."""
     if timestamp <= 0:
         return t("details.added_unknown")
-    return t("details.added", date=f"{datetime.fromtimestamp(timestamp):%d.%m.%Y %H:%M}")
+    when = QDateTime.fromSecsSinceEpoch(timestamp)  # местное время
+    date = QLocale(current()).toString(when, QLocale.FormatType.ShortFormat)
+    return t("details.added", date=date)
 
 
 def ratio_text(ratio: float) -> str:

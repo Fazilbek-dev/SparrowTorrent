@@ -141,7 +141,7 @@ class StatusLight(QWidget):
         if self._elided() == self._text:
             self.setToolTip(self._tip)
         else:
-            self.setToolTip("\n".join(t for t in (self._text, self._tip) if t))
+            self.setToolTip("\n".join(part for part in (self._text, self._tip) if part))
 
     def sizeHint(self) -> QSize:
         fm = QFontMetrics(_small_font(self))
