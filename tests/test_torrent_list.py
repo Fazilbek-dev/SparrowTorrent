@@ -16,8 +16,12 @@ from torrentclient.ui.torrent_list import (
     TorrentListModel,
     TorrentListView,
     TorrentProxy,
+    priority_chip_colors,
     speed_text,
+    state_chip_colors,
 )
+from torrentclient.ui.theme import contrast, palette_for
+from torrentclient.ui.wording import ACTION_LABEL
 
 
 def _view(tid: str, **kw) -> TorrentView:
@@ -165,6 +169,11 @@ def test_search_casefold_and_transliteration():
     proxy.set_search("дебиан")
     assert _tids(proxy) == ["d"]
     proxy.set_search("xyz")
+    assert _tids(proxy) == []
+    # «ъ»/«ь» латиницей пусты — запрос не должен находить всё подряд.
+    proxy.set_search("ъ")
+    assert _tids(proxy) == []
+    proxy.set_search("ьъ")
     assert _tids(proxy) == []
 
 
@@ -362,3 +371,56 @@ def test_updates_are_fast(qtbot):
     elapsed = time.perf_counter() - start
     assert elapsed < 3.0, elapsed
     assert len(view.selectionModel().selectedRows()) == 1
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+@pytest.mark.parametrize("accent", ["teal", "blue", "purple", "orange", "pink"])
+def test_chip_texts_are_readable(theme, accent):
+    p = palette_for(Settings(theme=theme, accent=accent), system_dark=True)
+    for state in ("metadata", "checking", "downloading", "seeding", "paused", "queued", "error"):
+        text, fill = state_chip_colors(p, state)
+        assert contrast(text, fill) >= 4.5, (state, text, fill)
+    for priority in ("high", "low"):
+        text, _ = priority_chip_colors(p, priority)
+        assert contrast(text, p.surface) >= 4.5, (priority, text)
+
+
+def test_button_tips_come_from_wording():
+    delegate = CardDelegate()
+    assert delegate.button_tip("toggle", _view("a")) == ACTION_LABEL["pause"]
+    assert delegate.button_tip("toggle", _view("a", state="paused")) == ACTION_LABEL["resume"]
+    assert delegate.button_tip("folder", _view("a")) == ACTION_LABEL["folder"]
+    assert delegate.button_tip("more", _view("a")) == ACTION_LABEL["more"]
+
+
+def test_tall_rows_pruned_when_rows_go(qtbot):
+    err = _view("e", state="error", error_kind="no_access", added=2)
+    view, proxy = _shown_view(qtbot, [err, _view("n", added=1)])
+    model = proxy.sourceModel()
+    model.update([replace(err, progress=0.1), _view("n", added=1, progress=0.2)])
+    assert view.tall_rows().get("e") is True
+    model.update([_view("n", added=1, progress=0.2)])
+    assert "e" not in view.tall_rows()
+    # Строка, скрытая фильтром, тоже забывается.
+    model.update([replace(err, progress=0.3), _view("n", added=1, progress=0.2)])
+    assert view.tall_rows().get("e") is True
+    proxy.set_filter("seeding")
+    assert view.tall_rows() == {}
+
+
+def test_click_on_quick_button_with_large_text(qtbot, clean_app):
+    from torrentclient.ui.theme import ThemeManager
+
+    tm = ThemeManager(clean_app)
+    tm.apply(Settings(large_text=True))
+    view, proxy = _shown_view(qtbot, [_view("a", added=2), _view("b", added=1)])
+    target = proxy.index(1, 0)
+    assert view.visualRect(target).height() == round(88 * 15 / 13)
+    view.selectionModel().select(target, QItemSelectionModel.SelectionFlag.ClearAndSelect)
+    rects = view.itemDelegate().button_rects(view.visualRect(target), target.data(VIEW_ROLE),
+                                             True)
+    assert rects["toggle"].width() == round(25 * 15 / 13)
+    with qtbot.waitSignal(view.toggle_requested, timeout=1000) as blocker:
+        qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rects["toggle"].center())
+    assert blocker.args == ["b"]
+    assert [i.row() for i in view.selectionModel().selectedRows()] == [1]

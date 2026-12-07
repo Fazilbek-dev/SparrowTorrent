@@ -4,6 +4,7 @@ from __future__ import annotations
 from torrentclient.engine import State, TorrentView
 from torrentclient.ui.formatting import (
     NBSP,
+    format_eta,
     format_percent,
     format_size,
     format_size_pair,
@@ -25,6 +26,15 @@ RELOCATE_NOTE = (
     "файлы, они найдутся, иначе скачивание начнётся заново."
 )
 
+# Кнопки на карточке торрента.
+ACTION_LABEL = {
+    "pause": "Пауза",
+    "resume": "Продолжить",
+    "folder": "Открыть папку",
+    "more": "Ещё",
+}
+RELOCATE_BUTTON = "Выбрать другую папку"
+
 PRIORITY_LABEL = {"high": "Высокий", "normal": "Обычный", "low": "Низкий"}
 PRIORITY_HINT = {
     "high": "Высокий — начнёт качаться сразу, остальные подождут",
@@ -45,6 +55,11 @@ def error_text(v: TorrentView) -> str:
     if v.error_kind == "disk_full":
         return "На диске закончилось место"
     return f"Ошибка: {v.error}"
+
+
+def remaining(eta: int | None) -> str:
+    """«Осталось 10 мин 23 с»."""
+    return f"Осталось {format_eta(eta)}"
 
 
 def can_relocate(v: TorrentView) -> bool:

@@ -38,13 +38,16 @@ from PySide6.QtWidgets import (
 
 from torrentclient.engine import TorrentView
 from torrentclient.ui import icons
-from torrentclient.ui.formatting import format_bits, format_eta, format_speed
-from torrentclient.ui.theme import Palette, accent_text, mix, theme_manager
+from torrentclient.ui.formatting import format_bits, format_speed
+from torrentclient.ui.theme import AA_TEXT, Palette, accent_text, contrast, mix, theme_manager
 from torrentclient.ui.wording import (
+    ACTION_LABEL,
     PRIORITY_LABEL,
+    RELOCATE_BUTTON,
     STATE_LABEL,
     can_relocate,
     error_text,
+    remaining,
     size_line,
     status_line,
 )
@@ -218,7 +221,9 @@ class TorrentProxy(QSortFilterProxyModel):
     def set_search(self, text: str) -> None:
         self.beginFilterChange()
         self._search = text.strip().casefold()
-        self._search_latin = self._search.translate(_TRANSLIT)
+        latin = self._search.translate(_TRANSLIT)
+        # Запрос из одних «ъ»/«ь» латиницей пуст — пустая строка нашлась бы в любом имени.
+        self._search_latin = latin if latin != self._search else ""
         self.endFilterChange()
 
     def set_sort(self, mode: str) -> None:
@@ -244,7 +249,7 @@ class TorrentProxy(QSortFilterProxyModel):
         if not self._search:
             return True
         name = v.name.casefold()
-        return self._search in name or self._search_latin in name
+        return self._search in name or bool(self._search_latin and self._search_latin in name)
 
     def lessThan(self, left, right) -> bool:
         src = self.sourceModel()
@@ -274,8 +279,6 @@ _INDETERMINATE = 0.38
 _CHIP_FILL = 0x18 / 255
 _CHIP_BORDER = 0x55 / 255
 
-_BUTTON_TIPS = {"folder": "Открыть папку", "more": "Ещё", "relocate": None}
-RELOCATE_TEXT = "Выбрать другую папку"
 
 
 def _pixel_size(font: QFont) -> int:
@@ -372,7 +375,7 @@ def speed_segments(v: TorrentView) -> list[tuple[str, str]]:
             return []
         parts = [(f"↓ {speed}", "down"), (format_bits(v.down_rate), "bits")]
         if v.eta is not None:
-            parts.append((f"· Осталось {format_eta(v.eta)}", "time"))
+            parts.append((f"· {remaining(v.eta)}", "time"))
         return parts
     if v.state == "seeding":
         speed = format_speed(v.up_rate)
@@ -383,6 +386,37 @@ def speed_segments(v: TorrentView) -> list[tuple[str, str]]:
 def speed_text(v: TorrentView) -> str:
     """«↓ 4,0 МБ/с ≈ 32 Мбит/с · Осталось 10 мин 23 с»; у раздачи — «↑ 117 КБ/с»."""
     return " ".join(text for text, _ in speed_segments(v))
+
+
+def _tone(p: Palette, state: str) -> str:
+    name = _STATE_TONE.get(state, "muted")
+    return p.accent if name == "accent" else getattr(p, name)
+
+
+def readable(color: str, background: str, dark: bool) -> str:
+    """`color`, при нужде осветлённый (тёмная тема) или затемнённый (светлая) до контраста AA
+    с `background`."""
+    toward = "#ffffff" if dark else "#000000"
+    for i in range(51):
+        c = mix(color, toward, i / 50)
+        if contrast(c, background) >= AA_TEXT:
+            return c
+    return toward
+
+
+def state_chip_colors(p: Palette, state: str) -> tuple[str, str]:
+    """Метка состояния: (цвет текста, заливка). Заливка — цвет состояния `#…18` поверх
+    карточки, текст — читаемый на ней."""
+    tone = _tone(p, state)
+    fill = mix(p.surface, tone, _CHIP_FILL)
+    base = accent_text(p) if state == "downloading" else tone
+    return readable(base, fill, p.dark), fill
+
+
+def priority_chip_colors(p: Palette, priority: str) -> tuple[str, str]:
+    """Метка приоритета (без заливки): (цвет текста, цвет рамки до прозрачности)."""
+    base = p.warn if priority == "high" else p.muted
+    return readable(base, p.surface, p.dark), base
 
 
 def _qcolor(color: str, alpha: float = 1.0) -> QColor:
@@ -451,7 +485,7 @@ class CardDelegate(QStyledItemDelegate):
         top, bottom = bar.bottom() + 1 + m.s(4), rect.bottom() + 1 - m.s(8)
         bh = m.s(26)
         by = top + (bottom - top - bh) // 2
-        bw = m.fm_chip.horizontalAdvance(RELOCATE_TEXT) + m.s(18)
+        bw = m.fm_chip.horizontalAdvance(RELOCATE_BUTTON) + m.s(18)
         left, avail = bar.left(), bar.width()
         gap = m.s(10)
         tw = min(m.fm_foot.horizontalAdvance(error_text(v)), max(0, avail - bw - gap))
@@ -526,8 +560,7 @@ class CardDelegate(QStyledItemDelegate):
         return int(r.left())
 
     def _tone(self, p: Palette, state: str) -> str:
-        name = _STATE_TONE.get(state, "muted")
-        return p.accent if name == "accent" else getattr(p, name)
+        return _tone(p, state)
 
     def _paint_chips(self, painter: QPainter, rect: QRect, v: TorrentView, p: Palette,
                      m: _Metrics, buttons: dict[str, QRect]) -> int:
@@ -535,14 +568,12 @@ class CardDelegate(QStyledItemDelegate):
         quick = [r for key, r in buttons.items() if key != "relocate"]
         right = (min(r.left() for r in quick) - m.s(8)) if quick else line.right() + 1
         cy = line.center().y() + 1
-        tone = self._tone(p, v.state)
         if v.priority in ("high", "low"):
-            color = p.warn if v.priority == "high" else p.muted
-            right = self._chip(painter, right, cy, PRIORITY_LABEL[v.priority], m, color, None,
-                               _qcolor(color, _CHIP_BORDER)) - m.s(6)
-        text_color = accent_text(p) if v.state == "downloading" else tone
-        return self._chip(painter, right, cy, STATE_LABEL.get(v.state, v.state), m, text_color,
-                          _qcolor(tone, _CHIP_FILL), None)
+            text, base = priority_chip_colors(p, v.priority)
+            right = self._chip(painter, right, cy, PRIORITY_LABEL[v.priority], m, text, None,
+                               _qcolor(base, _CHIP_BORDER)) - m.s(6)
+        text, fill = state_chip_colors(p, v.state)
+        return self._chip(painter, right, cy, STATE_LABEL[v.state], m, text, QColor(fill), None)
 
     def _paint_title(self, painter: QPainter, rect: QRect, v: TorrentView, p: Palette,
                      m: _Metrics, chips_left: int) -> None:
@@ -639,12 +670,12 @@ class CardDelegate(QStyledItemDelegate):
         painter.drawRoundedRect(QRectF(button).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         painter.setFont(m.chip)
         painter.setPen(QColor(p.text))
-        painter.drawText(button, Qt.AlignmentFlag.AlignCenter, RELOCATE_TEXT)
+        painter.drawText(button, Qt.AlignmentFlag.AlignCenter, RELOCATE_BUTTON)
 
     def button_tip(self, key: str, v: TorrentView) -> str | None:
         if key == "toggle":
-            return "Продолжить" if v.state == "paused" else "Пауза"
-        return _BUTTON_TIPS.get(key)
+            return ACTION_LABEL["resume" if v.state == "paused" else "pause"]
+        return ACTION_LABEL.get(key)
 
 
 # --- Вид ---
@@ -801,6 +832,30 @@ class TorrentListView(QListView):
         return super().viewportEvent(event)
 
     # --- Модель ---
+
+    def reset(self) -> None:
+        self._tall.clear()
+        super().reset()
+
+    def rowsAboutToBeRemoved(self, parent, start: int, end: int) -> None:
+        model = self.model()
+        for row in range(start, end + 1):
+            v = model.index(row, 0, parent).data(VIEW_ROLE)
+            if v is not None:
+                self._tall.pop(v.tid, None)
+        super().rowsAboutToBeRemoved(parent, start, end)
+
+    def rowsInserted(self, parent, start: int, end: int) -> None:
+        super().rowsInserted(parent, start, end)
+        model = self.model()
+        for row in range(start, end + 1):
+            v = model.index(row, 0, parent).data(VIEW_ROLE)
+            if v is not None:
+                self._tall[v.tid] = _has_error_row(v)
+
+    def tall_rows(self) -> dict[str, bool]:
+        """Какие карточки последний раз были высокими (со строкой ошибки), по tid."""
+        return dict(self._tall)
 
     def dataChanged(self, top_left, bottom_right, roles=()) -> None:
         super().dataChanged(top_left, bottom_right, roles)

@@ -4,15 +4,18 @@ import pytest
 from torrentclient.engine import TorrentView
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.wording import (
+    ACTION_LABEL,
     FILE_PRIORITY_LABEL,
     FORBIDDEN,
     PRIORITY_HINT,
     PRIORITY_LABEL,
+    RELOCATE_BUTTON,
     RELOCATE_NOTE,
     STATE_LABEL,
     can_relocate,
     error_text,
     people,
+    remaining,
     size_line,
     status_line,
 )
@@ -143,6 +146,8 @@ def _texts():
     out = list(STATE_LABEL.values()) + list(PRIORITY_LABEL.values())
     out += list(PRIORITY_HINT.values()) + list(FILE_PRIORITY_LABEL.values())
     out.append(RELOCATE_NOTE)
+    out += list(ACTION_LABEL.values()) + [RELOCATE_BUTTON]
+    out += [remaining(eta) for eta in (None, 8, 623, 9665, 300_000)]
     for state in STATES:
         for kind in ("", "no_access", "not_found", "disk_full", "other"):
             for stalled in (False, True):
@@ -161,3 +166,10 @@ def test_no_forbidden_words():
     for text in _texts():
         for word in FORBIDDEN:
             assert word not in text.casefold(), (word, text)
+
+
+def test_card_action_labels():
+    assert ACTION_LABEL == {"pause": "Пауза", "resume": "Продолжить", "folder": "Открыть папку",
+                            "more": "Ещё"}
+    assert RELOCATE_BUTTON == "Выбрать другую папку"
+    assert remaining(623) == f"Осталось 10{NBSP}мин 23{NBSP}с"
