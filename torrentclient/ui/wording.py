@@ -212,10 +212,16 @@ def _forbidden_patterns(words: tuple[str, ...]) -> list[tuple[str, re.Pattern]]:
     return [(w, re.compile(rf"(?<![^\W\d_]){re.escape(w)}")) for w in words]
 
 
+def fold(text: str) -> str:
+    """Текст без учёта регистра для поиска запрещённых слов. `casefold` превращает турецкую
+    «İ» в «i» с отдельной точкой сверху (U+0307) — точка убирается: «İzleyici» → «izleyici»."""
+    return text.casefold().replace("\u0307", "")
+
+
 def forbidden_words(text: str) -> list[str]:
     """Запрещённые слова текущего языка (`i18n.forbidden()`), с которых начинается
     какое-нибудь слово `text` (без учёта регистра)."""
-    folded = text.casefold()
+    folded = fold(text)
     return [w for w, rx in _forbidden_patterns(forbidden()) if rx.search(folded)]
 
 

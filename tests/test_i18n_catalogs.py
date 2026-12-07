@@ -235,8 +235,9 @@ def _views():
 
 
 def _jargon(text: str, words: tuple[str, ...]) -> list[str]:
-    """Запрещённые слова, с которых начинается какое-нибудь слово `text` (как в `wording`)."""
-    folded = text.casefold()
+    """Запрещённые слова, с которых начинается какое-нибудь слово `text` (как в `wording`:
+    после `casefold` убрана точка U+0307 турецкой «İ»)."""
+    folded = text.casefold().replace("\u0307", "")
     return [w for w, rx in wording._forbidden_patterns(words) if rx.search(folded)]
 
 
@@ -260,6 +261,29 @@ def test_main_texts_have_no_forbidden_words(code, lang):
         for stalled in (False, True):
             texts[f"status_line {i} {stalled}"] = wording.status_line(v, stalled)
     assert {k: _jargon(t, words) for k, t in texts.items() if _jargon(t, words)} == {}
+
+
+@pytest.mark.skipif("tr" not in CODES, reason="турецкого словаря ещё нет")
+def test_turkish_capital_dotted_i_is_caught(lang):
+    """`casefold` даёт из «İ» «i» и отдельную точку (U+0307): без её удаления «İZLEYİCİLER»
+    не совпало бы с «izleyici»."""
+    lang("tr")
+    assert "İZLEYİCİLER".casefold() != "izleyiciler"  # точка и правда остаётся
+    for text in ("İZLEYİCİLER", "İzleyiciler", "izleyiciler"):
+        assert wording.forbidden_words(text) == ["izleyici"], text
+        assert _jargon(text, ("izleyici",)) == ["izleyici"], text
+    assert wording.forbidden_words("EŞLER") == ["eşler"]
+
+
+# Подписи, которые Qt рисует прописными (`QFont.Capitalization.AllUppercase` в
+# `sidebar._caption`). Qt переводит «i» в «I» без учёта языка, а по-турецки нужна «İ».
+UPPERCASE_KEYS = ("sidebar.title", "sidebar.speed_now")
+
+
+@pytest.mark.skipif("tr" not in CODES, reason="турецкого словаря ещё нет")
+def test_turkish_uppercase_captions_have_no_dotted_i():
+    texts = {k: _cat("tr").TEXTS[k] for k in UPPERCASE_KEYS}
+    assert {k: v for k, v in texts.items() if "i" in v} == {}
 
 
 @pytest.mark.parametrize("code", CODES)

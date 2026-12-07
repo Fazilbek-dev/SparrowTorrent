@@ -49,7 +49,7 @@ TEXTS: dict[str, str] = {
     "status.stalled": "Kişiler bekleniyor…",
     "status.downloading": "İndiriliyor",
     "status.seeding": "Başkalarıyla paylaşılıyor",
-    "status.paused": "Sizin tarafınızdan duraklatıldı",
+    "status.paused": "Elle duraklatıldı",
     # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
     "status.queued_done": "Sırası gelince paylaşmaya başlayacak",
     "status.queued_after": "“{name}” bitince devam edecek",
@@ -179,7 +179,7 @@ TEXTS: dict[str, str] = {
     "details.column.have": "Onlarda olan",
     "details.added": "Eklenme tarihi: {date}",
     "details.added_unknown": "Eklenme tarihi: —",
-    "details.ratio": "Gönderilen: indirilenin {ratio}",
+    "details.ratio": "Yüklenen: indirilenin {ratio}",
     # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
     # строки не попадают.
     "details.ratio_hint": "Yalnızca özel izleyicilerde önemli",
@@ -353,9 +353,9 @@ NUMBERS = {
 }
 
 # Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием):
-# seed, peer, DHT, hash, tracker, izleyici (трекер; и с заглавной «İ»: `casefold` даёт «i̇» —
-# «i» с точкой сверху отдельным знаком), eş (участник: «eşler»), gönderen (так турецкие клиенты
-# зовут раздающих), oran (ratio: «paylaşım oranı»), tohum (seed дословно). На главном экране нет
-# слов, начинающихся с «eş» («eşit», «eşleşme», «eşzamanlı») и с «oran».
-FORBIDDEN: tuple[str, ...] = ("seed", "peer", "dht", "hash", "tracker", "izleyici",
-                              "i̇zleyici", "eş", "gönderen", "oran", "tohum")
+# seed, peer, DHT, hash, tracker, izleyici (трекер; заглавная «İ» тоже ловится: проверка убирает
+# точку U+0307, которую оставляет `casefold`), eşler (участники), gönderen (так турецкие клиенты
+# зовут раздающих), oranı (ratio: «paylaşım oranı»), tohum (seed дословно). «eşler» и «oranı», а
+# не «eş» и «oran»: с тех начинаются обычные слова («eşit», «eşzamanlı», «orantılı»).
+FORBIDDEN: tuple[str, ...] = ("seed", "peer", "dht", "hash", "tracker", "izleyici", "eşler",
+                              "gönderen", "oranı", "tohum")

@@ -343,9 +343,12 @@ def test_no_bin_question_button_says_delete_permanently(code, parent, engine, se
         texts.append(yes.text())
         return checkbox is not None, checkbox is not None  # first: yes + files; second: no
 
+    # The real permanent deletion: declining must keep the folder even after TorrentRemoved.
+    flow = RemoveFlow(engine, parent, ask=ask, warn=Warnings(), has_recycle_bin=lambda p: False,
+                      move_to_recycle_bin=Fake())
     i18n.set_language(code)
     try:
-        _flow(engine, parent, ask, bin_=False).start([tid])
+        flow.start([tid])
         assert texts == [i18n.t("remove.button"), i18n.t("remove.delete_permanently")]
         assert texts[1] != texts[0]
     finally:
@@ -354,6 +357,7 @@ def test_no_bin_question_button_says_delete_permanently(code, parent, engine, se
         assert texts[1] == "Delete permanently"
     if code == "ru":
         assert texts[1] == DELETE_FOREVER
+    _deliver_removed(engine, flow, tid)
     assert folder.is_dir()  # «Отмена» on the second question: nothing deleted
 
 

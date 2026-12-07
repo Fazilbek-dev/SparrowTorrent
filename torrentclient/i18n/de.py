@@ -34,7 +34,7 @@ TEXTS: dict[str, str] = {
     # Состояния торрента (метка на карточке).
     "state.metadata": "Vorbereitung",
     "state.checking": "Prüfung",
-    "state.downloading": "Download",
+    "state.downloading": "Lädt herunter",
     "state.seeding": "Fertig",
     "state.paused": "Pausiert",
     "state.queued": "Wartet",
@@ -44,7 +44,7 @@ TEXTS: dict[str, str] = {
     "status.metadata": "Torrent-Infos werden geladen…",
     "status.checking": "Heruntergeladene Dateien werden geprüft…",
     "status.searching": "Suche nach Teilnehmern zum Herunterladen…",
-    "status.stalled": "Warte auf Teilnehmer…",
+    "status.stalled": "Warten auf Teilnehmer…",
     "status.downloading": "Wird heruntergeladen",
     "status.seeding": "Wird mit anderen geteilt",
     "status.paused": "Von Ihnen pausiert",
@@ -90,20 +90,21 @@ TEXTS: dict[str, str] = {
     "priority.high": "Hoch",
     "priority.normal": "Normal",
     "priority.low": "Niedrig",
-    "priority.skip": "Nicht laden",
+    "priority.skip": "Nicht herunterladen",
     # Приоритет папки, у файлов которой приоритеты разные.
     "priority.mixed": "Gemischt",
     "priority.hint.high": "Hoch – startet sofort, die anderen warten",
     "priority.hint.normal": "Normal – wartet, bis er an der Reihe ist",
     "priority.hint.low": "Niedrig – startet, wenn ein anderer fertig ist",
 
-    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`): все — причастия/прилагательные о
+    # торрентах («какие»), от тех же глаголов, что метка и строка состояния.
     "filter.all": "Alle",
-    "filter.downloading": "Herunterladen",
-    "filter.seeding": "Teilen",
+    "filter.downloading": "Herunterladend",
+    "filter.seeding": "Teilend",
     "filter.paused": "Pausiert",
     "filter.queued": "Wartend",
-    "filter.error": "Fehler",
+    "filter.error": "Fehlerhaft",
     "sidebar.title": "Torrents",
     "sidebar.speed_now": "Aktuelles Tempo",
     "sidebar.speed_in": "empfangen",
@@ -145,7 +146,7 @@ TEXTS: dict[str, str] = {
     # Строка состояния: связь с сетью, лимиты, место на диске.
     "connection.connecting": "Verbinden…",
     "connection.online": "Verbunden",
-    "connection.no_incoming": "Keine eingehenden Verbindungen – Downloads evtl. langsamer",
+    "connection.no_incoming": "Keine eingehenden Verbindungen – Downloads können langsamer sein",
     "connection.offline": "Keine Verbindung",
     "connection.no_incoming_tip": ("Die Geschwindigkeit kann geringer sein. Aktivieren Sie "
                                    "UPnP am Router oder leiten Sie Port {port} manuell weiter."),
@@ -175,7 +176,7 @@ TEXTS: dict[str, str] = {
     "details.column.address": "Adresse",
     "details.column.state": "Status",
     "details.column.client": "Programm",
-    "details.column.have": "Haben sie",
+    "details.column.have": "Vorhanden",
     "details.added": "Hinzugefügt: {date}",
     "details.added_unknown": "Hinzugefügt: —",
     "details.ratio": "Hochgeladen: {ratio} der heruntergeladenen Menge",
@@ -199,7 +200,7 @@ TEXTS: dict[str, str] = {
     "add.save_to": "Speichern in",
     "add.subfolder": "In eigenen Ordner legen",
     "add.subfolder_named": "In eigenen Ordner „{name}“ legen",
-    "add.subfolder_hint": "Wenn aus, landen die Dateien direkt im gewählten Ordner",
+    "add.subfolder_hint": "Wenn deaktiviert, landen die Dateien direkt im gewählten Ordner",
     "add.select_all": "Alle auswählen",
     "add.clear_all": "Auswahl aufheben",
     "add.start": "Sofort starten",
