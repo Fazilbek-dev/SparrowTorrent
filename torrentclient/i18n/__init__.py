@@ -1,0 +1,102 @@
+"""Переводы интерфейса: текущий язык, тексты по ключу, формы по числу, числа языка.
+
+Словарь языка — модуль `torrentclient.i18n.<код>` (устройство описано в `ru.py`). Новый язык —
+это новый файл-словарь и его код в `LANGUAGES`.
+
+Текст берётся в момент показа (`t`, `tp`), поэтому смена языка действует сразу. Ключа нет в
+словаре текущего языка — берётся английский, потом русский (исходный). Нет и там — `KeyError`:
+это ошибка программиста, её ловит тест полноты словарей.
+"""
+from __future__ import annotations
+
+import importlib
+from types import ModuleType
+
+# Коды языков в порядке списка в настройках.
+LANGUAGES: tuple[str, ...] = ("ru", "en", "es", "pt", "fr", "de", "tr", "uk", "uz", "zh", "ja")
+_SOURCE = "ru"  # исходный словарь: в нём есть все ключи
+_FALLBACK = "en"  # следующий после текущего языка
+
+# Китайский традиционным письмом (словаря для него нет) — английский; остальной китайский
+# («zh-Hans», «zh-CN», «zh-SG», просто «zh») — `zh`.
+_ZH_TRADITIONAL = {"hant", "tw", "hk", "mo"}
+
+_current = _SOURCE
+_loaded: dict[str, ModuleType | None] = {}
+
+
+def _catalog(code: str) -> ModuleType | None:
+    """Словарь языка или None, если его файла пока нет."""
+    if code not in _loaded:
+        name = f"{__name__}.{code}"
+        try:
+            _loaded[code] = importlib.import_module(name)
+        except ModuleNotFoundError as exc:
+            if exc.name != name:  # словарь есть, но сам что-то не нашёл — это ошибка
+                raise
+            _loaded[code] = None
+    return _loaded[code]
+
+
+def _chain() -> list[ModuleType]:
+    """Словари по порядку поиска: текущий язык, английский, русский (без повторов и пропусков)."""
+    codes = dict.fromkeys((_current, _FALLBACK, _SOURCE))
+    return [cat for cat in map(_catalog, codes) if cat is not None]
+
+
+def current() -> str:
+    """Код текущего языка."""
+    return _current
+
+
+def set_language(code: str) -> None:
+    """Сделать язык текущим; неизвестный код — `ValueError`."""
+    global _current
+    if code not in LANGUAGES:
+        raise ValueError(f"unknown language: {code!r}")
+    _current = code
+
+
+def t(key: str, **kwargs: object) -> str:
+    """Текст по ключу на текущем языке; с `kwargs` — с подстановкой `{имя}`."""
+    for cat in _chain():
+        text = cat.TEXTS.get(key)
+        if text is not None:
+            return text.format(**kwargs) if kwargs else text
+    raise KeyError(key)
+
+
+def tp(key: str, n: int, **kwargs: object) -> str:
+    """Форма по числу n («Подключено 5 человек») с подстановкой `{n}` и `kwargs`."""
+    for cat in _chain():
+        forms = cat.PLURALS.get(key)
+        if forms is not None:
+            return forms[cat.plural_index(n)].format(n=n, **kwargs)
+    raise KeyError(key)
+
+
+def numbers() -> dict:
+    """Разделитель, единицы и шаблоны чисел текущего языка (`NUMBERS` словаря)."""
+    return _chain()[0].NUMBERS
+
+
+def forbidden() -> tuple[str, ...]:
+    """Слова, которых не должно быть на главном экране, на текущем языке."""
+    return _chain()[0].FORBIDDEN
+
+
+def resolve_system(ui_languages: list[str]) -> str:
+    """Язык для «Как в Windows»: первый распознанный из языков интерфейса Windows
+    (`QLocale.system().uiLanguages()`, например «ru-RU», «zh-Hans-CN»). Ничего — английский."""
+    for tag in ui_languages:
+        parts = tag.casefold().replace("_", "-").split("-")
+        lang, rest = parts[0], set(parts[1:])
+        if lang == "zh":
+            # Письмо важнее региона («zh-Hans-HK» — упрощённое). Традиционное — английский,
+            # дальше не ищем.
+            if "hans" not in rest and rest & _ZH_TRADITIONAL:
+                return _FALLBACK
+            return "zh"
+        if lang in LANGUAGES:
+            return lang
+    return _FALLBACK
