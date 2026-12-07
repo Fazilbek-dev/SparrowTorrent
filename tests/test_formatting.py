@@ -20,6 +20,7 @@ def test_format_size():
     assert format_size(375_390_208) == f"358{N}МБ"
     assert format_size(6_120_328_396) == f"5,7{N}ГБ"
     assert format_size(442_381_631_488) == f"412{N}ГБ"
+    assert format_size(1_048_575) == f"1,0{N}МБ"
 
 
 def test_format_speed_and_bits():
@@ -31,7 +32,7 @@ def test_format_speed_and_bits():
 
 
 @pytest.mark.parametrize("sec,text", [
-    (None, "—"), (0, f"0{N}с"), (8, f"8{N}с"), (59, f"59{N}с"),
+    (None, "—"), (-5, f"0{N}с"), (0, f"0{N}с"), (8, f"8{N}с"), (59, f"59{N}с"),
     (60, f"1{N}мин 00{N}с"), (623, f"10{N}мин 23{N}с"), (3599, f"59{N}мин 59{N}с"),
     (3600, f"1{N}ч 00{N}мин 00{N}с"), (9665, f"2{N}ч 41{N}мин 05{N}с"),
     (86399, f"23{N}ч 59{N}мин 59{N}с"), (86400, f"1{N}дн 0{N}ч"), (273600, f"3{N}дн 4{N}ч"),
@@ -43,6 +44,7 @@ def test_format_eta(sec, text):
 def test_ratio_and_percent():
     assert format_ratio(0.1234) == "0,12×"
     assert format_percent(0.63) == f"63{N}%" and format_percent(0.996) == f"99{N}%"
+    assert format_percent(0.57) == f"57{N}%" and format_percent(0.29) == f"29{N}%"
 
 
 def test_plural():

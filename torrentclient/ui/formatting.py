@@ -16,7 +16,7 @@ def format_size(n: int) -> str:
         return f"{n}{NBSP}Б"
     value = float(n)
     unit = 0
-    while value >= 1024 and unit < len(_UNITS) - 1:
+    while round(value) >= 1024 and unit < len(_UNITS) - 1:
         value /= 1024
         unit += 1
     return f"{_number(value)}{NBSP}{_UNITS[unit]}"
@@ -40,6 +40,7 @@ def format_bits(bps: int) -> str:
 def format_eta(seconds: int | None) -> str:
     if seconds is None:
         return "—"
+    seconds = max(seconds, 0)
     if seconds < 60:
         return f"{seconds}{NBSP}с"
     minutes, sec = divmod(seconds, 60)
@@ -57,7 +58,7 @@ def format_ratio(r: float) -> str:
 
 
 def format_percent(progress: float) -> str:
-    return f"{int(progress * 100)}{NBSP}%"
+    return f"{int(round(progress * 100, 6))}{NBSP}%"
 
 
 def plural(n: int, one: str, few: str, many: str) -> str:
