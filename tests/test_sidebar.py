@@ -84,11 +84,14 @@ def test_speeds(qtbot):
     assert s.down_label.text() == f"↓ 0{NBSP}Б/с"
     assert s.up_label.text() == f"↑ 0{NBSP}Б/с"
     assert s.down_bits.text() == "" and s.up_bits.text() == ""
+    # При нуле строки «≈ … Мбит/с» нет совсем: под скоростью не остаётся пустой строки.
+    assert not s.down_bits.isVisibleTo(s) and not s.up_bits.isVisibleTo(s)
     s.set_speeds(4_000_000, 400_000)
     assert s.down_label.text() == f"↓ 3,8{NBSP}МБ/с"
     assert s.down_bits.text() == f"≈{NBSP}32{NBSP}Мбит/с"
     assert s.up_label.text() == f"↑ 391{NBSP}КБ/с"
     assert s.up_bits.text() == f"≈{NBSP}3,2{NBSP}Мбит/с"
+    assert s.down_bits.isVisibleTo(s) and s.up_bits.isVisibleTo(s)
 
 
 def test_texts_have_no_forbidden_words(qtbot):

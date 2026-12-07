@@ -3,26 +3,14 @@
 
 from __future__ import annotations
 
-import base64
 import logging
 import os
 import time
 from collections import deque
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from PySide6.QtCore import (
-    QByteArray,
-    QItemSelectionModel,
-    QMargins,
-    QModelIndex,
-    QPoint,
-    QRect,
-    QSize,
-    Qt,
-    QTimer,
-)
-from PySide6.QtGui import QAction, QColor, QFont, QFontMetrics, QGuiApplication, QPainter
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer
+from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -36,15 +24,13 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
-    QPushButton,
-    QSizePolicy,
     QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from torrentclient import APP_NAME, __version__, disk
+from torrentclient import APP_NAME, __version__
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -55,67 +41,34 @@ from torrentclient.engine import (
 )
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
-from torrentclient.ui import icons
+from torrentclient.ui import icons, window_geometry
 from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
-from torrentclient.ui.formatting import format_bits, format_rate, format_speed
 from torrentclient.ui.remove_flow import RemoveFlow
 from torrentclient.ui.settings_dialog import SettingsDialog
 from torrentclient.ui.sidebar import FilterSidebar
-from torrentclient.ui.theme import Palette, ThemeManager, accent_ink, theme_manager
-from torrentclient.ui.torrent_list import TorrentListModel, TorrentListView, TorrentProxy, readable
+from torrentclient.ui.status_bar import (
+    ConnectionStatus,
+    StatusPanel,
+    menu_above,
+    speed_limit_menu,
+)
+from torrentclient.ui.theme import ThemeManager, accent_ink, theme_manager
+from torrentclient.ui.torrent_list import TorrentListModel, TorrentListView, TorrentProxy
 from torrentclient.ui.tray import Tray, app_icon
 from torrentclient.ui.update_flow import UpdateController
-from torrentclient.ui.widgets import BASE_PX, IconTextButton, pixel_size, text_scale
-from torrentclient.ui.wording import (
-    CONNECTION_LABEL,
-    EMPTY_HINT,
-    EMPTY_TITLE,
-    LIMIT_TIP,
-    NO_INCOMING_TIP,
-    NOTHING_FOUND,
-    OFFLINE_TIP,
-    SORT_LABEL,
-    free_space_text,
-)
+from torrentclient.ui.widgets import CollapsingToolbar, IconTextButton, text_scale
+from torrentclient.ui.wording import EMPTY_HINT, EMPTY_TITLE, NOTHING_FOUND, SORT_LABEL
 
 log = logging.getLogger(__name__)
 
 REFRESH_MS = 1000
 FREE_SPACE_MS = 10_000
-# Размер окна при первом запуске (`.window` макета).
-DEFAULT_SIZE = QSize(1180, 720)
-# Запас на рамку и заголовок окна: до показа окна их размер ещё неизвестен.
-_FRAME_MARGINS = QMargins(8, 32, 8, 8)
-# Сколько секунд без связи считается «Подключаемся…», прежде чем «Нет сети».
-CONNECTING_SECONDS = 30.0
-# Сколько секунд после запуска не ждать входящих подключений.
-INCOMING_GRACE_SECONDS = 120.0
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
 SOURCE_URL = "https://github.com/Fazilbek-dev/TorrentClient"
 ICON_PX = 17
-
-# Быстрый выбор лимита скорости из строки состояния, КиБ/с.
-_LIMIT_PRESETS = [50, 100, 250, 500, 1024, 2048, 5120, 10240]
-
-
-def _limit(kib: int) -> str:
-    """Подпись лимита: «1,0 МБ/с ≈ 8,4 Мбит/с»."""
-    bps = kib * 1024
-    return f"{format_speed(bps)} {format_bits(bps)}"
-
-
-def _speed_text(arrow: str, bps: int, limit_kib: int) -> str:
-    """«↓ 4,0 МБ/с ≈ 34 Мбит/с (лимит 5,0 МБ/с)»."""
-    parts = [f"{arrow} {format_rate(bps)}"]
-    bits = format_bits(bps)
-    if bits:
-        parts.append(bits)
-    if limit_kib > 0:
-        parts.append(f"(лимит {format_speed(limit_kib * 1024)})")
-    return " ".join(parts)
 
 
 def _request_key(req: AddRequest) -> tuple[str, str]:
@@ -136,127 +89,6 @@ class _Handled:
     """Чем закончилась обработка запроса: когда и с каким торрентом (None — отмена или ошибка)."""
     finished: float
     tid: str | None
-
-
-# --- Положение окна ---
-
-def _available_screens() -> tuple[list[QRect], QRect]:
-    """Доступные области всех экранов и основного."""
-    screens = [s.availableGeometry() for s in QGuiApplication.screens()]
-    primary = QGuiApplication.primaryScreen()
-    if primary is not None:
-        return screens, primary.availableGeometry()
-    return screens, screens[0] if screens else QRect(QPoint(0, 0), DEFAULT_SIZE)
-
-
-def _centered(size: QSize, area: QRect) -> QRect:
-    """Окно размера `size` (не больше экрана) по центру `area` вместе с рамкой."""
-    inner = area.marginsRemoved(_FRAME_MARGINS)
-    rect = QRect(QPoint(0, 0), size.boundedTo(inner.size()))
-    rect.moveCenter(inner.center())
-    return rect
-
-
-def fit_on_screens(rect: QRect, screens: list[QRect], primary: QRect) -> QRect:
-    """`rect`, если окно видно хоть на одном экране; иначе — по центру основного экрана."""
-    if any(s.intersects(rect) for s in screens):
-        return rect
-    return _centered(rect.size(), primary)
-
-
-# --- Строка состояния ---
-
-class ConnectionStatus:
-    """Связь с сетью по признакам движка (`update` раз в секунду):
-
-    - «Подключаемся…» — связи нет меньше 30 с (в том числе первые 30 с после запуска);
-    - «Нет сети» — дольше 30 с нет ни узлов поиска, ни участников;
-    - «Подключено к сети» — связь есть, и есть входящие подключения или с запуска прошло меньше
-      120 с;
-    - «Нет входящих подключений…» — связь есть, а входящих нет дольше 120 с.
-    """
-
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
-        self._clock = clock
-        self._start = clock()
-        self._offline_since: float | None = self._start
-
-    def update(self, connected: bool, incoming: bool) -> str:
-        now = self._clock()
-        if not connected:
-            if self._offline_since is None:
-                self._offline_since = now
-            return "offline" if now - self._offline_since > CONNECTING_SECONDS else "connecting"
-        self._offline_since = None
-        if incoming or now - self._start < INCOMING_GRACE_SECONDS:
-            return "online"
-        return "no_incoming"
-
-
-# Цвет точки и текста по состоянию связи (поле палитры).
-_LIGHT_TONE = {"online": "good", "no_incoming": "warn", "offline": "bad", "connecting": "faint"}
-
-
-class StatusLight(QWidget):
-    """«● Подключено к сети»: цветная точка 7 px и текст цвета состояния (`.online` макета)."""
-
-    DOT = 7
-    GAP = 6
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        self._kind = "connecting"
-        self._text = ""
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
-        theme_manager().changed.connect(self.update)
-
-    def text(self) -> str:
-        return self._text
-
-    def kind(self) -> str:
-        return self._kind
-
-    def set_state(self, kind: str, text: str, tip: str) -> None:
-        if (kind, text, tip) == (self._kind, self._text, self.toolTip()):
-            return
-        self._kind, self._text = kind, text
-        self.setToolTip(tip)
-        self.updateGeometry()
-        self.update()
-
-    def _font(self) -> QFont:
-        f = QFont(self.font())
-        f.setPixelSize(round(pixel_size(self.font()) * 11 / BASE_PX))
-        return f
-
-    def sizeHint(self) -> QSize:
-        fm = QFontMetrics(self._font())
-        return QSize(self.DOT + self.GAP + fm.horizontalAdvance(self._text) + 1, fm.height())
-
-    def colors(self, p: Palette) -> tuple[str, str]:
-        """(цвет точки, цвет текста)."""
-        tone = getattr(p, _LIGHT_TONE[self._kind])
-        text = p.muted if self._kind == "connecting" else readable(tone, p.surface, p.dark)
-        return tone, text
-
-    def paintEvent(self, event) -> None:
-        dot, text = self.colors(theme_manager().palette())
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(dot))
-        top = (self.height() - self.DOT) / 2
-        painter.drawEllipse(0, top, self.DOT, self.DOT)
-        painter.setFont(self._font())
-        painter.setPen(QColor(text))
-        painter.drawText(self.rect().adjusted(self.DOT + self.GAP, 0, 0, 0),
-                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._text)
-        painter.end()
-
-    def changeEvent(self, event) -> None:
-        super().changeEvent(event)
-        if event.type() == event.Type.FontChange:
-            self.updateGeometry()
 
 
 class SearchEdit(QLineEdit):
@@ -349,7 +181,8 @@ class MainWindow(QMainWindow):
 
         theme_manager().changed.connect(self._on_theme)
         self._sync_sizes()
-        self._restore_geometry()
+        window_geometry.restore(self, settings.window_geometry)
+        QGuiApplication.instance().commitDataRequest.connect(self._on_commit_data)
 
         self.connection = ConnectionStatus()
         self.timer = QTimer(self)
@@ -413,7 +246,7 @@ class MainWindow(QMainWindow):
         return button
 
     def _create_toolbar(self) -> QFrame:
-        bar = QFrame()
+        bar = CollapsingToolbar()
         bar.setProperty("role", "toolbar")
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(14, 12, 14, 12)
@@ -439,6 +272,7 @@ class MainWindow(QMainWindow):
 
         self.search_edit = SearchEdit()
         self.search_edit.setMinimumWidth(SearchEdit.MIN_WIDTH)
+        self.search_edit.setClearButtonEnabled(True)
         self.search_edit.setPlaceholderText("Поиск по названию")
         self._search_icon = self.search_edit.addAction(
             icons.icon("search", theme_manager().palette().faint),
@@ -453,6 +287,9 @@ class MainWindow(QMainWindow):
         self.gear_button.clicked.connect(self._show_gear_menu)
         self._icon_buttons.append((self.gear_button, "gear", False))
         layout.addWidget(self.gear_button)
+        bar.set_collapsible([self.magnet_button, self.resume_button, self.pause_button,
+                             self.remove_button])
+        self.toolbar = bar
         return bar
 
     def _create_cards_page(self) -> QFrame:
@@ -557,27 +394,14 @@ class MainWindow(QMainWindow):
     def _create_status_bar(self) -> None:
         bar = self.statusBar()
         bar.setSizeGripEnabled(False)
-        box = QWidget()
-        layout = QHBoxLayout(box)
-        # Поля и промежутки — с учётом полей подписей и кнопок из QSS (6 px по бокам): текст
-        # начинается в 14 px от края, между частями 18 px (`.statusbar` макета).
-        layout.setContentsMargins(12, 0, 6, 0)
-        layout.setSpacing(6)
-        self.conn_light = StatusLight()
-        layout.addWidget(self.conn_light)
-        layout.addSpacing(6)
-        self.down_label = QPushButton()
-        self.up_label = QPushButton()
-        for button, kind in ((self.down_label, "down"), (self.up_label, "up")):
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(LIMIT_TIP)
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            button.clicked.connect(lambda _=False, k=kind, b=button: self.show_speed_limit_menu(k, b))
-            layout.addWidget(button)
-        layout.addStretch(1)
-        self.free_label = QLabel()
-        layout.addWidget(self.free_label)
-        bar.addWidget(box, 1)
+        self.status_panel = StatusPanel()
+        self.status_panel.limit_clicked.connect(
+            lambda kind, anchor: self.show_speed_limit_menu(kind, anchor))
+        bar.addWidget(self.status_panel, 1)
+        self.conn_light = self.status_panel.conn_light
+        self.down_label = self.status_panel.down_label
+        self.up_label = self.status_panel.up_label
+        self.free_label = self.status_panel.free_label
 
     def _sync_sizes(self) -> None:
         """Размеры значков, кнопки-шестерёнки и поиска — от размера текста."""
@@ -603,7 +427,6 @@ class MainWindow(QMainWindow):
 
     def _on_theme(self) -> None:
         self._sync_sizes()
-        self.conn_light.update()
 
     # --- обновление ---
 
@@ -632,24 +455,14 @@ class MainWindow(QMainWindow):
         self.tray.update_tooltip(down, up)
         self.sidebar.set_speeds(down, up)
         s = self._settings
-        self.down_label.setText(_speed_text("↓", down, s.download_limit_kib))
-        self.up_label.setText(_speed_text("↑", up, s.upload_limit_kib))
+        self.status_panel.set_speeds(down, up, s.download_limit_kib, s.upload_limit_kib)
         connected = (self._engine.dht_nodes() > 0
                      or any(v.seeds + v.peers > 0 for v in self.model.views()))
         kind = self.connection.update(connected, self._engine.has_incoming())
-        if kind == "no_incoming":
-            tip = NO_INCOMING_TIP.format(port=self._engine.listen_port())
-        elif kind == "offline":
-            tip = OFFLINE_TIP
-        else:
-            tip = ""
-        self.conn_light.set_state(kind, CONNECTION_LABEL[kind], tip)
+        self.status_panel.set_connection(kind, self._engine.listen_port())
 
     def _refresh_free_space(self) -> None:
-        path = self._settings.download_dir
-        free = disk.free_space(path)
-        self.free_label.setText("" if free is None else free_space_text(disk.drive_label(path), free))
-        self.free_label.setToolTip(path)
+        self.status_panel.set_free_space(self._settings.download_dir)
 
     def _update_stack(self, *_) -> None:
         """Список, заглушка «Здесь появятся ваши загрузки» или «Ничего не найдено»."""
@@ -723,20 +536,8 @@ class MainWindow(QMainWindow):
     def speed_limit_menu(self, kind: str) -> QMenu:
         """Меню быстрого выбора лимита: kind — «down» (загрузка) или «up» (отдача)."""
         field = "download_limit_kib" if kind == "down" else "upload_limit_kib"
-        current = getattr(self._settings, field)
-        menu = QMenu(self)
-        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        values = sorted({*_LIMIT_PRESETS, current} - {0})
-        for kib in [0, *values]:
-            text = "Без ограничения" if kib == 0 else _limit(kib)
-            act = menu.addAction(text)
-            act.setData(kib)
-            act.setCheckable(True)
-            act.setChecked(kib == current)
-            act.triggered.connect(lambda _=False, v=kib: self._set_limit(field, v))
-            if kib == 0:
-                menu.addSeparator()
-        return menu
+        return speed_limit_menu(self, getattr(self._settings, field),
+                                lambda kib: self._set_limit(field, kib))
 
     def _set_limit(self, field: str, kib: int) -> None:
         self._apply_settings(replace(self._settings, **{field: kib}))
@@ -745,8 +546,7 @@ class MainWindow(QMainWindow):
                               pos: QPoint | None = None) -> QMenu:
         menu = self.speed_limit_menu(kind)
         if pos is None and anchor is not None:
-            pos = anchor.mapToGlobal(QPoint(0, 0))
-            pos.setY(pos.y() - menu.sizeHint().height())
+            pos = menu_above(anchor, menu)
         menu.popup(pos or self.mapToGlobal(QPoint(0, 0)))
         return menu
 
@@ -784,30 +584,14 @@ class MainWindow(QMainWindow):
 
     def save_window_geometry(self) -> None:
         """Запоминает положение, размер, монитор и «развёрнуто» в настройках."""
-        data = self.saveGeometry().toBase64().data().decode("ascii")
+        data = window_geometry.save(self)
         if data != self._settings.window_geometry:
             self._store_settings(replace(self._settings, window_geometry=data), warn=False)
 
-    def _restore_geometry(self) -> None:
-        """Положение окна из настроек; при первом запуске, при повреждённом значении и если окно
-        оказалось вне всех экранов — по центру основного экрана."""
-        restored = False
-        data = self._settings.window_geometry
-        if data:
-            try:
-                raw = base64.b64decode(data, validate=True)
-            except ValueError:
-                raw = b""
-            restored = bool(raw) and self.restoreGeometry(QByteArray(raw))
-            if not restored:
-                log.warning("Сохранённое положение окна не прочитано, окно — по центру экрана")
-        screens, primary = _available_screens()
-        if not restored:
-            self.setGeometry(_centered(DEFAULT_SIZE, primary))
-            return
-        fitted = fit_on_screens(self.geometry(), screens, primary)
-        if fitted != self.geometry():
-            self.setGeometry(fitted)
+    def _on_commit_data(self, _manager=None) -> None:
+        """Конец сеанса Windows: Qt 6 окна сам не закрывает, поэтому положение окна
+        сохраняется здесь."""
+        self.save_window_geometry()
 
     # --- выделение ---
 

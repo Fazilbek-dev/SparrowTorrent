@@ -13,9 +13,11 @@ from torrentclient.args import AddRequest
 from torrentclient.engine import TorrentRemoved, TorrentView
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
-from torrentclient.ui import main_window
+from torrentclient.ui import main_window, status_bar, window_geometry
 from torrentclient.ui.add_dialog import AddTorrentDialog
-from torrentclient.ui.main_window import ConnectionStatus, MainWindow, StatusLight, fit_on_screens
+from torrentclient.ui.main_window import MainWindow
+from torrentclient.ui.status_bar import ConnectionStatus, StatusLight
+from torrentclient.ui.window_geometry import fit_on_screens
 from torrentclient.ui.torrent_list import VIEW_ROLE
 from torrentclient.ui.wording import FORBIDDEN
 
@@ -48,8 +50,13 @@ def _status_widgets(window):
             + bar.findChildren(StatusLight))
 
 
+def _text(w) -> str:
+    # Подпись, которую можно сократить многоточием, хранит полный текст отдельно.
+    return w.full_text() if hasattr(w, "full_text") else w.text()
+
+
 def _status_text(window) -> str:
-    return " | ".join(w.text() for w in _status_widgets(window))
+    return " | ".join(_text(w) for w in _status_widgets(window))
 
 
 def _select_row(window, row: int) -> None:
@@ -68,6 +75,14 @@ def _avail() -> QRect:
     return QGuiApplication.primaryScreen().availableGeometry()
 
 
+def _need_screen(width: int, height: int) -> None:
+    """Пропуск, если экран меньше нужного (offscreen без offscreen.json — 800×800): Qt сам
+    ужимает окно под экран, и проверять запоминание нечего."""
+    avail = _avail()
+    if avail.width() < width or avail.height() < height:
+        pytest.skip(f"экран {avail.width()}×{avail.height()} меньше {width}×{height}")
+
+
 # --- окно, список, строка состояния ---
 
 def test_title_and_first_run_geometry(window):
@@ -75,7 +90,7 @@ def test_title_and_first_run_geometry(window):
     avail = _avail()
     geo = window.geometry()
     if avail.width() >= 1180 + 40 and avail.height() >= 720 + 80:
-        assert geo.size() == main_window.DEFAULT_SIZE
+        assert geo.size() == window_geometry.DEFAULT_SIZE
     assert avail.contains(geo)
     assert abs(geo.center().x() - avail.center().x()) <= 1
     # Строки меню нет: её пункты — в меню шестерёнки.
@@ -105,7 +120,7 @@ def test_status_texts_have_no_forbidden_words(window, engine, monkeypatch):
         clock[0] += age
         window._refresh_status()
         for w in _status_widgets(window):
-            seen += [w.text(), w.toolTip()]
+            seen += [_text(w), w.toolTip()]
     joined = " ".join(seen).casefold()
     assert not [w for w in FORBIDDEN if w in joined]
     for label in ("Подключаемся…", "Нет сети", "Подключено к сети",
@@ -184,14 +199,14 @@ def test_speed_limit_menu_labels_have_megabits(window):
 
 
 def test_free_space_label(window, monkeypatch, tmp_path):
-    monkeypatch.setattr(main_window.disk, "free_space", lambda path: 412 * 1024 ** 3)
-    monkeypatch.setattr(main_window.disk, "drive_label", lambda path: "D:")
+    monkeypatch.setattr(status_bar.disk, "free_space", lambda path: 412 * 1024 ** 3)
+    monkeypatch.setattr(status_bar.disk, "drive_label", lambda path: "D:")
     window._refresh_free_space()
-    assert window.free_label.text() == "Свободно на D: 412 ГБ"
+    assert window.free_label.full_text() == "Свободно на D: 412 ГБ"
     assert window.free_timer.interval() == 10_000 and window.free_timer.isActive()
-    monkeypatch.setattr(main_window.disk, "free_space", lambda path: None)
+    monkeypatch.setattr(status_bar.disk, "free_space", lambda path: None)
     window._refresh_free_space()
-    assert window.free_label.text() == ""
+    assert window.free_label.full_text() == ""
 
 
 def test_sidebar_speeds_follow_totals(window, engine, monkeypatch):
@@ -748,6 +763,8 @@ def test_geometry_remembered_after_hiding_to_tray(qtbot, engine, tmp_path):
     storage = Storage(tmp_path / "data")
     w1 = MainWindow(engine, storage, Settings(close_to_tray=True))
     qtbot.addWidget(w1)
+    least = w1.minimumSizeHint()
+    _need_screen(120 + max(900, least.width()) + 40, 90 + max(600, least.height()) + 80)
     w1.tray.available = True
     rect = _rect_on_screen(w1)
     w1.setGeometry(rect)
@@ -792,12 +809,14 @@ def test_geometry_off_all_screens_moves_to_primary_center(qtbot, engine, tmp_pat
     w1 = MainWindow(engine, storage, Settings())
     qtbot.addWidget(w1)
     w1.timer.stop()
+    least = w1.minimumSizeHint()
+    _need_screen(120 + max(900, least.width()) + 40, 90 + max(600, least.height()) + 80)
     rect = _rect_on_screen(w1)
     w1.setGeometry(rect)
     w1.save_window_geometry()
     # Монитор, где было окно, отключён: остался один экран далеко справа.
     far = QRect(5000, 0, 1600, 900)
-    monkeypatch.setattr(main_window, "_available_screens", lambda: ([far], far))
+    monkeypatch.setattr(window_geometry, "available_screens", lambda: ([far], far))
     w2 = MainWindow(engine, storage, storage.load_settings())
     qtbot.addWidget(w2)
     w2.timer.stop()
@@ -821,3 +840,54 @@ def test_fit_on_screens():
     huge = QRect(-5000, 0, 4000, 3000)
     moved = fit_on_screens(huge, screens, screens[0])
     assert screens[0].contains(moved)
+
+
+def test_geometry_saved_when_windows_session_ends(qtbot, engine, tmp_path):
+    # Qt 6 в конце сеанса окна не закрывает: положение сохраняет commitDataRequest.
+    from PySide6.QtCore import SIGNAL
+
+    app = QGuiApplication.instance()
+    signal = SIGNAL("commitDataRequest(QSessionManager&)")
+    before = app.receivers(signal)
+    storage = Storage(tmp_path / "data")
+    w = MainWindow(engine, storage, Settings())
+    qtbot.addWidget(w)
+    w.timer.stop()
+    assert app.receivers(signal) == before + 1
+    assert storage.load_settings().window_geometry == ""
+    w._on_commit_data(None)
+    assert storage.load_settings().window_geometry == w._settings.window_geometry != ""
+
+
+@pytest.mark.parametrize("themed", [False, True])
+def test_window_fits_small_laptop(qtbot, engine, tmp_path, clean_app, themed):
+    # 1280 px при масштабе 150 % — 853 логических пикселя: окно должно помещаться с запасом.
+    from torrentclient.ui.theme import ThemeManager
+
+    if themed:
+        ThemeManager(clean_app).apply(Settings())
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings())
+    qtbot.addWidget(w)
+    w.timer.stop()
+    assert w.minimumSizeHint().width() <= 800
+
+
+def test_toolbar_buttons_become_icons_when_narrow(qtbot, window):
+    _need_screen(1300, 800)
+    window.resize(1180, 720)
+    window.show()
+    qtbot.waitUntil(lambda: window.toolbar.width() >= 1100, timeout=2000)
+    buttons = (window.magnet_button, window.resume_button, window.pause_button,
+               window.remove_button)
+    assert not any(b.is_compact() for b in buttons)
+    window.resize(window.minimumSizeHint().width(), 720)
+    qtbot.waitUntil(lambda: all(b.is_compact() for b in buttons), timeout=2000)
+    assert window.pause_button.toolTip() == "Пауза"
+    assert window.pause_button.text() == "Пауза"
+    assert not window.add_button.is_compact()
+    window.resize(1180, 720)
+    qtbot.waitUntil(lambda: not any(b.is_compact() for b in buttons), timeout=2000)
+
+
+def test_search_has_clear_button(window):
+    assert window.search_edit.isClearButtonEnabled()

@@ -225,7 +225,7 @@ class FilterSidebar(QFrame):
         inner.setSpacing(0)
         inner.addWidget(self._caption(SPEED_NOW, 0, 8))
         self.down_label, self.down_bits = self._speed_row(inner, "link", SPEED_IN)
-        inner.addSpacing(8)
+        inner.addSpacing(6)
         self.up_label, self.up_bits = self._speed_row(inner, "good", SPEED_OUT)
         outer.addLayout(inner)
         self.set_speeds(0, 0)
@@ -245,8 +245,6 @@ class FilterSidebar(QFrame):
         layout.addLayout(row)
         bits = QLabel()
         bits.setProperty("role", "hint")
-        # Пустая строка «≈ … Мбит/с» при нуле не должна сдвигать блок.
-        bits.setMinimumHeight(bits.fontMetrics().height())
         layout.addWidget(bits)
         return speed, bits
 
@@ -280,8 +278,10 @@ class FilterSidebar(QFrame):
     def set_speeds(self, down: int, up: int) -> None:
         self.down_label.setText(f"↓ {format_rate(down)}")
         self.up_label.setText(f"↑ {format_rate(up)}")
-        self.down_bits.setText(format_bits(down))
-        self.up_bits.setText(format_bits(up))
+        # «≈ … Мбит/с» при нуле не показывается, и строка под скоростью не остаётся пустой.
+        for label, bps in ((self.down_bits, down), (self.up_bits, up)):
+            label.setText(format_bits(bps))
+            label.setVisible(bps > 0)
 
     # --- Тема и размер текста ---
 

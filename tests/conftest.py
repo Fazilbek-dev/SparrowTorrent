@@ -9,17 +9,26 @@ def _offscreen_with_screen() -> str:
     """Платформа offscreen с экраном 1920×1080 (`offscreen.json`) вместо 800×800 по умолчанию:
     на маленьком экране Qt ужимает окно 1180×720 и сохранённое положение окна.
 
-    Путь — относительный: аргументы платформы делятся двоеточием, и «D:» в пути их ломает."""
+    Путь — относительный: аргументы платформы делятся двоеточием, и «D:» в пути их ломает.
+    Поэтому QApplication создаётся сразу (`pytest_configure`), пока текущая папка та же. Если
+    файла не найти (другой диск), остаётся обычный offscreen: несуществующий configfile
+    роняет Qt."""
     config = os.path.join(os.path.dirname(os.path.abspath(__file__)), "offscreen.json")
     try:
         rel = os.path.relpath(config)
     except ValueError:  # текущая папка на другом диске
+        return "offscreen"
+    if ":" in rel or not os.path.isfile(rel):
         return "offscreen"
     return "offscreen:configfile=" + rel.replace("\\", "/")
 
 
 if os.environ["QT_QPA_PLATFORM"] == "offscreen":
     os.environ["QT_QPA_PLATFORM"] = _offscreen_with_screen()
+    # Без шрифтов offscreen рисует квадратики, и размеры подписей не похожи на настоящие.
+    _fonts = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+    if os.path.isdir(_fonts):
+        os.environ.setdefault("QT_QPA_FONTDIR", _fonts)
 
 import faulthandler
 import time
@@ -32,6 +41,20 @@ import pytest
 from torrentclient.engine import Engine
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
+
+_app = None
+
+
+def pytest_configure(config):
+    """QApplication — сразу, пока текущая папка та, от которой считался путь к offscreen.json
+    (pytest-qt берёт уже созданное приложение)."""
+    global _app
+    from PySide6.QtWidgets import QApplication
+
+    if QApplication.instance() is None:
+        _app = QApplication([])
+        _app.setApplicationName(config.getini("qt_qapp_name") or "pytest-qt-qapp")
+
 
 # Переопределения настроек сессии для тестов: только 127.0.0.1, без DHT/LSD/UPnP/NAT-PMP.
 LOCAL = {
