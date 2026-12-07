@@ -50,6 +50,10 @@ ETA: dict[str, dict[str, str]] = {
     # «10 min 23 s», «3 j 4 h» (jours).
     "fr": {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
            "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}j {{h}}{N}h"},
+    # «10 Min. 23 Sek.», «2 Std. 41 Min. 05 Sek.», «3 Tg. 4 Std.».
+    "de": {"s": f"{{s}}{N}Sek.", "ms": f"{{m}}{N}Min. {{s:02d}}{N}Sek.",
+           "hms": f"{{h}}{N}Std. {{m:02d}}{N}Min. {{s:02d}}{N}Sek.",
+           "dh": f"{{d}}{N}Tg. {{h}}{N}Std."},
 }
 
 
