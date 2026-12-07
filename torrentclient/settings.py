@@ -30,6 +30,8 @@ class Settings:
     large_text: bool = False
     create_subfolder: bool = True
     sort_mode: Literal["newest", "name", "size", "progress", "priority"] = "newest"
+    # Положение, размер, монитор и «развёрнуто» главного окна: base64 от saveGeometry().
+    window_geometry: str = ""
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:

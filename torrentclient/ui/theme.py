@@ -271,6 +271,7 @@ QFrame[role="inset"] { background: $surface2; border: 1px solid $line; border-ra
 QFrame[role="toolbar"] { background: $surface; border: none; border-bottom: 1px solid $line; }
 QFrame[role="footer"] { background: $surface2; border: none; border-top: 1px solid $line; }
 QFrame[role="page"] { background: $bg; border: none; }
+QFrame[role="panel"] { background: $surface; border: none; border-top: 1px solid $line; }
 QFrame[frameShape="4"], QFrame[frameShape="5"] { background: $line; border: none; }
 QFrame[frameShape="4"] { max-height: 1px; min-height: 1px; }
 QFrame[frameShape="5"] { max-width: 1px; min-width: 1px; }
@@ -297,6 +298,8 @@ QPushButton[primary="true"]:hover { background: $fill_hover; border-color: $fill
 QPushButton[primary="true"]:pressed { background: $fill_pressed; border-color: $fill_pressed; }
 QPushButton[primary="true"]:disabled { background: $primary_disabled; border-color: transparent; color: $on_primary_disabled; }
 QPushButton[compact="true"] { padding: 3px 9px; min-height: 18px; font-size: ${fs12}px; border-radius: 6px; }
+QFrame[role="toolbar"] QPushButton { padding: 6px 12px; }
+QFrame[role="toolbar"] QPushButton[iconOnly="true"] { padding: 0; }
 QPushButton::menu-indicator {
     image: url("$chevron_down"); subcontrol-origin: padding; subcontrol-position: center right;
     width: 12px; height: 12px; right: -4px;

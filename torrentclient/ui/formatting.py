@@ -37,6 +37,11 @@ def format_speed(bps: int) -> str:
     return f"{format_size(bps)}/с"
 
 
+def format_rate(bps: int) -> str:
+    """Скорость для сводок (боковая панель, строка состояния, трей): при нуле — «0 Б/с»."""
+    return format_speed(bps) or f"0{NBSP}Б/с"
+
+
 def format_bits(bps: int) -> str:
     """Скорость в мегабитах, как её называет провайдер: «≈ 32 Мбит/с»."""
     if bps <= 0:

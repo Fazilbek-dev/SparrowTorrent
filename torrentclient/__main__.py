@@ -8,6 +8,7 @@ import traceback
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from torrentclient import APP_NAME, INTERNAL_NAME
 from torrentclient.app_log import setup_logging
 from torrentclient.args import parse_args
 from torrentclient.engine import Engine
@@ -74,7 +75,8 @@ def main() -> int:
         return code
 
     app = QApplication(sys.argv)
-    app.setApplicationName("TorrentClient")
+    app.setApplicationName(INTERNAL_NAME)
+    app.setApplicationDisplayName(APP_NAME)
     # Крестик окна сворачивает в трей; выход — через QApplication.quit() (меню трея и окна).
     app.setQuitOnLastWindowClosed(False)
     # Тема применяется, как только известны настройки, — до создания окна.
@@ -101,7 +103,7 @@ def main() -> int:
     theme.apply(settings)
     engine = Engine(storage, settings)
     try:
-        window = MainWindow(engine, storage, settings)
+        window = MainWindow(engine, storage, settings, theme=theme)
         # Повторный запуск (с аргументами или без) выводит окно на передний план.
         single.received.connect(window.activate_and_handle)
         connect_shutdown(app, window, engine)

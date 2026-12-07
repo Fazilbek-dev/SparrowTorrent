@@ -25,7 +25,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -40,6 +40,7 @@ from torrentclient.engine import TorrentView
 from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_bits, format_speed
 from torrentclient.ui.theme import AA_TEXT, Palette, accent_text, contrast, mix, theme_manager
+from torrentclient.ui.widgets import pixel_size
 from torrentclient.ui.wording import (
     ACTION_LABEL,
     PRIORITY_LABEL,
@@ -282,7 +283,7 @@ _CHIP_BORDER = 0x55 / 255
 
 
 def _pixel_size(font: QFont) -> int:
-    return font.pixelSize() if font.pixelSize() > 0 else QFontInfo(font).pixelSize()
+    return pixel_size(font)
 
 
 def _font(base: QFont, px: int, weight: QFont.Weight = QFont.Weight.Normal,

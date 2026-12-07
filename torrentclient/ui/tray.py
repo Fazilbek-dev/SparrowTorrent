@@ -9,8 +9,9 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
+from torrentclient import APP_NAME
 from torrentclient.engine import Engine
-from torrentclient.ui.formatting import format_size
+from torrentclient.ui.formatting import format_rate
 
 ICON_PATH = Path(__file__).with_name("icon.svg")
 
@@ -44,7 +45,7 @@ class Tray(QObject):
         # уведомление об обновлении, а не о завершённой загрузке.
         self._update_message = False
         self.icon.messageClicked.connect(self._on_message_clicked)
-        self.icon.setToolTip("TorrentClient")
+        self.icon.setToolTip(APP_NAME)
         if self.available:
             self.icon.show()
 
@@ -53,7 +54,7 @@ class Tray(QObject):
             self._window.bring_to_front()
 
     def update_tooltip(self, down: int, up: int) -> None:
-        self.icon.setToolTip(f"TorrentClient\n↓ {format_size(down)}/с  ↑ {format_size(up)}/с")
+        self.icon.setToolTip(f"{APP_NAME}\n↓ {format_rate(down)}  ↑ {format_rate(up)}")
 
     def _on_message_clicked(self) -> None:
         if self._update_message:
@@ -62,7 +63,7 @@ class Tray(QObject):
     def notify_finished(self, name: str) -> None:
         if self.available:
             self._update_message = False
-            self.icon.showMessage("Загрузка завершена", name)
+            self.icon.showMessage(APP_NAME, f"Скачано: {name}")
 
     def notify_update(self, version: str) -> None:
         if self.available:

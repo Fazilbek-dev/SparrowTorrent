@@ -17,8 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient.engine import Engine, FileView, TorrentView
-from torrentclient.ui.formatting import format_size, format_speed
-from torrentclient.ui.torrent_model import progress_text
+from torrentclient.ui.formatting import format_percent, format_size, format_speed
 
 _CHECKED = Qt.CheckState.Checked
 _UNCHECKED = Qt.CheckState.Unchecked
@@ -117,7 +116,7 @@ class DetailsPanel(QTabWidget):
             peers = self._engine.peers(self.tid) if self.tid else []
             _fill_table(self.peers_tab, [
                 [p.address, p.client, format_speed(p.down_rate) or "—", format_speed(p.up_rate) or "—",
-                 progress_text(p.progress)] for p in peers])
+                 format_percent(p.progress)] for p in peers])
 
     # --- «Общее» ---
 
@@ -153,7 +152,7 @@ class DetailsPanel(QTabWidget):
                 state = _CHECKED if f.wanted else _UNCHECKED
                 if self._apply_tid is None and item.checkState(0) != state:
                     item.setCheckState(0, state)
-                text = progress_text(f.progress)
+                text = format_percent(f.progress)
                 if item.text(2) != text:
                     item.setText(2, text)
         finally:

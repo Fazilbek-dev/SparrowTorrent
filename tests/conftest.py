@@ -4,6 +4,23 @@ import os
 # переменной окружения QT_QPA_PLATFORM. Задаётся до импорта PySide6/Qt.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+
+def _offscreen_with_screen() -> str:
+    """Платформа offscreen с экраном 1920×1080 (`offscreen.json`) вместо 800×800 по умолчанию:
+    на маленьком экране Qt ужимает окно 1180×720 и сохранённое положение окна.
+
+    Путь — относительный: аргументы платформы делятся двоеточием, и «D:» в пути их ломает."""
+    config = os.path.join(os.path.dirname(os.path.abspath(__file__)), "offscreen.json")
+    try:
+        rel = os.path.relpath(config)
+    except ValueError:  # текущая папка на другом диске
+        return "offscreen"
+    return "offscreen:configfile=" + rel.replace("\\", "/")
+
+
+if os.environ["QT_QPA_PLATFORM"] == "offscreen":
+    os.environ["QT_QPA_PLATFORM"] = _offscreen_with_screen()
+
 import faulthandler
 import time
 from dataclasses import dataclass

@@ -1,0 +1,298 @@
+"""Боковая панель главного окна: фильтры со значками и счётчиками и «Скорость сейчас».
+
+По `.sidebar` макета: строки фильтров с промежутком 9 px между значком и текстом, счётчик справа,
+выбранная строка — мягкая заливка акцентом и акцентный текст. Строки рисуются сами: у кнопок Qt
+промежуток между значком и текстом задаёт стиль, и из QSS его не поменять.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from torrentclient.ui import icons
+from torrentclient.ui.formatting import format_bits, format_rate
+from torrentclient.ui.theme import Palette, accent_text, mix, theme_manager
+from torrentclient.ui.torrent_list import FILTERS, readable
+from torrentclient.ui.widgets import BASE_PX, pixel_size, text_scale
+from torrentclient.ui.wording import (
+    FILTER_LABEL,
+    SIDEBAR_TITLE,
+    SPEED_IN,
+    SPEED_NOW,
+    SPEED_OUT,
+)
+
+# Значок каждого фильтра (файлы `ui/icons/<имя>.svg`).
+FILTER_ICON = {
+    "all": "all",
+    "downloading": "download",
+    "seeding": "seed",
+    "paused": "pause",
+    "queued": "queue",
+    "error": "error",
+}
+
+# Ширина панели при обычном размере текста (`grid-template-columns: 220px 1fr`).
+WIDTH = 220
+# Мягкая заливка выбранной строки (`#2fb8b014`) и строки под мышью.
+_ACTIVE_TINT = 0x14 / 255
+_HOVER_TINT = 0.05
+
+
+class FilterRow(QAbstractButton):
+    """Строка фильтра: значок, название и справа счётчик."""
+
+    GAP = 9  # между значком и текстом
+    PAD = 9  # поля строки
+    ICON = 17
+    RADIUS = 7
+
+    def __init__(self, key: str, text: str, icon_name: str, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.key = key
+        self.icon_name = icon_name
+        self._count = 0
+        self.setText(text)
+        self.setCheckable(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    # --- Данные ---
+
+    def count(self) -> int:
+        return self._count
+
+    def set_count(self, n: int) -> None:
+        if n != self._count:
+            self._count = n
+            self.update()
+
+    # --- Размеры ---
+
+    def _k(self) -> float:
+        return text_scale(self)
+
+    def _count_font(self) -> QFont:
+        f = QFont(self.font())
+        f.setPixelSize(round(pixel_size(self.font()) * 12 / BASE_PX))
+        f.setFeature(QFont.Tag("tnum"), 1)
+        return f
+
+    def _icon_px(self) -> int:
+        return round(self.ICON * self._k())
+
+    def sizeHint(self) -> QSize:
+        fm = QFontMetrics(self.font())
+        cm = QFontMetrics(self._count_font())
+        pad = round(self.PAD * self._k())
+        gap = round(self.GAP * self._k())
+        h = 2 * pad + max(fm.height(), self._icon_px())
+        w = (2 * pad + self._icon_px() + gap + fm.horizontalAdvance(self.text()) + gap
+             + cm.horizontalAdvance("999"))
+        return QSize(w, h)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, self.sizeHint().height())
+
+    def icon_rect(self) -> QRect:
+        pad = round(self.PAD * self._k())
+        side = self._icon_px()
+        return QRect(pad, (self.height() - side) // 2, side, side)
+
+    def count_rect(self) -> QRect:
+        pad = round(self.PAD * self._k())
+        w = QFontMetrics(self._count_font()).horizontalAdvance(str(self._count))
+        return QRect(self.width() - pad - w, 0, w, self.height())
+
+    def text_rect(self) -> QRect:
+        icon = self.icon_rect()
+        left = icon.left() + icon.width() + round(self.GAP * self._k())
+        right = self.count_rect().left() - round(self.GAP * self._k())
+        tw = QFontMetrics(self.font()).horizontalAdvance(self.text())
+        return QRect(left, 0, max(0, min(tw, right - left)), self.height())
+
+    # --- Цвета и рисование ---
+
+    def colors(self, p: Palette) -> tuple[str | None, str, str]:
+        """(заливка или None, цвет текста, цвет значка) для текущего состояния строки."""
+        if self.isChecked():
+            return mix(p.surface2, p.accent, _ACTIVE_TINT), accent_text(p), p.accent
+        if self.underMouse():
+            return mix(p.surface2, p.text, _HOVER_TINT), p.text, p.text
+        return None, p.muted, p.muted
+
+    def paintEvent(self, event) -> None:
+        p = theme_manager().palette()
+        bg, fg, icon_color = self.colors(p)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = self.rect()
+        radius = self.RADIUS * self._k()
+        if bg is not None:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(bg))
+            painter.drawRoundedRect(rect, radius, radius)
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(p.accent), 1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(rect.adjusted(0, 0, -1, -1), radius, radius)
+        icon = self.icon_rect()
+        painter.drawPixmap(icon, icons.pixmap(self.icon_name, icon_color, icon.width(),
+                                              self.devicePixelRatioF()))
+        text = self.text_rect()
+        painter.setFont(self.font())
+        painter.setPen(QColor(fg))
+        elided = QFontMetrics(self.font()).elidedText(self.text(), Qt.TextElideMode.ElideRight,
+                                                      text.width() + 1)
+        painter.drawText(text.adjusted(0, 0, 1, 0),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, elided)
+        painter.setFont(self._count_font())
+        painter.setPen(QColor(readable(p.faint, bg or p.surface2, p.dark)))
+        painter.drawText(self.count_rect(),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
+                         str(self._count))
+        painter.end()
+
+
+class FilterSidebar(QFrame):
+    """Фильтры «Все / Качаются / …» и блок «Скорость сейчас»."""
+
+    filter_changed = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setProperty("role", "sidebar")
+        self._current = "all"
+        self._rows: dict[str, FilterRow] = {}
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 13, 10, 13)
+        layout.setSpacing(0)
+        layout.addWidget(self._caption(SIDEBAR_TITLE, 9, 8))
+        for key in FILTERS:
+            row = FilterRow(key, FILTER_LABEL[key], FILTER_ICON[key])
+            row.clicked.connect(lambda _=False, k=key: self._on_clicked(k))
+            self._group.addButton(row)
+            self._rows[key] = row
+            layout.addWidget(row)
+        self._rows["all"].setChecked(True)
+        layout.addWidget(self._speed_box())
+        layout.addStretch(1)
+
+        theme_manager().changed.connect(self._on_theme)
+        self._update_width()
+
+    # --- Построение ---
+
+    @staticmethod
+    def _caption(text: str, side: int, bottom: int) -> QLabel:
+        """Подпись раздела: мелко, прописными, с разрядкой (`.side-title` макета)."""
+        label = QLabel(text)
+        label.setProperty("role", "caption")
+        font = label.font()
+        font.setCapitalization(QFont.Capitalization.AllUppercase)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.9)
+        label.setFont(font)
+        label.setContentsMargins(side, 0, side, bottom)
+        return label
+
+    def _speed_box(self) -> QWidget:
+        box = QWidget()
+        outer = QVBoxLayout(box)
+        outer.setContentsMargins(5, 15, 5, 0)
+        outer.setSpacing(0)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        outer.addWidget(line)
+        outer.addSpacing(14)
+        inner = QVBoxLayout()
+        inner.setContentsMargins(5, 0, 5, 0)
+        inner.setSpacing(0)
+        inner.addWidget(self._caption(SPEED_NOW, 0, 8))
+        self.down_label, self.down_bits = self._speed_row(inner, "link", SPEED_IN)
+        inner.addSpacing(8)
+        self.up_label, self.up_bits = self._speed_row(inner, "good", SPEED_OUT)
+        outer.addLayout(inner)
+        self.set_speeds(0, 0)
+        return box
+
+    @staticmethod
+    def _speed_row(layout: QVBoxLayout, role: str, side: str) -> tuple[QLabel, QLabel]:
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        speed = QLabel()
+        speed.setProperty("role", role)
+        note = QLabel(side)
+        note.setProperty("role", "hint")
+        row.addWidget(speed)
+        row.addStretch(1)
+        row.addWidget(note)
+        layout.addLayout(row)
+        bits = QLabel()
+        bits.setProperty("role", "hint")
+        # Пустая строка «≈ … Мбит/с» при нуле не должна сдвигать блок.
+        bits.setMinimumHeight(bits.fontMetrics().height())
+        layout.addWidget(bits)
+        return speed, bits
+
+    # --- Фильтры ---
+
+    def rows(self) -> list[FilterRow]:
+        return list(self._rows.values())
+
+    def row(self, key: str) -> FilterRow:
+        return self._rows[key]
+
+    def current(self) -> str:
+        return self._current
+
+    def set_current(self, key: str) -> None:
+        self._rows[key].setChecked(True)
+        self._on_clicked(key)
+
+    def _on_clicked(self, key: str) -> None:
+        if key == self._current:
+            return
+        self._current = key
+        self.filter_changed.emit(key)
+
+    def set_counts(self, counts: dict[str, int]) -> None:
+        for key, row in self._rows.items():
+            row.set_count(counts.get(key, 0))
+
+    # --- Скорость ---
+
+    def set_speeds(self, down: int, up: int) -> None:
+        self.down_label.setText(f"↓ {format_rate(down)}")
+        self.up_label.setText(f"↑ {format_rate(up)}")
+        self.down_bits.setText(format_bits(down))
+        self.up_bits.setText(format_bits(up))
+
+    # --- Тема и размер текста ---
+
+    def _update_width(self) -> None:
+        self.setFixedWidth(round(WIDTH * text_scale(self)))
+
+    def _on_theme(self) -> None:
+        for row in self._rows.values():
+            row.update()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == event.Type.FontChange:
+            self._update_width()

@@ -1,17 +1,23 @@
+import base64
 import os
+from dataclasses import replace
 
 import pytest
-from PySide6.QtCore import QItemSelectionModel, QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDragEnterEvent, QDropEvent
-from PySide6.QtWidgets import QDialog, QLabel
+from PySide6.QtCore import QItemSelectionModel, QMimeData, QPoint, QPointF, QRect, Qt, QUrl
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QGuiApplication
+from PySide6.QtWidgets import QAbstractButton, QApplication, QDialog, QLabel
 
+from conftest import make_payload
+from torrentclient import APP_NAME
 from torrentclient.args import AddRequest
-from torrentclient.engine import TorrentRemoved
+from torrentclient.engine import TorrentRemoved, TorrentView
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 from torrentclient.ui import main_window
 from torrentclient.ui.add_dialog import AddTorrentDialog
-from torrentclient.ui.main_window import MainWindow
+from torrentclient.ui.main_window import ConnectionStatus, MainWindow, StatusLight, fit_on_screens
+from torrentclient.ui.torrent_list import VIEW_ROLE
+from torrentclient.ui.wording import FORBIDDEN
 
 
 @pytest.fixture
@@ -36,64 +42,296 @@ def _tick(qtbot, window):
         pass
 
 
+def _status_widgets(window):
+    bar = window.statusBar()
+    return (bar.findChildren(QLabel) + bar.findChildren(QAbstractButton)
+            + bar.findChildren(StatusLight))
+
+
 def _status_text(window) -> str:
-    return " | ".join(label.text() for label in window.statusBar().findChildren(QLabel))
+    return " | ".join(w.text() for w in _status_widgets(window))
 
 
 def _select_row(window, row: int) -> None:
-    index = window.table.model().index(row, 0)
-    window.table.selectionModel().setCurrentIndex(
+    view = window.torrent_list
+    index = view.model().index(row, 0)
+    view.selectionModel().setCurrentIndex(
         index, QItemSelectionModel.SelectionFlag.ClearAndSelect | QItemSelectionModel.SelectionFlag.Rows)
 
 
-def test_main_window_shows_torrent_and_status_bar(qtbot, window, engine, payload, tmp_path):
+def _shown_tids(window) -> list[str]:
+    proxy = window.proxy
+    return [proxy.index(r, 0).data(VIEW_ROLE).tid for r in range(proxy.rowCount())]
+
+
+def _avail() -> QRect:
+    return QGuiApplication.primaryScreen().availableGeometry()
+
+
+# --- окно, список, строка состояния ---
+
+def test_title_and_first_run_geometry(window):
+    assert window.windowTitle() == APP_NAME == "Воробей"
+    avail = _avail()
+    geo = window.geometry()
+    if avail.width() >= 1180 + 40 and avail.height() >= 720 + 80:
+        assert geo.size() == main_window.DEFAULT_SIZE
+    assert avail.contains(geo)
+    assert abs(geo.center().x() - avail.center().x()) <= 1
+    # Строки меню нет: её пункты — в меню шестерёнки.
+    assert window.menuWidget() is None
+
+
+def test_main_window_shows_card_and_status_bar(qtbot, window, engine, payload, tmp_path):
     engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
     _tick(qtbot, window)
 
     assert window.model.rowCount() == 1
-    assert window.table.model().rowCount() == 1
+    assert window.torrent_list.model().rowCount() == 1
     text = _status_text(window)
     assert "↓" in text and "↑" in text
-    assert "Входящих подключений нет" in text
-    assert "DHT:" in text
-    port = next(l for l in window.statusBar().findChildren(QLabel)
-                if l.text() == "Входящих подключений нет")
-    assert port.toolTip() == ("Скорость может быть ниже. Включите UPnP на роутере или пробросьте "
-                              f"порт {engine.listen_port()} вручную.")
+    assert "Свободно на" in text
+    assert "dht" not in text.casefold()
 
 
-def test_status_bar_shows_open_port_and_limits(qtbot, engine, tmp_path, monkeypatch):
+def test_status_texts_have_no_forbidden_words(window, engine, monkeypatch):
+    seen = []
+    for dht, incoming, age in ((0, False, 0), (0, False, 60), (5, False, 10), (5, False, 500),
+                               (5, True, 500)):
+        monkeypatch.setattr(engine, "dht_nodes", lambda n=dht: n)
+        monkeypatch.setattr(engine, "has_incoming", lambda i=incoming: i)
+        clock = [1000.0]
+        window.connection = ConnectionStatus(clock=lambda: clock[0])
+        clock[0] += age
+        window._refresh_status()
+        for w in _status_widgets(window):
+            seen += [w.text(), w.toolTip()]
+    joined = " ".join(seen).casefold()
+    assert not [w for w in FORBIDDEN if w in joined]
+    for label in ("Подключаемся…", "Нет сети", "Подключено к сети",
+                  "Нет входящих подключений — скачивание может быть медленнее"):
+        assert label.casefold() in joined
+
+
+def test_connection_status_rules():
+    clock = [100.0]
+    c = ConnectionStatus(clock=lambda: clock[0])
+    assert c.update(connected=False, incoming=False) == "connecting"
+    clock[0] += 29
+    assert c.update(connected=False, incoming=False) == "connecting"
+    clock[0] += 2
+    assert c.update(connected=False, incoming=False) == "offline"
+    # Связь появилась: первые 120 с с запуска входящие не нужны.
+    clock[0] = 100.0 + 100
+    assert c.update(connected=True, incoming=False) == "online"
+    clock[0] = 100.0 + 121
+    assert c.update(connected=True, incoming=False) == "no_incoming"
+    assert c.update(connected=True, incoming=True) == "online"
+    # Связь пропала: «Нет сети» — только дольше 30 с без неё.
+    clock[0] += 10
+    assert c.update(connected=False, incoming=False) == "connecting"
+    clock[0] += 31
+    assert c.update(connected=False, incoming=False) == "offline"
+
+
+def test_status_bar_no_incoming_tip_names_port(window, engine, monkeypatch):
+    monkeypatch.setattr(engine, "dht_nodes", lambda: 12)
+    monkeypatch.setattr(engine, "has_incoming", lambda: False)
+    clock = [0.0]
+    window.connection = ConnectionStatus(clock=lambda: clock[0])
+    clock[0] = 200.0
+    window._refresh_status()
+    light = window.conn_light
+    assert light.text() == "Нет входящих подключений — скачивание может быть медленнее"
+    assert light.kind() == "no_incoming"
+    assert light.toolTip() == ("Скорость может быть ниже. Включите UPnP на роутере или "
+                               f"пробросьте порт {engine.listen_port()} вручную.")
     monkeypatch.setattr(engine, "has_incoming", lambda: True)
+    window._refresh_status()
+    assert light.text() == "Подключено к сети" and light.kind() == "online"
+
+
+def test_peers_count_as_connected(window, engine, monkeypatch):
+    monkeypatch.setattr(engine, "dht_nodes", lambda: 0)
+    window.timer.stop()
+    window._refresh_status()
+    assert window.conn_light.kind() == "connecting"
+    view = TorrentView(tid="t", name="x", total_size=1, progress=0.0, state="downloading",
+                       down_rate=0, up_rate=0, seeds=0, peers=3, seeds_total=0, peers_total=0,
+                       eta=None, ratio=0.0, added=0, save_path="C:/dl", error="")
+    window.model.update([view])
+    window._refresh_status()
+    assert window.conn_light.kind() == "online"
+
+
+def test_status_bar_shows_limits(qtbot, engine, tmp_path):
     w = MainWindow(engine, Storage(tmp_path / "data"), Settings(upload_limit_kib=1024))
     qtbot.addWidget(w)
     try:
         assert w.timer.interval() == 1000
-        text = _status_text(w)
-        assert "Порт открыт" in text
-        assert "Входящих подключений нет" not in text
-        assert "лимит: нет" in text
-        assert "лимит: 1,0 МБ/с" in text
+        assert "лимит" not in w.down_label.text()
+        assert "лимит 1,0 МБ/с" in w.up_label.text()
+        assert w.down_label.toolTip() == "Нажмите, чтобы изменить лимит"
     finally:
         w.timer.stop()
 
+
+def test_speed_limit_menu_labels_have_megabits(window):
+    menu = window.speed_limit_menu("down")
+    texts = [a.text() for a in menu.actions() if not a.isSeparator()]
+    assert texts[0] == "Без ограничения"
+    assert "1,0 МБ/с ≈ 8,4 Мбит/с" in texts
+
+
+def test_free_space_label(window, monkeypatch, tmp_path):
+    monkeypatch.setattr(main_window.disk, "free_space", lambda path: 412 * 1024 ** 3)
+    monkeypatch.setattr(main_window.disk, "drive_label", lambda path: "D:")
+    window._refresh_free_space()
+    assert window.free_label.text() == "Свободно на D: 412 ГБ"
+    assert window.free_timer.interval() == 10_000 and window.free_timer.isActive()
+    monkeypatch.setattr(main_window.disk, "free_space", lambda path: None)
+    window._refresh_free_space()
+    assert window.free_label.text() == ""
+
+
+def test_sidebar_speeds_follow_totals(window, engine, monkeypatch):
+    monkeypatch.setattr(engine, "totals", lambda: (4_000_000, 0))
+    window._refresh_status()
+    assert window.sidebar.down_label.text() == "↓ 3,8 МБ/с"
+    assert window.sidebar.up_label.text() == "↑ 0 Б/с"
+
+
+# --- выделение, фильтры, сортировка, заглушка ---
 
 def test_selection_pause_and_resume(qtbot, window, engine, payload, tmp_path):
     tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
     _tick(qtbot, window)
     assert window.selected_tids() == []
     assert not window.act_pause.isEnabled()
+    assert not window.pause_button.isEnabled() and not window.remove_button.isEnabled()
 
     _select_row(window, 0)
     assert window.selected_tids() == [tid]
     assert window.act_pause.isEnabled() and window.act_resume.isEnabled()
+    assert window.pause_button.isEnabled() and window.resume_button.isEnabled()
 
-    window.act_pause.trigger()
-    qtbot.waitUntil(lambda: window.model.data(window.model.index(0, 3)) == "Пауза", timeout=5000)
+    window.pause_button.click()
+    qtbot.waitUntil(lambda: window.model.view_at(0).state == "paused", timeout=5000)
     # Selection survives the per-second updates.
     assert window.selected_tids() == [tid]
 
-    window.act_resume.trigger()
-    qtbot.waitUntil(lambda: window.model.data(window.model.index(0, 3)) != "Пауза", timeout=5000)
+    window.resume_button.click()
+    qtbot.waitUntil(lambda: window.model.view_at(0).state != "paused", timeout=5000)
+
+
+def test_toolbar_buttons_icon_text_gap(window):
+    for button in (window.add_button, window.resume_button, window.pause_button,
+                   window.remove_button):
+        icon, text = button.icon_rect(), button.text_rect()
+        assert text.left() - (icon.left() + icon.width()) == 7
+    assert window.add_button.property("primary") is True
+    assert [b.text() for b in (window.add_button, window.magnet_button, window.resume_button,
+                               window.pause_button, window.remove_button)] == [
+        "Добавить торрент", "Magnet-ссылка", "Продолжить", "Пауза", "Удалить"]
+    assert window.search_edit.placeholderText() == "Поиск по названию"
+
+
+def test_paused_filter_leaves_one_card_and_counts_match(qtbot, window, engine, tmp_path):
+    first = make_payload(tmp_path / "a", "Первый")
+    second = make_payload(tmp_path / "b", "Второй")
+    t1 = engine.add_torrent_file(first.torrent, str(tmp_path / "dl"))
+    engine.add_torrent_file(second.torrent, str(tmp_path / "dl"))
+    _tick(qtbot, window)
+    window.select_tid(t1)
+    window.act_pause.trigger()
+    qtbot.waitUntil(lambda: window.proxy.counts()["paused"] == 1, timeout=5000)
+    _tick(qtbot, window)
+
+    counts = window.proxy.counts()
+    assert {r.key: r.count() for r in window.sidebar.rows()} == counts
+    assert counts["all"] == 2
+
+    window.sidebar.set_current("paused")
+    assert _shown_tids(window) == [t1]
+    window.sidebar.set_current("all")
+    assert len(_shown_tids(window)) == 2
+
+
+def test_search_filters_cards(qtbot, window, engine, tmp_path):
+    first = make_payload(tmp_path / "a", "Ubuntu")
+    second = make_payload(tmp_path / "b", "Debian")
+    t1 = engine.add_torrent_file(first.torrent, str(tmp_path / "dl"), start=False)
+    engine.add_torrent_file(second.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    window.search_edit.setText("убу")
+    assert _shown_tids(window) == [t1]
+
+
+def test_empty_state_and_nothing_found(qtbot, window, engine, payload, tmp_path):
+    stack = window.cards_stack
+    assert stack.currentWidget() is window.empty_state
+    texts = [l.text() for l in window.empty_state.findChildren(QLabel)]
+    assert "Здесь появятся ваши загрузки" in texts
+    assert "или перетащите .torrent-файл в окно" in texts
+    assert window.empty_add_button.text() == "Добавить торрент"
+    assert window.empty_add_button.property("primary") is True
+    # Пока торрентов нет, порядок и подробности спрятаны.
+    assert not window.sort_bar.isVisibleTo(window)
+    assert not window.details_frame.isVisibleTo(window)
+
+    engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    assert stack.currentWidget() is window.list_page
+    assert window.sort_bar.isVisibleTo(window) and window.details_frame.isVisibleTo(window)
+
+    window.search_edit.setText("нет такого")
+    assert stack.currentWidget() is window.not_found
+    assert "Ничего не найдено" in [l.text() for l in window.not_found.findChildren(QLabel)]
+    window.search_edit.clear()
+    window.sidebar.set_current("error")
+    assert stack.currentWidget() is window.not_found
+    window.sidebar.set_current("all")
+    assert stack.currentWidget() is window.list_page
+
+
+def test_empty_state_button_adds_torrent(window, monkeypatch, payload):
+    picker = Recorder(([payload.torrent], ""))
+    monkeypatch.setattr(main_window.QFileDialog, "getOpenFileNames", picker)
+    handled = Recorder()
+    monkeypatch.setattr(window, "handle_requests", handled)
+    window.empty_add_button.click()
+    assert handled.calls == [([AddRequest("file", payload.torrent)],)]
+
+
+def test_sort_choice_is_saved(window, tmp_path):
+    combo = window.sort_combo
+    assert [combo.itemText(i) for i in range(combo.count())] == [
+        "Сначала новые", "По названию", "По размеру", "По готовности", "По приоритету"]
+    assert combo.currentData() == "newest"
+    combo.setCurrentIndex(combo.findData("name"))
+    assert window.proxy.sort_mode() == "name"
+    assert window._settings.sort_mode == "name"
+    assert Storage(tmp_path / "data").load_settings().sort_mode == "name"
+
+
+def test_sort_choice_restored(qtbot, engine, tmp_path):
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings(sort_mode="size"))
+    qtbot.addWidget(w)
+    try:
+        assert w.sort_combo.currentData() == "size"
+        assert w.proxy.sort_mode() == "size"
+    finally:
+        w.timer.stop()
+
+
+def test_select_hidden_torrent_shows_all(qtbot, window, engine, payload, tmp_path):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    window.sidebar.set_current("error")
+    window.search_edit.setText("нет такого")
+    window.select_tid(tid)
+    assert window.sidebar.current() == "all" and window.search_edit.text() == ""
+    assert window.selected_tids() == [tid]
 
 
 def test_details_show_selected_torrent_and_files_toggle_wanted(qtbot, window, engine, payload,
@@ -123,7 +361,7 @@ def test_details_cleared_when_nothing_selected(qtbot, window, engine, payload, t
     _tick(qtbot, window)
     _select_row(window, 0)
     assert window.details.hash_label.text() != ""
-    window.table.clearSelection()
+    window.torrent_list.clearSelection()
     _tick(qtbot, window)
     assert window.details.hash_label.text() == ""
 
@@ -135,7 +373,7 @@ def test_bring_to_front_with_no_requests(qtbot, window):
     assert not window.isMinimized()
 
 
-# --- Task 9: adding, removing, context menu, drag-and-drop ---
+# --- добавление, удаление, контекстное меню, перетаскивание ---
 
 
 class Recorder:
@@ -231,7 +469,7 @@ def test_already_added_shows_message_once_and_selects_row(window, engine, payloa
     assert window.selected_tids() == [tid]
 
     # The same request again a moment later (a retried send): no dialog, no message.
-    window.table.clearSelection()
+    window.torrent_list.clearSelection()
     window.handle_requests([req])
     assert len(dialogs) == 1
     assert info.calls == [("Этот торрент уже есть в списке",)]
@@ -280,7 +518,7 @@ def test_add_file_action_opens_torrent_picker(window, monkeypatch, payload):
     handled = Recorder()
     monkeypatch.setattr(window, "handle_requests", handled)
     assert window.act_add_file.isEnabled()
-    window.act_add_file.trigger()
+    window.add_button.click()
     assert "*.torrent" in picker.calls[0][3]
     assert handled.calls == [([AddRequest("file", payload.torrent)],)]
 
@@ -297,7 +535,7 @@ def test_add_magnet_action_prefills_magnet_from_clipboard(window, monkeypatch):
     monkeypatch.setattr(main_window.QInputDialog, "getText", get_text)
     handled = Recorder()
     monkeypatch.setattr(window, "handle_requests", handled)
-    window.act_add_magnet.trigger()
+    window.magnet_button.click()
     assert prompts == [magnet]
     assert handled.calls == [([AddRequest("magnet", magnet)],)]
 
@@ -325,9 +563,11 @@ def test_remove_action_and_removed_event_go_to_remove_flow(qtbot, window, engine
     assert not window.act_remove.isEnabled()
     _select_row(window, 0)
     flow = window.remove_flow = FlowRecorder()
-    window.act_remove.trigger()
+    window.remove_button.click()
     assert flow.started == [[tid]]
     qtbot.waitUntil(lambda: TorrentRemoved(tid) in flow.events, timeout=5000)
+    qtbot.waitUntil(lambda: window.cards_stack.currentWidget() is window.empty_state,
+                    timeout=5000)
 
 
 def test_context_menu_items(qtbot, window, engine, payload, tmp_path, monkeypatch):
@@ -408,14 +648,21 @@ def test_drag_without_torrent_is_ignored(window, tmp_path):
     assert window.acceptDrops()
 
 
-# --- обновления ---
+# --- меню шестерёнки, обновления, тема ---
 
-def test_help_menu_has_check_updates_and_about(window):
-    menus = {a.text(): a.menu() for a in window.menuBar().actions()}
-    assert "Справка" in menus
-    actions = [a for a in menus["Справка"].actions() if not a.isSeparator()]
-    assert [a.text() for a in actions] == ["Проверить обновления…", "О программе"]
-    assert actions == [window.act_check_updates, window.act_about]
+def test_gear_menu_has_settings_updates_about_exit(window, monkeypatch):
+    actions = window.gear_menu.actions()
+    assert [a.isSeparator() for a in actions] == [False, False, False, True, False]
+    items = [a for a in actions if not a.isSeparator()]
+    assert [a.text() for a in items] == [
+        "Настройки…", "Проверить обновления…", "О программе", "Выход"]
+    assert items == [window.act_settings, window.act_check_updates, window.act_about,
+                     window.act_exit]
+    shown = []
+    monkeypatch.setattr(window.gear_menu, "popup", lambda pos, *a: shown.append(pos))
+    window.gear_button.click()
+    assert len(shown) == 1 and isinstance(shown[0], QPoint)
+    assert window.gear_button.toolTip() == "Настройки и меню"
 
 
 def test_check_updates_action_runs_controller_and_is_disabled_while_busy(window, monkeypatch):
@@ -444,7 +691,6 @@ def test_about_shows_version_and_source(window, monkeypatch):
 
 
 def test_update_controller_uses_window_settings(window, engine, monkeypatch):
-    from dataclasses import replace
     saved = []
     monkeypatch.setattr(window._storage, "save_settings", saved.append)
     monkeypatch.setattr(engine, "apply_settings", lambda s: None)
@@ -454,3 +700,124 @@ def test_update_controller_uses_window_settings(window, engine, monkeypatch):
     assert window._settings is new and saved == [new]
     # Автопроверка включена в __init__: часовой таймер идёт.
     assert window.updates._timer.isActive()
+
+
+def test_apply_settings_reapplies_theme(qtbot, engine, tmp_path, monkeypatch):
+    class FakeTheme:
+        def __init__(self):
+            self.applied = []
+
+        def apply(self, s):
+            self.applied.append(s)
+
+    theme = FakeTheme()
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings(), theme=theme)
+    qtbot.addWidget(w)
+    try:
+        monkeypatch.setattr(engine, "apply_settings", lambda s: None)
+        w._apply_settings(replace(w._settings, accent="pink"))
+        assert [s.accent for s in theme.applied] == ["pink"]
+        # Настройки, не влияющие на вид, тему не трогают.
+        w._apply_settings(replace(w._settings, upload_limit_kib=10))
+        assert len(theme.applied) == 1
+        w._apply_settings(replace(w._settings, large_text=True))
+        assert theme.applied[-1].large_text is True
+    finally:
+        w.timer.stop()
+
+
+# --- запоминание окна ---
+
+@pytest.fixture
+def quits(monkeypatch):
+    calls = []
+    monkeypatch.setattr(QApplication, "quit", staticmethod(lambda: calls.append(1)))
+    return calls
+
+
+def _rect_on_screen(window) -> QRect:
+    """900×600 в точке (120, 90). Без шрифтов (offscreen без QT_QPA_FONTDIR) подписи шире, и
+    окно не ужимается до 900 — тогда берётся его наименьший размер."""
+    avail = _avail()
+    least = window.minimumSizeHint()
+    return QRect(avail.x() + 120, avail.y() + 90, max(900, least.width()),
+                 max(600, least.height()))
+
+
+def test_geometry_remembered_after_hiding_to_tray(qtbot, engine, tmp_path):
+    storage = Storage(tmp_path / "data")
+    w1 = MainWindow(engine, storage, Settings(close_to_tray=True))
+    qtbot.addWidget(w1)
+    w1.tray.available = True
+    rect = _rect_on_screen(w1)
+    w1.setGeometry(rect)
+    w1.show()
+    w1.close()
+    assert not w1.isVisible()
+    w1.timer.stop()
+    saved = storage.load_settings()
+    assert saved.window_geometry != ""
+
+    w2 = MainWindow(engine, storage, saved)
+    qtbot.addWidget(w2)
+    w2.timer.stop()
+    assert w2.geometry() == rect
+
+
+def test_maximized_state_remembered_on_exit(qtbot, engine, tmp_path, quits):
+    storage = Storage(tmp_path / "data")
+    w1 = MainWindow(engine, storage, Settings())
+    qtbot.addWidget(w1)
+    w1.show()
+    w1.showMaximized()
+    w1.quit_app()
+    assert quits == [1]
+    w1.timer.stop()
+    w2 = MainWindow(engine, storage, storage.load_settings())
+    qtbot.addWidget(w2)
+    w2.timer.stop()
+    assert w2.windowState() & Qt.WindowState.WindowMaximized
+
+
+@pytest.mark.parametrize("junk", ["это не base64!!", base64.b64encode(b"garbage").decode(), "=="])
+def test_garbage_geometry_is_ignored(qtbot, engine, tmp_path, junk):
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings(window_geometry=junk))
+    qtbot.addWidget(w)
+    w.timer.stop()
+    assert _avail().contains(w.geometry())
+
+
+def test_geometry_off_all_screens_moves_to_primary_center(qtbot, engine, tmp_path, monkeypatch):
+    storage = Storage(tmp_path / "data")
+    w1 = MainWindow(engine, storage, Settings())
+    qtbot.addWidget(w1)
+    w1.timer.stop()
+    rect = _rect_on_screen(w1)
+    w1.setGeometry(rect)
+    w1.save_window_geometry()
+    # Монитор, где было окно, отключён: остался один экран далеко справа.
+    far = QRect(5000, 0, 1600, 900)
+    monkeypatch.setattr(main_window, "_available_screens", lambda: ([far], far))
+    w2 = MainWindow(engine, storage, storage.load_settings())
+    qtbot.addWidget(w2)
+    w2.timer.stop()
+    assert far.contains(w2.geometry())
+    # По центру с учётом рамки и заголовка окна (их размера до показа ещё нет).
+    assert (w2.geometry().center() - far.center()).manhattanLength() <= 16
+    assert w2.size() == rect.size()
+
+
+def test_fit_on_screens():
+    screens = [QRect(0, 0, 1920, 1040), QRect(1920, 0, 1280, 984)]
+    inside = QRect(100, 100, 800, 600)
+    assert fit_on_screens(inside, screens, screens[0]) == inside
+    # Частично на втором экране — остаётся как есть.
+    edge = QRect(3000, 100, 800, 600)
+    assert fit_on_screens(edge, screens, screens[0]) == edge
+    gone = QRect(-5000, 100, 800, 600)
+    moved = fit_on_screens(gone, screens, screens[0])
+    assert moved.size() == gone.size()
+    assert (moved.center() - screens[0].center()).manhattanLength() <= 16
+    huge = QRect(-5000, 0, 4000, 3000)
+    moved = fit_on_screens(huge, screens, screens[0])
+    assert screens[0].contains(moved)

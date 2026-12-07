@@ -58,3 +58,10 @@ def test_format_size_pair():
     assert format_size_pair(3_865_470_566, 6_120_328_396) == f"3,6 из 5,7{nb}ГБ"
     assert format_size_pair(100 * 1024**2, 200 * 1024**2) == f"100 из 200{nb}МБ"
     assert format_size_pair(0, 500) == f"0 из 500{nb}Б"
+
+
+def test_format_rate_shows_zero():
+    from torrentclient.ui.formatting import format_rate
+    assert format_rate(0) == f"0{N}Б/с"
+    assert format_rate(-5) == f"0{N}Б/с"
+    assert format_rate(4_194_304) == f"4,0{N}МБ/с"

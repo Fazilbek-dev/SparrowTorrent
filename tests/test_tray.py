@@ -85,7 +85,7 @@ def test_notify_finished_uses_show_message(qtbot, make_window, monkeypatch):
     shown = []
     monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
     w.tray.notify_finished("Сериал S01")
-    assert shown == [("Загрузка завершена", "Сериал S01")]
+    assert shown == [("Воробей", "Скачано: Сериал S01")]
 
 
 def test_notify_finished_without_tray_does_nothing(qtbot, make_window, monkeypatch):
@@ -100,9 +100,11 @@ def test_tray_menu_and_tooltip(qtbot, make_window, engine):
     w = make_window()
     texts = [a.text() for a in w.tray.menu.actions() if not a.isSeparator()]
     assert texts == ["Открыть", "Приостановить всё", "Продолжить всё", "Выход"]
+    w.tray.update_tooltip(4_000_000, 0)
+    assert w.tray.icon.toolTip() == "Воробей\n↓ 3,8\u00a0МБ/с  ↑ 0\u00a0Б/с"
     w._tick()
     tip = w.tray.icon.toolTip()
-    assert "↓" in tip and "↑" in tip
+    assert tip.startswith("Воробей\n↓ ") and "↑" in tip
 
 
 def test_tray_menu_pause_resume_all(qtbot, make_window, engine, monkeypatch):
