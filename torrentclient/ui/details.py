@@ -181,14 +181,16 @@ class FileTree(QTreeWidget):
     """Дерево файлов торрента с галочками и приоритетами.
 
     Приоритеты хранятся здесь (`priorities()`, по FileView.index); любое изменение их
-    пользователем — сигнал `edited`. Приоритет папки — у всех файлов внутри."""
+    пользователем — сигнал `edited`. Приоритет папки — у всех файлов внутри.
+    `show_progress=False` прячет колонку «Готово» (в окне добавления ещё нечего показывать)."""
 
     edited = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, show_progress: bool = True) -> None:
         super().__init__(parent)
         self.setHeaderLabels(list(FILE_COLUMNS))
         self.setColumnCount(len(FILE_COLUMNS))
+        self.setColumnHidden(COL_DONE, not show_progress)
         self.setItemDelegate(_FileDelegate(self))
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -267,6 +269,10 @@ class FileTree(QTreeWidget):
 
     def set_folder_priority(self, item: QTreeWidgetItem, priority: int) -> None:
         self._set_priorities(self._indexes_under(item), priority)
+
+    def set_priorities(self, indexes: list[int], priority: int) -> None:
+        """Приоритет сразу нескольким файлам — одним сигналом `edited`."""
+        self._set_priorities(list(indexes), priority)
 
     def _set_priorities(self, indexes: list[int], priority: int) -> None:
         if priority not in FILE_PRIORITIES:

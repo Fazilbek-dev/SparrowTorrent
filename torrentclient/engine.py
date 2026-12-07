@@ -321,6 +321,13 @@ def _file_priorities(layout, priorities: list[int]) -> list[int]:
     return prio
 
 
+def single_file_folder(name: str) -> str:
+    """Имя отдельной папки для торрента из одного файла: имя файла без расширения.
+    Windows отбрасывает точки и пробелы в конце имени папки: «a..mkv» → «a.» → «a»."""
+    p = Path(name)
+    return p.stem.rstrip(". ") or p.name
+
+
 def _subfolder_renames(layout, subfolder: bool) -> dict[int, str]:
     """Переименования обычных файлов для режима «отдельная папка»: {индекс: новый путь}.
 
@@ -333,9 +340,7 @@ def _subfolder_renames(layout, subfolder: bool) -> dict[int, str]:
         if not subfolder:
             return {}
         (i, p), = paths.items()
-        # Windows отбрасывает точки и пробелы в конце имени папки: «a..mkv» → «a.» → «a».
-        stem = p.stem.rstrip(". ") or p.name
-        return {i: str(Path(stem) / p.name)}
+        return {i: str(Path(single_file_folder(p.name)) / p.name)}
     if subfolder:
         return {}
     return {i: str(Path(*p.parts[1:])) for i, p in paths.items() if len(p.parts) > 1}

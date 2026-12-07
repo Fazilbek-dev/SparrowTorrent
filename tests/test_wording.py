@@ -6,6 +6,20 @@ import pytest
 from torrentclient.engine import TorrentView
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.wording import (
+    ADD_BROWSE,
+    ADD_BUTTON,
+    ADD_CANCEL,
+    ADD_CLEAR_ALL,
+    ADD_FIRST,
+    ADD_MAGNET_TITLE,
+    ADD_NO_FILES_YET,
+    ADD_SAVE_TO,
+    ADD_SELECT_ALL,
+    ADD_START,
+    ADD_SUBFOLDER_HINT,
+    ADD_TITLE,
+    SPACE_ENOUGH,
+    SPACE_SHORT,
     ACTION_LABEL,
     ADVANCED_HINT,
     ADVANCED_TITLE,
@@ -33,14 +47,17 @@ from torrentclient.ui.wording import (
     TRACKERS_TITLE,
     TRACKER_COLUMNS,
     added_text,
+    files_summary,
     can_relocate,
     error_text,
     forbidden_words,
     people,
     ratio_text,
     remaining,
+    selected_text,
     size_line,
     status_line,
+    subfolder_text,
 )
 
 PATH = r"D:\Downloads"
@@ -189,6 +206,12 @@ def _texts():
     out += [LOCATION_TITLE, ADVANCED_TITLE, COPY_BUTTON, PEERS_TITLE]
     out += list(TRACKER_COLUMNS) + list(PEER_COLUMNS)
     out += [added_text(1_796_634_300), added_text(0), ratio_text(0.123)]
+    # Окно «Добавить торрент».
+    out += [ADD_TITLE, ADD_MAGNET_TITLE, ADD_SAVE_TO, ADD_BROWSE, ADD_SUBFOLDER_HINT,
+            ADD_SELECT_ALL, ADD_CLEAR_ALL, ADD_START, ADD_FIRST, ADD_BUTTON, ADD_CANCEL,
+            ADD_NO_FILES_YET, subfolder_text(""), subfolder_text("Сериал"),
+            SPACE_ENOUGH.format(free="Свободно на D: 1 ГБ"), SPACE_SHORT.format(size="3,2 ГБ"),
+            files_summary(1, 1), selected_text(1, 2)]
     return out
 
 
@@ -253,3 +276,13 @@ def test_expert_texts_are_kept_apart():
     assert all(forbidden_words(t) for t in EXPERT_TEXTS)
     assert ADVANCED_HINT == "хеш, трекеры, люди"
     assert HASH_TITLE == "Хеш" and TRACKERS_TITLE == "Трекеры"
+
+
+def test_add_dialog_texts():
+    assert subfolder_text("Ubuntu") == "Сложить в отдельную папку «Ubuntu»"
+    assert subfolder_text("") == "Сложить в отдельную папку"
+    assert files_summary(int(5.7 * 1024 ** 3), 2) == f"5,7{NBSP}ГБ (2 файла)"
+    assert files_summary(10, 5) == f"10{NBSP}Б (5 файлов)"
+    assert files_summary(10, 21) == f"10{NBSP}Б (21 файл)"
+    size = int(5.7 * 1024 ** 3)
+    assert selected_text(size, size) == f"Выбрано 5,7{NBSP}ГБ из 5,7{NBSP}ГБ"

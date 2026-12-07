@@ -2,17 +2,58 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialogButtonBox
 
+from torrentclient import disk
 from torrentclient.args import AddRequest
-from torrentclient.engine import read_torrent
-from torrentclient.ui.add_dialog import AddTorrentDialog
+from torrentclient.engine import TorrentMeta, read_torrent
+from torrentclient.ui.add_dialog import AddChoice, AddTorrentDialog, magnet_name
+from torrentclient.ui.details import FileTree
+from torrentclient.ui.formatting import NBSP, format_size
+from torrentclient.ui.wording import (
+    ADD_BROWSE,
+    ADD_CLEAR_ALL,
+    ADD_FIRST,
+    ADD_NO_FILES_YET,
+    ADD_SAVE_TO,
+    ADD_SELECT_ALL,
+    ADD_START,
+    ADD_SUBFOLDER_HINT,
+    ADD_TITLE,
+    forbidden_words,
+)
 
-FILES = [("Сериал S01/серия 1.bin", 300 * 1024), ("Сериал S01/серия 2.bin", 200 * 1024)]
+KB = 1024
+META = TorrentMeta("Сериал S01", [("Сериал S01/серия 1.bin", 300 * KB),
+                                  ("Сериал S01/серия 2.bin", 200 * KB)])
+MAGNET = "magnet:?xt=urn:btih:" + "ab" * 20
 
 
-def _ok(dlg):
-    return dlg.buttons.button(QDialogButtonBox.StandardButton.Ok)
+class _Usage:
+    def __init__(self, free):
+        self.total, self.used, self.free = 2 * free, free, free
+
+
+@pytest.fixture
+def free(monkeypatch):
+    """Свободное место на любом диске — `free.value` байт (по умолчанию много)."""
+    class Free:
+        value = 412 * 1024 ** 3
+
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda p: _Usage(Free.value))
+    return Free
+
+
+def _file_dialog(qtbot, tmp_path, meta=META, subfolder=True):
+    dlg = AddTorrentDialog(AddRequest("file", str(tmp_path / "x.torrent")), str(tmp_path), meta,
+                           subfolder)
+    qtbot.addWidget(dlg)
+    return dlg
+
+
+def _magnet_dialog(qtbot, tmp_path, subfolder=True):
+    dlg = AddTorrentDialog(AddRequest("magnet", MAGNET), str(tmp_path), None, subfolder)
+    qtbot.addWidget(dlg)
+    return dlg
 
 
 def test_read_torrent_lists_real_files_in_wanted_order(payload):
@@ -30,42 +71,144 @@ def test_read_torrent_invalid_raises_runtime_error(tmp_path):
         read_torrent(str(bad))
 
 
-def test_add_dialog_for_file_returns_selection(qtbot, tmp_path):
-    dlg = AddTorrentDialog(AddRequest("file", str(tmp_path / "x.torrent")), str(tmp_path), FILES)
-    qtbot.addWidget(dlg)
-    items = dlg.file_items()
-    assert [i.text(0) for i in items] == ["серия 1.bin", "серия 2.bin"]
-    assert all(i.checkState(0) == Qt.CheckState.Checked for i in items)
+def test_dialog_shows_torrent_name_size_and_subfolder_label(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path)
+    assert dlg.windowTitle() == ADD_TITLE == "Добавить торрент"
+    assert dlg.name_label.text() == "Сериал S01"
+    assert dlg.size_label.text() == f"500{NBSP}КБ (2 файла)"
+    assert dlg.subfolder_check.text() == "Сложить в отдельную папку «Сериал S01»"
+    assert dlg.subfolder_check.isChecked()
+    assert dlg.subfolder_hint.text() == ADD_SUBFOLDER_HINT == (
+        "Если выключить, файлы окажутся прямо в выбранной папке")
+    assert isinstance(dlg.files_tree, FileTree)
+    # Корневая папка торрента — в подписи галочки, в списке только её содержимое.
+    assert [i.text(0) for i in dlg.file_items()] == ["серия 1.bin", "серия 2.bin"]
+    assert dlg.files_tree.topLevelItemCount() == 2
+    assert dlg.start_check.text() == ADD_START == "Начать сразу"
+    assert dlg.first_check.text() == ADD_FIRST == "Скачивать первым"
     assert dlg.start_check.isChecked()
+    assert not dlg.first_check.isChecked()
+    assert dlg.browse_button.text() == ADD_BROWSE == "Обзор…"
+    assert dlg.save_label.text() == ADD_SAVE_TO == "Сохранить в"
+    assert dlg.add_button.text() == "Добавить" and dlg.cancel_button.text() == "Отмена"
 
-    items[1].setCheckState(0, Qt.CheckState.Unchecked)
-    assert dlg.result_values() == (str(tmp_path), True, [True, False])
+
+def test_subfolder_label_for_single_file_drops_extension(qtbot, tmp_path, free):
+    meta = TorrentMeta("Movie.2001.mkv", [("Movie.2001.mkv", 10 * KB)])
+    dlg = _file_dialog(qtbot, tmp_path, meta, subfolder=False)
+    assert dlg.subfolder_check.text() == "Сложить в отдельную папку «Movie.2001»"
+    assert not dlg.subfolder_check.isChecked()
+    assert dlg.size_label.text() == f"10,0{NBSP}КБ (1 файл)"
+    assert [i.text(0) for i in dlg.file_items()] == ["Movie.2001.mkv"]
 
 
-def test_add_dialog_for_magnet_has_no_file_tree(qtbot, tmp_path):
-    uri = "magnet:?xt=urn:btih:" + "ab" * 20
-    dlg = AddTorrentDialog(AddRequest("magnet", uri), str(tmp_path), None)
-    qtbot.addWidget(dlg)
+def test_choice_with_file_priorities(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path)
+    assert dlg.choice() == AddChoice(str(tmp_path), True, True, False, [4, 4])
+    dlg.set_file_priority(0, 7)
+    dlg.set_file_priority(1, 0)
+    dlg.subfolder_check.setChecked(False)
+    dlg.first_check.setChecked(True)
+    dlg.start_check.setChecked(False)
+    assert dlg.choice() == AddChoice(str(tmp_path), False, False, True, [7, 0])
+    assert dlg.file_items()[1].checkState(0) == Qt.CheckState.Unchecked
+
+
+def test_selected_total_and_select_buttons(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path)
+    total = format_size(500 * KB)
+    assert dlg.selected_label.text() == f"Выбрано {total} из {total}"
+
+    dlg.file_items()[0].setCheckState(0, Qt.CheckState.Unchecked)
+    assert dlg.choice().file_priorities == [0, 4]
+    assert dlg.selected_label.text() == f"Выбрано {format_size(200 * KB)} из {total}"
+
+    dlg.clear_all_button.click()
+    assert dlg.clear_all_button.text() == ADD_CLEAR_ALL == "Снять все"
+    assert dlg.choice().file_priorities == [0, 0]
+    assert dlg.selected_label.text() == f"Выбрано 0{NBSP}Б из {total}"
+    assert not dlg.add_button.isEnabled()
+
+    dlg.set_file_priority(1, 7)
+    dlg.select_all_button.click()
+    assert dlg.select_all_button.text() == ADD_SELECT_ALL == "Выбрать все"
+    # «Выбрать все» не сбрасывает уже выбранный приоритет.
+    assert dlg.choice().file_priorities == [4, 7]
+    assert dlg.add_button.isEnabled()
+
+
+def test_space_hint_follows_folder_and_selection(qtbot, tmp_path, free):
+    free.value = 400 * KB
+    dlg = _file_dialog(qtbot, tmp_path)
+    assert dlg.space_label.text() == f"Не хватит места: нужно ещё 100{NBSP}КБ"
+    assert dlg.space_label.property("role") == "hint-bad"
+    assert dlg.add_button.isEnabled()  # «не хватит» не запрещает добавление
+
+    dlg.file_items()[1].setCheckState(0, Qt.CheckState.Unchecked)
+    label = disk.drive_label(str(tmp_path))
+    assert dlg.space_label.text() == f"Свободно на {label} 400{NBSP}КБ — хватит"
+    assert dlg.space_label.property("role") == "hint-good"
+
+    dlg.file_items()[1].setCheckState(0, Qt.CheckState.Checked)
+    free.value = 1024 ** 3
+    dlg.dir_edit.setText(str(tmp_path / "другая"))
+    assert dlg.space_label.text().endswith("— хватит")
+
+    dlg.dir_edit.setText("относительная")
+    assert dlg.space_label.text() == ""
+    assert dlg.space_label.isHidden()
+
+
+def test_add_needs_absolute_folder_and_a_file(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path)
+    assert dlg.add_button.isEnabled()
+    dlg.dir_edit.setText("")
+    assert not dlg.add_button.isEnabled()
+    dlg.dir_edit.setText("relative\\dir")
+    assert not dlg.add_button.isEnabled()
+    dlg.dir_edit.setText(str(tmp_path))
+    assert dlg.add_button.isEnabled()
+    for item in dlg.file_items():
+        item.setCheckState(0, Qt.CheckState.Unchecked)
+    assert not dlg.add_button.isEnabled()
+
+
+def test_magnet_dialog_has_no_file_list(qtbot, tmp_path, free):
+    dlg = _magnet_dialog(qtbot, tmp_path, subfolder=False)
     assert dlg.files_tree is None
     assert dlg.file_items() == []
+    assert dlg.placeholder.text() == ADD_NO_FILES_YET == (
+        "Список файлов появится, когда программа получит сведения о торренте")
+    assert dlg.subfolder_check.text() == "Сложить в отдельную папку"
+    assert not dlg.subfolder_check.isChecked()
+    assert dlg.selected_label is None
+    # Размер неизвестен: место только показывается, без «хватит».
+    label = disk.drive_label(str(tmp_path))
+    assert dlg.space_label.text() == f"Свободно на {label} 412{NBSP}ГБ"
+    assert dlg.add_button.isEnabled()
     dlg.start_check.setChecked(False)
-    assert dlg.result_values() == (str(tmp_path), False, None)
+    assert dlg.choice() == AddChoice(str(tmp_path), False, False, False, None)
 
 
-def test_add_dialog_ok_needs_absolute_folder_and_a_file(qtbot, tmp_path):
-    dlg = AddTorrentDialog(AddRequest("file", str(tmp_path / "x.torrent")), str(tmp_path), FILES)
+def test_magnet_name_from_link(qtbot, tmp_path, free):
+    dlg = AddTorrentDialog(AddRequest("magnet", MAGNET + "&dn=Ubuntu%2024.04"), str(tmp_path),
+                           None, True)
     qtbot.addWidget(dlg)
-    assert _ok(dlg).isEnabled()
+    assert dlg.name_label.text() == "Ubuntu 24.04"
+    assert magnet_name(MAGNET + "&dn=Blender+4.2+%2B+%D0%BF%D0%BB%D0%B0%D0%B3%D0%B8%D0%BD") == (
+        "Blender 4.2 + плагин")
+    assert magnet_name(MAGNET) == ""
 
-    dlg.dir_edit.setText("")
-    assert not _ok(dlg).isEnabled()
-    dlg.dir_edit.setText("relative\\dir")
-    assert not _ok(dlg).isEnabled()
-    dlg.dir_edit.setText(str(tmp_path))
-    assert _ok(dlg).isEnabled()
 
-    # Unchecking the folder unchecks both files: nothing left to download.
-    folder = dlg.files_tree.topLevelItem(0)
-    folder.setCheckState(0, Qt.CheckState.Unchecked)
-    assert [i.checkState(0) for i in dlg.file_items()] == [Qt.CheckState.Unchecked] * 2
-    assert not _ok(dlg).isEnabled()
+def test_dialog_texts_have_no_forbidden_words(qtbot, tmp_path, free):
+    texts = []
+    for dlg in (_file_dialog(qtbot, tmp_path), _magnet_dialog(qtbot, tmp_path)):
+        for w in dlg.findChildren(object):
+            for attr in ("text", "toolTip"):
+                value = getattr(w, attr, None)
+                if callable(value):
+                    try:
+                        texts.append(str(value()))
+                    except TypeError:
+                        pass
+    assert texts and not forbidden_words(" ".join(texts))

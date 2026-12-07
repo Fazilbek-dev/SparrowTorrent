@@ -1,139 +1,398 @@
-"""Диалог добавления торрента: папка сохранения, «Начать сразу», для .torrent — выбор файлов."""
+"""Окно «Добавить торрент» (макет, раздел 3): папка сохранения со свободным местом, галочка
+«отдельная папка», список файлов с приоритетами, «Начать сразу» и «Скачивать первым».
+
+Для magnet-ссылки файлов ещё нет: вместо списка — пояснение, а выбор «отдельная папка»
+движок применит, когда придут сведения о торренте.
+"""
 
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
-
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl, QUrlQuery
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
-    QDialogButtonBox,
     QFileDialog,
+    QFrame,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QLineEdit,
     QPushButton,
-    QTreeWidget,
+    QSizePolicy,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from torrentclient import disk
 from torrentclient.args import AddRequest
-from torrentclient.ui.formatting import format_size
+from torrentclient.engine import FileView, TorrentMeta, single_file_folder
+from torrentclient.ui import icons
+from torrentclient.ui.details import COL_PRIORITY, COL_SIZE, NORMAL, ROW_HEIGHT, FileTree
+from torrentclient.ui.theme import theme_manager
+from torrentclient.ui.widgets import text_scale
+from torrentclient.ui.wording import (
+    ADD_BROWSE,
+    ADD_BUTTON,
+    ADD_CANCEL,
+    ADD_CLEAR_ALL,
+    ADD_FIRST,
+    ADD_MAGNET_TITLE,
+    ADD_NO_FILES_YET,
+    ADD_SAVE_TO,
+    ADD_SELECT_ALL,
+    ADD_START,
+    ADD_SUBFOLDER_HINT,
+    ADD_TITLE,
+    PRIORITY_HINT,
+    files_summary,
+    free_space_text,
+    selected_text,
+    subfolder_text,
+)
 
-_CHECKED = Qt.CheckState.Checked
+WIDTH = 640  # `.dialog` макета
+MAX_ROWS = 7  # столько строк списка файлов видно без прокрутки
+SOURCE_WIDTH = 260  # имя .torrent-файла или ссылка в заголовке, дальше — многоточие
+
+
+@dataclass(frozen=True)
+class AddChoice:
+    """Что выбрал пользователь. `file_priorities` — None для magnet-ссылки."""
+    save_dir: str
+    start: bool
+    subfolder: bool
+    first: bool
+    file_priorities: list[int] | None
+
+
+def dialog_files(meta: TorrentMeta) -> tuple[str, list[FileView]]:
+    """Имя отдельной папки и файлы для списка.
+
+    У многофайлового торрента имя — его корневая папка, и в списке она не повторяется (видно
+    только её содержимое); у торрента из одного файла — имя файла без расширения."""
+    split = [Path(p).parts for p, _ in meta.files]
+    if len(split) == 1 and len(split[0]) == 1:
+        folder = single_file_folder(split[0][0])
+        paths = [split[0][0]]
+    elif split and all(len(parts) > 1 and parts[0] == split[0][0] for parts in split):
+        folder = split[0][0]
+        paths = ["/".join(parts[1:]) for parts in split]
+    else:
+        folder = meta.name
+        paths = ["/".join(parts) for parts in split]
+    files = [FileView(i, path, size, 0.0, NORMAL)
+             for i, (path, (_, size)) in enumerate(zip(paths, meta.files))]
+    return folder, files
+
+
+def magnet_name(uri: str) -> str:
+    """Название из параметра `dn` magnet-ссылки, если оно там есть («+» — пробел)."""
+    encoded = QUrl.ComponentFormattingOption.FullyEncoded
+    query = QUrlQuery(QUrl(uri).query(encoded))
+    raw = query.queryItemValue("dn", encoded).replace("+", "%20")
+    return QUrl.fromPercentEncoding(raw.encode("ascii", "ignore")).strip()
+
+
+def _label(text: str, role: str = "") -> QLabel:
+    label = QLabel(text)
+    if role:
+        label.setProperty("role", role)
+    return label
+
+
+def _set_role(widget: QWidget, role: str) -> None:
+    if widget.property("role") != role:
+        widget.setProperty("role", role)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
 
 
 class AddTorrentDialog(QDialog):
-    def __init__(self, request: AddRequest, default_dir: str,
-                 file_list: list[tuple[str, int]] | None, parent: QWidget | None = None) -> None:
+    def __init__(self, request: AddRequest, default_dir: str, meta: TorrentMeta | None,
+                 subfolder: bool, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Добавление торрента")
-        self.resize(620, 460 if file_list is not None else 180)
+        self.setWindowTitle(ADD_TITLE)
+        folder, files = dialog_files(meta) if meta is not None else ("", [])
+        self._sizes = [f.size for f in files]
+        self._list_grows = False  # список длиннее MAX_ROWS строк растёт вместе с окном
+
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._build_head(request))
 
-        if request.kind == "file":
-            title = QLabel(Path(request.value).name)
-        else:
-            title = QLabel("Magnet-ссылка: " + request.value)
-            title.setWordWrap(True)
-            # Ссылка бывает длиной в несколько строк; полностью она видна в подсказке.
-            title.setMaximumHeight(title.fontMetrics().lineSpacing() * 3)
-        title.setToolTip(request.value)
-        title.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        layout.addWidget(title)
+        body = QWidget()
+        col = QVBoxLayout(body)
+        col.setContentsMargins(20, 17, 20, 17)
+        col.setSpacing(0)
+        layout.addWidget(body, 1)
 
-        dir_row = QHBoxLayout()
-        dir_row.addWidget(QLabel("Папка сохранения:"))
+        # Название и размер.
+        name_row = QHBoxLayout()
+        name_row.setSpacing(16)
+        name = meta.name if meta is not None else (magnet_name(request.value) or ADD_MAGNET_TITLE)
+        self.name_label = _label(name, "strong")
+        self.name_label.setWordWrap(True)
+        self.name_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.name_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        name_row.addWidget(self.name_label, 1)
+        summary = files_summary(sum(self._sizes), len(files)) if meta is not None else ""
+        self.size_label = _label(summary, "muted")
+        self.size_label.setVisible(bool(summary))
+        name_row.addWidget(self.size_label, 0, Qt.AlignmentFlag.AlignTop)
+        col.addLayout(name_row)
+        col.addSpacing(14)
+
+        # «Сохранить в» с «Обзор…» внутри поля, под ним — свободное место.
+        self.save_label = _label(ADD_SAVE_TO, "small")
+        col.addWidget(self.save_label)
+        col.addSpacing(5)
         self.dir_edit = QLineEdit(default_dir)
-        dir_row.addWidget(self.dir_edit, 1)
-        browse = QPushButton("Обзор…")
-        browse.clicked.connect(self._browse)
-        dir_row.addWidget(browse)
-        layout.addLayout(dir_row)
+        self.browse_button = QPushButton(ADD_BROWSE)
+        self.browse_button.setProperty("compact", True)
+        self.browse_button.setAutoDefault(False)
+        self.browse_button.setCursor(Qt.CursorShape.ArrowCursor)
+        self.browse_button.clicked.connect(self._browse)
+        inner = QHBoxLayout(self.dir_edit)
+        inner.setContentsMargins(0, 0, 4, 0)
+        inner.addStretch(1)
+        inner.addWidget(self.browse_button)
+        self.dir_edit.setTextMargins(0, 0, self.browse_button.sizeHint().width() + 4, 0)
+        col.addWidget(self.dir_edit)
+        col.addSpacing(8)
+        self.space_icon = QLabel()
+        self.space_label = _label("", "hint-good")
+        self.space_label.setWordWrap(True)
+        self._space_row = QWidget()
+        space = QHBoxLayout(self._space_row)
+        space.setContentsMargins(0, 0, 0, 0)
+        space.setSpacing(6)
+        space.addWidget(self.space_icon)
+        space.addWidget(self.space_label, 1)
+        col.addWidget(self._space_row)
+        col.addSpacing(10)
 
-        self._file_items: list[QTreeWidgetItem] = []  # в порядке file_list, как `wanted`
-        self.files_tree: QTreeWidget | None = None
-        if file_list is not None:
-            self.files_tree = self._build_tree(file_list)
-            self.files_tree.itemChanged.connect(lambda *_: self._update_ok())
-            layout.addWidget(self.files_tree, 1)
+        # «Отдельная папка».
+        self.subfolder_check = QCheckBox(subfolder_text(folder))
+        self.subfolder_check.setChecked(subfolder)
+        col.addWidget(self.subfolder_check)
+        col.addSpacing(3)
+        self.subfolder_hint = _label(ADD_SUBFOLDER_HINT, "hint")
+        self.subfolder_hint.setContentsMargins(24, 0, 0, 0)  # под текстом, а не под галочкой
+        col.addWidget(self.subfolder_hint)
+        col.addSpacing(14)
+
+        # Файлы.
+        box = QFrame()
+        box.setProperty("role", "outline")
+        box_col = QVBoxLayout(box)
+        box_col.setContentsMargins(9, 5, 9, 7)
+        box_col.setSpacing(6)
+        self.files_tree: FileTree | None = None
+        self.placeholder: QLabel | None = None
+        self.selected_label: QLabel | None = None
+        self.select_all_button: QPushButton | None = None
+        self.clear_all_button: QPushButton | None = None
+        if meta is not None:
+            self.files_tree = self._build_tree(files)
+            box_col.addWidget(self.files_tree, 1)
+            box_col.addLayout(self._build_totals())
+            col.addWidget(box, 1 if self._list_grows else 0)
         else:
-            hint = QLabel("Выбрать файлы можно будет после получения метаданных, "
-                          "на вкладке «Файлы».")
-            hint.setWordWrap(True)
-            layout.addWidget(hint)
+            self.placeholder = _label(ADD_NO_FILES_YET, "muted")
+            self.placeholder.setWordWrap(True)
+            self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.placeholder.setContentsMargins(12, 18, 12, 18)
+            box_col.addWidget(self.placeholder)
+            col.addWidget(box)
 
-        self.start_check = QCheckBox("Начать сразу")
+        # «Начать сразу», «Скачивать первым».
+        col.addSpacing(13)
+        options = QHBoxLayout()
+        options.setSpacing(24)
+        self.start_check = QCheckBox(ADD_START)
         self.start_check.setChecked(True)
-        layout.addWidget(self.start_check)
+        self.first_check = QCheckBox(ADD_FIRST)
+        self.first_check.setToolTip(PRIORITY_HINT["high"])
+        options.addWidget(self.start_check)
+        options.addWidget(self.first_check)
+        options.addStretch(1)
+        col.addLayout(options)
+        if not self._list_grows:
+            col.addStretch(1)  # окно растянули — лишнее место под галочками, а не в списке
 
-        self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                        | QDialogButtonBox.StandardButton.Cancel)
-        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Добавить")
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")
-        self.buttons.accepted.connect(self.accept)
-        self.buttons.rejected.connect(self.reject)
-        layout.addWidget(self.buttons)
+        layout.addWidget(self._build_actions())
 
-        self.dir_edit.textChanged.connect(lambda _: self._update_ok())
-        self._update_ok()
+        self.dir_edit.textChanged.connect(lambda _: self._update())
+        theme_manager().changed.connect(self._update)
+        self._update()
+        # Подписи с переносом строк: высота — для ширины окна, а не для ширины sizeHint().
+        height = self.layout().heightForWidth(WIDTH)
+        self.resize(WIDTH, height if height > 0 else self.sizeHint().height())
 
-    def _build_tree(self, files: list[tuple[str, int]]) -> QTreeWidget:
-        tree = QTreeWidget()
-        tree.setHeaderLabels(["Имя", "Размер"])
-        tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        tree.header().setStretchLastSection(False)
-        right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-        folders: dict[tuple[str, ...], QTreeWidgetItem] = {}
-        sizes: dict[tuple[str, ...], int] = {}
-        for path, size in files:
-            parts = tuple(path.replace("\\", "/").split("/"))
-            parent = tree.invisibleRootItem()
-            for depth in range(1, len(parts)):
-                key = parts[:depth]
-                if key not in folders:
-                    folders[key] = QTreeWidgetItem(parent, [parts[depth - 1]])
-                    folders[key].setFlags(Qt.ItemFlag.ItemIsEnabled
-                                          | Qt.ItemFlag.ItemIsUserCheckable
-                                          | Qt.ItemFlag.ItemIsAutoTristate)
-                parent = folders[key]
-                sizes[key] = sizes.get(key, 0) + size
-            item = QTreeWidgetItem(parent, [parts[-1], format_size(size)])
-            item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
-                          | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(0, _CHECKED)
-            item.setTextAlignment(1, right)
-            self._file_items.append(item)
-        for key, folder in folders.items():
-            folder.setText(1, format_size(sizes[key]))
-            folder.setTextAlignment(1, right)
-        tree.expandAll()
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # Поле папки без фокуса не подсвечено, а Enter сразу добавляет.
+        self.add_button.setFocus()
+
+    # --- построение ---
+
+    def _build_head(self, request: AddRequest) -> QFrame:
+        head = QFrame()
+        head.setProperty("role", "header")
+        row = QHBoxLayout(head)
+        row.setContentsMargins(20, 16, 20, 16)
+        row.setSpacing(16)
+        row.addWidget(_label(ADD_TITLE, "title"))
+        row.addStretch(1)
+        source = ADD_MAGNET_TITLE if request.kind == "magnet" else Path(request.value).name
+        self.source_label = _label("", "small")
+        self.source_label.setText(self.source_label.fontMetrics().elidedText(
+            source, Qt.TextElideMode.ElideMiddle, SOURCE_WIDTH))
+        self.source_label.setToolTip(request.value)
+        row.addWidget(self.source_label)
+        return head
+
+    def _build_tree(self, files: list[FileView]) -> FileTree:
+        tree = FileTree(show_progress=False)
+        tree.setHeaderHidden(True)
+        # Как в макете: имя, приоритет, размер.
+        header = tree.header()
+        header.moveSection(header.visualIndex(COL_PRIORITY), header.visualIndex(COL_SIZE))
+        tree.set_files(files)
+        # Без папок отступ под стрелку раскрытия не нужен.
+        tree.setRootIsDecorated(any(tree.topLevelItem(i).childCount()
+                                    for i in range(tree.topLevelItemCount())))
+        # Высота — по числу строк (до MAX_ROWS); длинный список прокручивается и растёт
+        # вместе с окном.
+        rows = len(files) + sum(1 for _ in self._folders(tree))
+        height = round(ROW_HEIGHT * text_scale(tree)) * max(1, min(rows, MAX_ROWS)) + 2
+        tree.setMinimumHeight(height)
+        self._list_grows = rows > MAX_ROWS
+        if not self._list_grows:
+            tree.setMaximumHeight(height)
+        tree.edited.connect(self._update)
         return tree
 
+    @staticmethod
+    def _folders(tree: FileTree):
+        stack = [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
+        while stack:
+            item = stack.pop()
+            if item.childCount():
+                yield item
+                stack.extend(item.child(i) for i in range(item.childCount()))
+
+    def _build_totals(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(4)
+        self.select_all_button = QPushButton(ADD_SELECT_ALL)
+        self.clear_all_button = QPushButton(ADD_CLEAR_ALL)
+        for button in (self.select_all_button, self.clear_all_button):
+            button.setProperty("role", "link")
+            button.setAutoDefault(False)
+            row.addWidget(button)
+        self.select_all_button.clicked.connect(self._select_all)
+        self.clear_all_button.clicked.connect(self._clear_all)
+        row.addStretch(1)
+        self.selected_label = _label("", "hint")
+        row.addWidget(self.selected_label)
+        return row
+
+    def _build_actions(self) -> QFrame:
+        footer = QFrame()
+        footer.setProperty("role", "footer")
+        row = QHBoxLayout(footer)
+        row.setContentsMargins(20, 12, 20, 12)
+        row.setSpacing(8)
+        row.addStretch(1)
+        self.cancel_button = QPushButton(ADD_CANCEL)
+        self.cancel_button.setAutoDefault(False)
+        self.cancel_button.clicked.connect(self.reject)
+        self.add_button = QPushButton(ADD_BUTTON)
+        self.add_button.setProperty("primary", True)
+        self.add_button.setDefault(True)
+        self.add_button.clicked.connect(self.accept)
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.add_button)
+        return footer
+
+    # --- файлы ---
+
     def file_items(self) -> list[QTreeWidgetItem]:
-        return list(self._file_items)
+        return self.files_tree.file_items() if self.files_tree is not None else []
+
+    def set_file_priority(self, index: int, priority: int) -> None:
+        if self.files_tree is not None:
+            self.files_tree.set_file_priority(index, priority)
+
+    def _select_all(self) -> None:
+        """Невыбранные файлы — «Обычный»; у выбранных приоритет остаётся."""
+        if self.files_tree is not None:
+            off = [i for i, p in enumerate(self.files_tree.priorities()) if p == 0]
+            self.files_tree.set_priorities(off, NORMAL)
+
+    def _clear_all(self) -> None:
+        if self.files_tree is not None:
+            self.files_tree.set_priorities(range(len(self._sizes)), 0)
+
+    def _selected_size(self) -> int:
+        if self.files_tree is None:
+            return 0
+        return sum(size for size, p in zip(self._sizes, self.files_tree.priorities()) if p > 0)
+
+    # --- папка, место, «Добавить» ---
 
     def _browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "Папка сохранения", self.dir_edit.text())
+        path = QFileDialog.getExistingDirectory(self, ADD_SAVE_TO, self.dir_edit.text())
         if path:
             self.dir_edit.setText(os.path.normpath(path))
 
-    def _update_ok(self) -> None:
-        folder = self.dir_edit.text().strip()
+    def _folder(self) -> str:
+        return self.dir_edit.text().strip()
+
+    def _update(self) -> None:
+        folder = self._folder()
+        selected = self._selected_size()
+        if self.files_tree is not None:
+            self.selected_label.setText(selected_text(selected, sum(self._sizes)))
+            text, enough = disk.space_hint(folder, selected)
+        else:
+            # Размер ещё неизвестен: только сколько свободно, без «хватит».
+            free = disk.free_space(folder)
+            text = "" if free is None else free_space_text(disk.drive_label(folder), free)
+            enough = True
+        self._show_space(text, enough, verdict=self.files_tree is not None)
         # Относительный путь libtorrent отсчитал бы от текущей папки процесса.
         ok = bool(folder) and os.path.isabs(folder)
         if self.files_tree is not None:
-            ok = ok and any(i.checkState(0) == _CHECKED for i in self._file_items)
-        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(ok)
+            # Выбран хоть один файл (и пустой файл тоже считается).
+            ok = ok and any(p > 0 for p in self.files_tree.priorities())
+        self.add_button.setEnabled(ok)
 
-    def result_values(self) -> tuple[str, bool, list[bool] | None]:
-        """Папка, «Начать сразу», выбор файлов (None для magnet-ссылки)."""
-        wanted = None
-        if self.files_tree is not None:
-            wanted = [i.checkState(0) == _CHECKED for i in self._file_items]
-        return self.dir_edit.text().strip(), self.start_check.isChecked(), wanted
+    def _show_space(self, text: str, enough: bool, verdict: bool) -> None:
+        self.space_label.setText(text)
+        self.space_label.setVisible(bool(text))
+        self._space_row.setVisible(bool(text))
+        p = theme_manager().palette()
+        if not verdict:
+            role, name, color = "hint", "", p.muted
+        elif enough:
+            role, name, color = "hint-good", "check", p.good
+        else:
+            role, name, color = "hint-bad", "error", p.bad
+        _set_role(self.space_label, role)
+        size = round(12 * text_scale(self.space_label))
+        self.space_icon.setVisible(bool(name) and bool(text))
+        if name:
+            self.space_icon.setPixmap(icons.pixmap(name, color, size))
+
+    # --- результат ---
+
+    def choice(self) -> AddChoice:
+        prios = self.files_tree.priorities() if self.files_tree is not None else None
+        return AddChoice(self._folder(), self.start_check.isChecked(),
+                         self.subfolder_check.isChecked(), self.first_check.isChecked(), prios)

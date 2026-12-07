@@ -1,4 +1,5 @@
 from torrentclient import disk
+from torrentclient.ui.formatting import NBSP
 
 
 def test_free_space_uses_nearest_existing_folder(tmp_path):
@@ -24,3 +25,42 @@ def test_drive_label():
     assert disk.drive_label("c:/x") == "C:"
     assert disk.drive_label("\\\\server\\share\\x") == "диске"
     assert disk.drive_label("") == "диске"
+
+
+GB = 1024 ** 3
+
+
+class _Usage:
+    def __init__(self, free):
+        self.total, self.used, self.free = 2 * free, free, free
+
+
+def _missing_drive() -> str:
+    import os
+    import string
+    for letter in reversed(string.ascii_uppercase):
+        if not os.path.exists(f"{letter}:\\"):
+            return f"{letter}:\Загрузки"
+    raise AssertionError("все буквы дисков заняты")
+
+
+def test_space_hint_enough(monkeypatch, tmp_path):
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda p: _Usage(412 * GB))
+    label = disk.drive_label(str(tmp_path))
+    assert disk.space_hint(str(tmp_path / "нет"), 5 * GB) == (
+        f"Свободно на {label} 412{NBSP}ГБ — хватит", True)
+    # Ровно столько, сколько свободно, — хватает.
+    assert disk.space_hint(str(tmp_path), 412 * GB)[1] is True
+
+
+def test_space_hint_not_enough(monkeypatch, tmp_path):
+    monkeypatch.setattr(disk.shutil, "disk_usage", lambda p: _Usage(2 * GB))
+    needed = 2 * GB + int(3.2 * GB)
+    assert disk.space_hint(str(tmp_path), needed) == (
+        f"Не хватит места: нужно ещё 3,2{NBSP}ГБ", False)
+
+
+def test_space_hint_unknown(tmp_path):
+    assert disk.space_hint(_missing_drive(), GB) == ("", True)
+    assert disk.space_hint("относительная\папка", GB) == ("", True)
+    assert disk.space_hint("", GB) == ("", True)

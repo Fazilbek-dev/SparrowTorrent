@@ -463,6 +463,50 @@ def test_add_file_request_uses_dialog_and_remembers_folder(qtbot, window, engine
     assert messages[0].calls == [] and messages[1].calls == []
 
 
+def test_add_without_subfolder_is_remembered_and_lands_in_folder(window, engine, payload,
+                                                                 tmp_path, dialogs, messages):
+    chosen = tmp_path / "прямо сюда"
+    assert window._settings.create_subfolder
+
+    def answer(dlg):
+        assert dlg.subfolder_check.isChecked()  # from settings.create_subfolder
+        dlg.subfolder_check.setChecked(False)
+        dlg.dir_edit.setText(str(chosen))
+        return QDialog.DialogCode.Accepted
+
+    dialogs.answer = answer
+    window.handle_requests([AddRequest("file", payload.torrent)])
+
+    [view] = engine.torrents()
+    assert engine.file_paths(view.tid) == [str(chosen / "серия 1.bin"),
+                                           str(chosen / "серия 2.bin")]
+    assert window._settings.create_subfolder is False
+    assert Storage(tmp_path / "data").load_settings().create_subfolder is False
+
+    # The next dialog starts with the remembered choice.
+    dialogs.answer = lambda dlg: QDialog.DialogCode.Rejected
+    window.handle_requests([AddRequest("magnet", "magnet:?xt=urn:btih:" + "12" * 20)])
+    assert not dialogs[1].subfolder_check.isChecked()
+    assert messages[0].calls == [] and messages[1].calls == []
+
+
+def test_add_first_moves_torrent_to_top(window, engine, payload, tmp_path, dialogs, messages,
+                                        monkeypatch):
+    moved = []
+    monkeypatch.setattr(engine, "move_to_top", lambda tids: moved.append(list(tids)))
+    magnet = "magnet:?xt=urn:btih:" + "34" * 20
+
+    def answer(dlg):
+        assert not dlg.first_check.isChecked()
+        dlg.first_check.setChecked(dlg.files_tree is not None)
+        return QDialog.DialogCode.Accepted
+
+    dialogs.answer = answer
+    window.handle_requests([AddRequest("file", payload.torrent), AddRequest("magnet", magnet)])
+    file_tid = next(v.tid for v in engine.torrents() if v.total_size > 0)
+    assert moved == [[file_tid]]
+
+
 def test_add_dialog_defaults_to_download_dir_then_last_dir(window, tmp_path, dialogs, messages):
     magnet = "magnet:?xt=urn:btih:" + "cd" * 20
     dialogs.answer = lambda dlg: QDialog.DialogCode.Rejected

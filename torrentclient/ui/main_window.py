@@ -723,27 +723,29 @@ class MainWindow(QMainWindow):
     def _add(self, req: AddRequest) -> str | None:
         """Диалог добавления и добавление в движок. Возвращает tid добавленного (или уже
         бывшего в списке) торрента, None — если отменено или не удалось."""
-        files = None
+        meta = None
         if req.kind == "file":
             try:
-                files = read_torrent(req.value).files
+                meta = read_torrent(req.value)
             except (RuntimeError, OSError) as e:
                 self._show_warning(f"Не удалось открыть торрент: {e}")
                 return None
         s = self._settings
-        dialog = AddTorrentDialog(req, s.last_save_dir or s.download_dir, files, self)
+        dialog = AddTorrentDialog(req, s.last_save_dir or s.download_dir, meta,
+                                  s.create_subfolder, self)
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return None
-            save_dir, start, wanted = dialog.result_values()
+            choice = dialog.choice()
         finally:
             dialog.deleteLater()
         try:
             if req.kind == "file":
-                prios = None if wanted is None else [4 if w else 0 for w in wanted]
-                tid = self._engine.add_torrent_file(req.value, save_dir, start, prios)
+                tid = self._engine.add_torrent_file(req.value, choice.save_dir, choice.start,
+                                                    choice.file_priorities, choice.subfolder)
             else:
-                tid = self._engine.add_magnet(req.value, save_dir, start)
+                tid = self._engine.add_magnet(req.value, choice.save_dir, choice.start,
+                                              choice.subfolder)
         except AlreadyAddedError as e:
             self.select_tid(e.tid)
             self._show_info("Этот торрент уже есть в списке")
@@ -751,7 +753,10 @@ class MainWindow(QMainWindow):
         except (RuntimeError, OSError) as e:
             self._show_warning(f"Не удалось открыть торрент: {e}")
             return None
-        s.last_save_dir = save_dir
+        if choice.first:
+            self._engine.move_to_top([tid])
+        s.last_save_dir = choice.save_dir
+        s.create_subfolder = choice.subfolder
         try:
             self._storage.save_settings(s)
         except OSError:

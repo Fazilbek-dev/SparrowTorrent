@@ -259,6 +259,8 @@ QLabel[role="muted"] { color: $muted; }
 QLabel[role="small"] { color: $muted; font-size: ${fs12}px; }
 QLabel[role="caption"] { color: $faint; font-size: ${fs11}px; font-weight: 600; }
 QLabel[role="hint"] { color: $muted; font-size: ${fs11}px; }
+QLabel[role="hint-good"] { color: $good; font-size: ${fs11}px; }
+QLabel[role="hint-bad"] { color: $bad; font-size: ${fs11}px; }
 QLabel[role="good"] { color: $good; }
 QLabel[role="warn"] { color: $warn; }
 QLabel[role="bad"] { color: $bad; }
@@ -268,6 +270,8 @@ QLabel[role="link"] { color: $accent_text; }
 QFrame[role="card"] { background: $surface; border: 1px solid $line; border-radius: 9px; }
 QFrame[role="sidebar"] { background: $surface2; border: none; border-right: 1px solid $line; }
 QFrame[role="inset"] { background: $surface2; border: 1px solid $line; border-radius: 8px; }
+QFrame[role="outline"] { background: transparent; border: 1px solid $line; border-radius: 7px; }
+QFrame[role="header"] { background: $surface; border: none; border-bottom: 1px solid $line; }
 QFrame[role="toolbar"] { background: $surface; border: none; border-bottom: 1px solid $line; }
 QFrame[role="footer"] { background: $surface2; border: none; border-top: 1px solid $line; }
 QFrame[role="page"] { background: $bg; border: none; }
@@ -297,6 +301,12 @@ QPushButton[primary="true"] {
 QPushButton[primary="true"]:hover { background: $fill_hover; border-color: $fill_hover; }
 QPushButton[primary="true"]:pressed { background: $fill_pressed; border-color: $fill_pressed; }
 QPushButton[primary="true"]:disabled { background: $primary_disabled; border-color: transparent; color: $on_primary_disabled; }
+QPushButton[role="link"] {
+    background: transparent; border-color: transparent; color: $accent_text;
+    padding: 3px 6px; min-height: 18px; font-size: ${fs12}px; border-radius: 6px;
+}
+QPushButton[role="link"]:hover { background: $surface3; }
+QPushButton[role="link"]:disabled { background: transparent; color: $faint; }
 QPushButton[compact="true"] { padding: 3px 9px; min-height: 18px; font-size: ${fs12}px; border-radius: 6px; }
 QFrame[role="toolbar"] QPushButton { padding: 6px 12px; }
 QFrame[role="toolbar"] QPushButton[iconOnly="true"] { padding: 0; }

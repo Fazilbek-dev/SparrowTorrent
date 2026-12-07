@@ -125,6 +125,40 @@ TRACKERS_TITLE = "Трекеры"
 EXPERT_TEXTS = (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE)
 
 
+# Окно «Добавить торрент».
+ADD_TITLE = "Добавить торрент"
+ADD_MAGNET_TITLE = "Magnet-ссылка"  # вместо названия, если в ссылке его нет
+ADD_SAVE_TO = "Сохранить в"
+ADD_BROWSE = "Обзор…"
+ADD_SUBFOLDER = "Сложить в отдельную папку"
+ADD_SUBFOLDER_HINT = "Если выключить, файлы окажутся прямо в выбранной папке"
+ADD_SELECT_ALL = "Выбрать все"
+ADD_CLEAR_ALL = "Снять все"
+ADD_START = "Начать сразу"
+ADD_FIRST = "Скачивать первым"
+ADD_BUTTON = "Добавить"
+ADD_CANCEL = "Отмена"
+ADD_NO_FILES_YET = "Список файлов появится, когда программа получит сведения о торренте"
+# Подсказка о месте на диске под полем «Сохранить в».
+SPACE_ENOUGH = "{free} — хватит"
+SPACE_SHORT = "Не хватит места: нужно ещё {size}"
+
+
+def subfolder_text(folder: str) -> str:
+    """«Сложить в отдельную папку «Ubuntu»»; без имени — просто «Сложить в отдельную папку»."""
+    return f"{ADD_SUBFOLDER} «{folder}»" if folder else ADD_SUBFOLDER
+
+
+def files_summary(total: int, count: int) -> str:
+    """«5,7 ГБ (2 файла)»."""
+    return f"{format_size(total)} ({count} {plural(count, 'файл', 'файла', 'файлов')})"
+
+
+def selected_text(selected: int, total: int) -> str:
+    """«Выбрано 5,7 ГБ из 5,7 ГБ»."""
+    return f"Выбрано {format_size(selected)} из {format_size(total)}"
+
+
 def added_text(timestamp: int) -> str:
     """«Добавлен: 07.12.2026 14:05» (местное время); без даты — «Добавлен: —»."""
     if timestamp <= 0:
