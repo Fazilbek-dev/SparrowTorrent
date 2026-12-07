@@ -95,6 +95,48 @@ def test_added_after_promotion_is_not_blamed_on_it(three, tmp_path):
     assert _view(e, t4).waiting_for == "" and _view(e, t3).waiting_for == ""
 
 
+def test_waiting_for_empty_when_pusher_removed(three):
+    e, t1, t2, t3 = three
+    e.set_priority([t3], "high")
+    wait_until(lambda: _view(e, t1).waiting_for == "T3", e, timeout=10)
+    e.pause([t2])  # иначе после удаления T3 место занял бы T1, а нужно, чтобы он остался в очереди
+    e.move_to_top([t2])
+    e.remove([t3])
+    assert _state(e, t1) == "queued" and _view(e, t1).waiting_for == ""
+    _hold(e, 1)
+    assert _view(e, t1).waiting_for == ""
+
+
+def test_later_reorder_keeps_earlier_displacement(make_engine, tmp_path):
+    e = _engine(make_engine)
+    dl = str(tmp_path / "dl")
+    p1, p2, pl, p4 = _payloads(tmp_path, "T1", "T2", "L", "T4")
+    t1 = e.add_torrent_file(p1.torrent, dl)
+    t2 = e.add_torrent_file(p2.torrent, dl)
+    low = e.add_torrent_file(pl.torrent, dl, priority="low")
+    wait_until(lambda: _state(e, t1) == "downloading"
+               and _state(e, t2) == "queued" and _state(e, low) == "queued", e)
+    e.set_priority([t2], "high")
+    # Сразу, до ухода T1 в очередь: обычный встаёт перед низким, очередь переставляется ещё раз.
+    e.add_torrent_file(p4.torrent, dl)
+    wait_until(lambda: _state(e, t1) == "queued", e, timeout=10)
+    wait_until(lambda: _view(e, t1).waiting_for == "T2", e, timeout=5)
+
+
+def test_queue_order_after_restore(make_engine, tmp_path):
+    e = _engine(make_engine)
+    dl = str(tmp_path / "dl")
+    a, b = (e.add_torrent_file(p.torrent, dl) for p in _payloads(tmp_path, "A", "B"))
+    # Данные возобновления читаются по порядку имён файлов (tid): низким делается первый из них.
+    low, normal = sorted([a, b])
+    e.set_priority([low], "low")
+    e.shutdown()
+
+    e2 = _engine(make_engine)
+    assert e2._handles[low].queue_position() > e2._handles[normal].queue_position()
+    wait_until(lambda: _state(e2, normal) == "downloading" and _state(e2, low) == "queued", e2)
+
+
 def test_high_with_free_slot_displaces_nobody(make_engine, tmp_path):
     e = _engine(make_engine, slots=3)
     dl = str(tmp_path / "dl")
@@ -116,6 +158,8 @@ def test_paused_torrent_is_not_started_or_queued(make_engine, tmp_path):
     assert _state(e, t2) == "paused"
     e.set_priority([t2], "high")
     e.move_to_top([t2])
+    # Позиции в очереди публично не видны: проверяем через handle.
+    assert e._handles[t2].queue_position() == 0
     _hold(e, 6)
     assert _state(e, t2) == "paused" and _view(e, t2).priority == "high"
     assert _state(e, t1) == "downloading" and _view(e, t1).waiting_for == ""

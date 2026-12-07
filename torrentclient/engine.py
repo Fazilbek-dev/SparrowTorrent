@@ -456,11 +456,12 @@ class Engine:
         # Magnet-ссылки, чьи файлы переименовываются (отдельная папка выключена): номера файлов,
         # для которых ещё не пришёл ответ, и прежняя корневая папка на диске.
         self._renaming: dict[str, tuple[set[int], Path]] = {}
-        # Торренты, потеснённые в очередь повышением другого: {tid: имя потеснившего}.
+        # Торренты, потеснённые в очередь другим: {tid: tid потеснившего}. Имя берётся при
+        # построении вида, поэтому оно всегда текущее, а для удалённого потеснившего — пустое.
         self._waiting: dict[str, str] = {}
-        # Последнее изменение порядка очереди: {tid: первый обогнавший его торрент} и до какого
-        # момента (monotonic) уход качающегося торрента в очередь объясняется этим обгоном.
-        self._overtaken: tuple[dict[str, str], float] | None = None
+        # Обгоны в очереди из _reorder: {tid: (tid первого обогнавшего, до какого момента
+        # (monotonic) уход качающегося торрента в очередь объясняется этим обгоном)}.
+        self._overtaken: dict[str, tuple[str, float]] = {}
         self._restore()
 
     def _session_params(self, s: Settings):
@@ -582,8 +583,10 @@ class Engine:
             values["priority"] = priority
         if values:
             self._meta_update(tid, **values)
-        # Новый торрент стоит в конце очереди; обычный или высокий встаёт перед низкими.
-        self._reorder()
+        # Новый торрент стоит в конце очереди; высокий или обычный встаёт перед низкими. Обычный
+        # без низких уже на своём месте: при добавлении пачки очередь не перебирается каждый раз.
+        if priority != "normal" or any(self._priority(t) == "low" for t in self._handles):
+            self._reorder()
         self._views[tid] = self._make_view(tid, h.status())
         # Сразу, а не через SAVE_INTERVAL: magnet-ссылку без метаданных иначе нечем восстановить.
         self._save(tid)
@@ -736,17 +739,22 @@ class Engine:
         return p if p in _PRIORITY_RANK else "normal"
 
     def _make_view(self, tid: str, st) -> TorrentView:
-        return _view(tid, st, self._priority(tid), self._waiting.get(tid, ""))
+        return _view(tid, st, self._priority(tid), self._waiting_name(tid))
 
-    def _set_waiting(self, tid: str, name: str) -> None:
-        """Запоминает (или с "" сбрасывает) имя потеснившего торрента и обновляет вид сразу."""
-        if name:
-            self._waiting[tid] = name
+    def _waiting_name(self, tid: str) -> str:
+        by = self._waiting.get(tid)
+        view = self._views.get(by) if by is not None else None
+        return view.name if view is not None else ""
+
+    def _set_waiting(self, tid: str, by: str) -> None:
+        """Запоминает (или с "" сбрасывает) потеснившего торрента и обновляет вид сразу."""
+        if by:
+            self._waiting[tid] = by
         elif self._waiting.pop(tid, None) is None:
             return
         view = self._views.get(tid)
         if view is not None:
-            self._views[tid] = replace(view, waiting_for=name)
+            self._views[tid] = replace(view, waiting_for=self._waiting_name(tid))
 
     def set_priority(self, tids: list[str], priority: Priority) -> None:
         """Приоритет торрентов. «Высокий» занимает место в очереди сразу (libtorrent сам ставит
@@ -789,17 +797,22 @@ class Engine:
         for _, _, h in queue:
             h.queue_position_bottom()
         # Обогнавший — тот, кто был позади, а стал впереди; на паузе места не займёт и не в счёт.
-        # Из нескольких — первый в новом порядке: он и занимает место.
+        # Из нескольких — первый в новом порядке: он и занимает место. Прежние обгоны (их окно
+        # ещё не прошло) остаются, если обогнавший по-прежнему впереди: перестановка вскоре после
+        # повышения (например, добавление) не должна их терять.
+        now = time.monotonic()
         before = {tid: i for i, tid in enumerate(old)}
-        overtaken = {}
+        after = {tid: i for i, tid in enumerate(new)}
+        self._overtaken = {
+            tid: (by, until) for tid, (by, until) in self._overtaken.items()
+            if until >= now and tid in after and by in after and after[by] < after[tid]}
         ahead: list[str] = []  # пройденные в новом порядке, кроме торрентов на паузе
         for tid in new:
             by = next((m for m in ahead if before[m] > before[tid]), None)
             if by is not None:
-                overtaken[tid] = by
+                self._overtaken[tid] = (by, now + DISPLACE_WINDOW)
             if int(self._handles[tid].flags()) & _AUTO_MANAGED:
                 ahead.append(tid)
-        self._overtaken = (overtaken, time.monotonic() + DISPLACE_WINDOW) if overtaken else None
 
     def _track_waiting(self, tid: str, state: State) -> None:
         """По смене состояния из poll(): «Скачивается» → «В очереди» вскоре после того, как
@@ -809,13 +822,12 @@ class Engine:
             self._set_waiting(tid, "")
             return
         old = self._views.get(tid)
-        if (old is None or old.state != "downloading" or self._overtaken is None
-                or time.monotonic() > self._overtaken[1]):
+        entry = self._overtaken.get(tid)
+        if (old is None or old.state != "downloading" or entry is None
+                or time.monotonic() > entry[1]):
             return
-        by = self._overtaken[0].get(tid)
-        if by is not None and by in self._handles:
-            view = self._views.get(by)
-            self._set_waiting(tid, view.name if view is not None else by)
+        if entry[0] in self._handles:
+            self._set_waiting(tid, entry[0])
 
     # --- данные возобновления ---
 
@@ -858,6 +870,7 @@ class Engine:
 
     def _forget(self, tid: str) -> None:
         self._waiting.pop(tid, None)
+        self._overtaken.pop(tid, None)
         self._handles.pop(tid, None)
         self._views.pop(tid, None)
         self._downloading.discard(tid)
@@ -866,6 +879,9 @@ class Engine:
         self._renaming.pop(tid, None)
         self._errored.discard(tid)
         self._saving.pop(tid, None)
+        # Ждавшие этот торрент больше никого не ждут: карточка покажет общий текст очереди.
+        for t in [t for t, by in self._waiting.items() if by == tid]:
+            self._set_waiting(t, "")
 
     # --- управление ---
 
