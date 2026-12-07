@@ -89,7 +89,11 @@ def _count_spin() -> QSpinBox:
 
 def _limit_spin() -> QDoubleSpinBox:
     spin = QDoubleSpinBox()
-    spin.setLocale(QLocale(QLocale.Language.Russian, QLocale.Country.Russia))
+    # Разделитель — языка интерфейса («2,5» по-русски, «2.5» по-английски); группы разрядов нет.
+    loc = QLocale(i18n.current())
+    loc.setNumberOptions(QLocale.NumberOption.OmitGroupSeparator
+                         | QLocale.NumberOption.RejectGroupSeparator)
+    spin.setLocale(loc)
     spin.setDecimals(1)
     spin.setRange(0.1, LIMIT_MAX_MB)
     spin.setSingleStep(0.5)
@@ -541,7 +545,7 @@ class SettingsDialog(QDialog):
 
     @staticmethod
     def _language_combo(current: str) -> QComboBox:
-        """«Как в Windows (English)» — в скобках язык, который это сейчас значит, — и все языки,
+        """«Как в Windows — English» — после тире язык, который это сейчас значит, — и все языки,
         каждый подписан на самом себе."""
         combo = QComboBox()
         system = i18n.native_name(i18n.system_language())

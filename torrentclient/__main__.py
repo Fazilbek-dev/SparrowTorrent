@@ -37,7 +37,7 @@ def not_responding() -> str:
 def read_settings() -> Settings | None:
     """Настройки до окна — только чтение (`peek_settings`): этот путь проходит и вторая копия
     программы, пока основная, может быть, как раз сохраняет файл. None — прочитать не удалось
-    (нет APPDATA, файл занят или повреждён): язык тогда русский."""
+    (нет APPDATA, файл занят или повреждён): язык тогда — как в Windows."""
     try:
         return peek_settings(default_root())
     except Exception:  # до окна и журнала: программа работает дальше
@@ -45,10 +45,11 @@ def read_settings() -> Settings | None:
 
 
 def apply_language(settings: Settings | None) -> str:
-    """Язык интерфейса из настроек — до любых окон и сообщений. Настроек нет — русский."""
+    """Язык интерфейса из настроек — до любых окон и сообщений. Настроек нет — язык Windows."""
     if settings is None:
-        i18n.set_language("ru")
-        return "ru"
+        code = i18n.system_language()
+        i18n.set_language(code)
+        return code
     return i18n.apply_settings_language(settings)
 
 

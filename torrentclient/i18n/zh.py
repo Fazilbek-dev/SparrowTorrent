@@ -235,7 +235,7 @@ TEXTS: dict[str, str] = {
     # «Внешний вид».
     "settings.language": "语言",
     # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
-    "settings.language_system": "与 Windows 相同（{name}）",
+    "settings.language_system": "与 Windows 相同 — {name}",
     "theme.dark": "深色",
     "theme.light": "浅色",
     "theme.system": "与 Windows 相同",

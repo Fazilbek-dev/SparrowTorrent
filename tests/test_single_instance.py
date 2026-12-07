@@ -119,10 +119,12 @@ def test_register_command_uses_windows_language_for_system(classes, russian_afte
     assert _file_type_name(classes) == f"Torrent file ({APP_NAME})"
 
 
-def test_register_command_is_russian_when_settings_unreadable(classes, russian_after):
+def test_register_command_follows_windows_when_settings_unreadable(classes, russian_after,
+                                                                   monkeypatch):
     def broken() -> Settings:
         raise OSError("settings unavailable")
 
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["ru-RU"])
     i18n.set_language("en")
     assert run_service_command(["prog", "--register-associations"], classes, broken) == 0
     assert _file_type_name(classes) == f"Торрент-файл ({APP_NAME})"

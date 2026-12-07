@@ -491,3 +491,12 @@ def test_click_on_quick_button_with_large_text(qtbot, clean_app):
         qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rects["toggle"].center())
     assert blocker.args == ["b"]
     assert [i.row() for i in view.selectionModel().selectedRows()] == [1]
+
+
+def test_search_ukrainian_letters_transliterate():
+    """Украинские і, ї, є, ґ тоже латиницей: «кіно» находит «Kino», «ґанок» — «Ganok»."""
+    _, proxy = _proxy([_view("k", name="Kino 2020"), _view("g", name="Ganok"),
+                       _view("e", name="Yevhen"), _view("y", name="Yizhak")])
+    for query, tid in (("кіно", "k"), ("ґанок", "g"), ("євхен", "e"), ("їжак", "y")):
+        proxy.set_search(query)
+        assert _tids(proxy) == [tid]

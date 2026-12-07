@@ -362,3 +362,8 @@ def test_english_plural_rule():
     from torrentclient.i18n import plurals
     assert _cat("en").plural_index is plurals.one_other
     assert [plurals.one_other(n) for n in (0, 1, 2, 5, 11, 21, 101)] == [1, 0, 1, 1, 1, 1, 1]
+
+
+def test_native_name_of_missing_catalog_is_the_code():
+    """Каталога нет — подпись не падает, а равна самому коду."""
+    assert i18n.native_name("xx") == "xx"

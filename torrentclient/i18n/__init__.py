@@ -66,7 +66,8 @@ def set_language(code: str) -> None:
 def native_name(code: str) -> str:
     """Подпись языка в списке настроек — на самом языке («English», «日本語»): `NAME` его
     словаря (словарь есть у каждого языка из `LANGUAGES`)."""
-    return _catalog(code).NAME
+    cat = _catalog(code)
+    return cat.NAME if cat is not None else code  # словаря нет: сам код, а не падение окна
 
 
 def raw(key: str) -> str:

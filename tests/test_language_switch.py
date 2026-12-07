@@ -460,12 +460,13 @@ def test_first_run_follows_windows(tmp_path, monkeypatch):
     assert apply_language(read_settings()) == "en"
 
 
-def test_primary_load_reapplies_language_after_failed_early_read(tmp_path, qapp):
+def test_primary_load_reapplies_language_after_failed_early_read(tmp_path, qapp, monkeypatch):
     """Чтение до окна не удалось (русский), обычная загрузка удалась: язык — из настроек."""
     from torrentclient.__main__ import apply_language, load_primary_settings
 
     storage = Storage(tmp_path)
     storage.save_settings(Settings(language="en"))
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["ru-RU"])
     apply_language(None)
     assert i18n.current() == "ru"
     settings = load_primary_settings(storage, qapp)
@@ -482,3 +483,13 @@ def test_primary_load_renames_corrupt_file_and_logs(tmp_path, qapp, caplog):
     assert settings == Settings()
     assert (tmp_path / "settings.json.bad").exists()
     assert "settings.json.bad" in caplog.text
+
+
+def test_failed_early_read_follows_windows_language(monkeypatch):
+    """Настройки до окна не прочитались (путь второй копии): язык Windows, а не русский."""
+    from torrentclient.__main__ import apply_language
+
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["ja-JP"])
+    i18n.set_language("ru")
+    assert apply_language(None) == "ja"
+    assert i18n.current() == "ja"

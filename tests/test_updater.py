@@ -33,7 +33,9 @@ class FakeHttp:
 
     def get(self, url, *, max_bytes):
         self.requested.append(url)
-        r = self.responses.get(url, FileNotFoundError(url))  # нет файла — как ответ 404
+        if url not in self.responses and "/release-notes" not in url:
+            raise AssertionError(f"неожиданный запрос: {url}")  # лишний запрос — ошибка теста
+        r = self.responses.get(url, FileNotFoundError(url))  # нет файла заметок — как ответ 404
         if isinstance(r, Exception):
             raise r
         return r

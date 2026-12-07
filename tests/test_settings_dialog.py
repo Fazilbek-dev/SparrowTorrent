@@ -420,8 +420,8 @@ def test_language_list_on_appearance_page(qtbot, monkeypatch):
     codes = [combo.itemData(i) for i in range(combo.count())]
     assert combo.count() == 12
     assert codes == ["system", *i18n.LANGUAGES]
-    # «Как в Windows (English)»: в скобках — что выбрано сейчас, на своём языке.
-    assert items[0] == "Как в Windows (English)"
+    # «Как в Windows — English»: что выбрано сейчас, на своём языке (без вложенных скобок).
+    assert items[0] == "Как в Windows — English"
     assert items[1:] == ["Русский", "English", "Español", "Português (Brasil)", "Français",
                          "Deutsch", "Türkçe", "Українська", "O‘zbekcha", "简体中文", "日本語"]
     assert combo.currentData() == "system"
@@ -454,3 +454,47 @@ def test_language_label_points_to_list(qtbot):
     labels = [w for w in dialog.pages.widget(2).findChildren(QLabel)
               if w.buddy() is dialog.language_combo]
     assert [w.text() for w in labels] == ["Язык"]
+
+
+# --- поле лимита: разделитель языка ---
+
+@pytest.mark.parametrize("code", i18n.LANGUAGES)
+def test_limit_spin_uses_language_decimal_point(qtbot, code):
+    from torrentclient.ui.settings_dialog import _limit_spin
+    i18n.set_language(code)
+    try:
+        spin = _limit_spin()
+        qtbot.addWidget(spin)
+        dec = i18n.numbers()["decimal"]
+        assert spin.locale().decimalPoint() == dec
+        spin.setValue(2.5)
+        assert f"2{dec}5" in spin.text()
+    finally:
+        i18n.set_language("ru")
+
+
+def test_limit_spin_english_accepts_dot(qtbot):
+    from PySide6.QtGui import QValidator
+    from torrentclient.ui.settings_dialog import _limit_spin
+    i18n.set_language("en")
+    try:
+        spin = _limit_spin()
+        qtbot.addWidget(spin)
+        text = "2.5" + spin.suffix()
+        assert spin.validate(text, 0)[0] == QValidator.State.Acceptable
+        assert spin.valueFromText(text) == 2.5
+        spin.lineEdit().setText(text)
+        spin.interpretText()
+        assert spin.value() == 2.5
+    finally:
+        i18n.set_language("ru")
+
+
+def test_limit_spin_russian_accepts_comma(qtbot):
+    from PySide6.QtGui import QValidator
+    from torrentclient.ui.settings_dialog import _limit_spin
+    spin = _limit_spin()
+    qtbot.addWidget(spin)
+    text = "2,5" + spin.suffix()
+    assert spin.validate(text, 0)[0] == QValidator.State.Acceptable
+    assert spin.valueFromText(text) == 2.5

@@ -240,7 +240,7 @@ TEXTS: dict[str, str] = {
     # «Внешний вид».
     "settings.language": "Sprache",
     # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
-    "settings.language_system": "Wie Windows ({name})",
+    "settings.language_system": "Wie Windows — {name}",
     "theme.dark": "Dunkel",
     "theme.light": "Hell",
     "theme.system": "Wie Windows",
