@@ -293,6 +293,8 @@ TEXTS: dict[str, str] = {
     "remove.no_bin": ("Ce lecteur n’a pas de Corbeille : les fichiers seront supprimés "
                       "définitivement. Supprimer ?"),
     "remove.button": "Retirer",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Supprimer définitivement",
     "remove.more": "… et {n} autres",
     "remove.recycle_failed": "Impossible de déplacer vers la Corbeille",
     "remove.delete_failed": "Impossible de supprimer",

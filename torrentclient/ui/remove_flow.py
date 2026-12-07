@@ -33,7 +33,8 @@ log = logging.getLogger(__name__)
 RETRY_MS = 1000
 _MAX_LISTED = 10
 
-# ask(text, details, checkbox, safe_default) -> (нажато «Удалить», флажок включён)
+# ask(text, details, checkbox, safe_default, confirm) -> (нажата кнопка действия, флажок включён);
+# confirm — надпись кнопки действия (None — «Удалить» из списка, `remove.button`).
 Ask = Callable[..., tuple[bool, bool]]
 
 
@@ -50,13 +51,15 @@ def delete_permanently(paths: list[str]) -> None:
 
 
 def question_box(parent: QWidget | None, text: str, details: str = "",
-                 checkbox: str | None = None, safe_default: bool = False):
-    """Окно подтверждения с кнопками «Удалить» / «Отмена» и необязательным флажком."""
+                 checkbox: str | None = None, safe_default: bool = False,
+                 confirm: str | None = None):
+    """Окно подтверждения с кнопками действия / «Отмена» и необязательным флажком. Кнопка
+    действия — `confirm`, по умолчанию «Удалить» (`remove.button`)."""
     icon = QMessageBox.Icon.Warning if safe_default else QMessageBox.Icon.Question
     box = QMessageBox(icon, APP_NAME, text, QMessageBox.StandardButton.NoButton, parent)
     if details:
         box.setInformativeText(details)
-    yes = box.addButton(t("remove.button"), QMessageBox.ButtonRole.AcceptRole)
+    yes = box.addButton(confirm or t("remove.button"), QMessageBox.ButtonRole.AcceptRole)
     no = box.addButton(t("button.cancel"), QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(no if safe_default else yes)
     box.setEscapeButton(no)
@@ -69,8 +72,8 @@ def question_box(parent: QWidget | None, text: str, details: str = "",
 
 def _dialog_ask(parent: QWidget) -> Ask:
     def ask(text: str, details: str = "", checkbox: str | None = None,
-            safe_default: bool = False) -> tuple[bool, bool]:
-        box, yes = question_box(parent, text, details, checkbox, safe_default)
+            safe_default: bool = False, confirm: str | None = None) -> tuple[bool, bool]:
+        box, yes = question_box(parent, text, details, checkbox, safe_default, confirm)
         box.exec()
         check = box.checkBox()
         return box.clickedButton() is yes, check is not None and check.isChecked()
@@ -256,8 +259,9 @@ class RemoveFlow:
                         no_bin.append((tid, p))
                         lines.append(line)
         if no_bin:
+            # Кнопка говорит, что удаление безвозвратное («Удалить навсегда»), а не «Удалить».
             confirmed, _ = self._ask(t("remove.no_bin"), details=_listing(lines),
-                                     safe_default=True)
+                                     safe_default=True, confirm=t("remove.delete_permanently"))
             if confirmed:
                 for tid, p in no_bin:
                     jobs[tid].permanent.append(p)

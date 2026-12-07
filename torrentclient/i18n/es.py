@@ -283,6 +283,8 @@ TEXTS: dict[str, str] = {
     "remove.no_bin": ("Esta unidad no tiene Papelera de reciclaje, así que los archivos se "
                       "eliminarán para siempre. ¿Eliminar?"),
     "remove.button": "Quitar",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Eliminar definitivamente",
     "remove.more": "… y {n} más",
     "remove.recycle_failed": "No se pudo mover a la Papelera de reciclaje",
     "remove.delete_failed": "No se pudo eliminar",

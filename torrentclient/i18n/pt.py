@@ -286,6 +286,8 @@ TEXTS: dict[str, str] = {
     "remove.no_bin": ("Esta unidade não tem Lixeira, então os arquivos serão excluídos para "
                       "sempre. Excluir?"),
     "remove.button": "Remover",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Excluir permanentemente",
     "remove.more": "… e mais {n}",
     "remove.recycle_failed": "Não foi possível mover para a Lixeira",
     "remove.delete_failed": "Não foi possível excluir",

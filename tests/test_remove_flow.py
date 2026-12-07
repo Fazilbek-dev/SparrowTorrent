@@ -1,5 +1,6 @@
 import _winapi
 import gc
+import importlib.util
 import os
 import shutil
 import time
@@ -9,6 +10,7 @@ import pytest
 from PySide6.QtWidgets import QWidget
 
 from conftest import make_payload, wait_until
+from torrentclient import i18n
 from torrentclient.engine import TorrentRemoved
 from torrentclient.ui import remove_flow
 from torrentclient.ui.remove_flow import RemoveFlow
@@ -16,6 +18,7 @@ from torrentclient.ui.remove_flow import RemoveFlow
 FIRST_TEXT = "Удалить 1 торрент из списка?"
 CHECKBOX = "Удалить скачанные файлы (в Корзину)"
 NO_BIN_TEXT = "На этом диске нет Корзины, файлы будут удалены навсегда. Удалить?"
+DELETE_FOREVER = "Удалить навсегда"
 
 
 class Asker:
@@ -25,9 +28,9 @@ class Asker:
         self.answers = list(answers)
         self.calls = []
 
-    def __call__(self, text, details="", checkbox=None, safe_default=False):
+    def __call__(self, text, details="", checkbox=None, safe_default=False, confirm=None):
         self.calls.append({"text": text, "details": details, "checkbox": checkbox,
-                           "safe_default": safe_default})
+                           "safe_default": safe_default, "confirm": confirm})
         return self.answers.pop(0)
 
 
@@ -112,7 +115,7 @@ def test_remove_without_files_keeps_disk(parent, engine, seeded):
     flow.start([tid])
 
     assert ask.calls == [{"text": FIRST_TEXT, "details": "", "checkbox": CHECKBOX,
-                          "safe_default": False}]
+                          "safe_default": False, "confirm": None}]
     assert engine.torrents() == []
     _deliver_removed(engine, flow, tid)
     assert recycle.calls == [] and nuke.calls == []
@@ -246,6 +249,7 @@ def test_remove_on_drive_without_recycle_bin_needs_second_confirmation(parent, e
     assert second["text"] == NO_BIN_TEXT
     assert second["checkbox"] is None
     assert second["safe_default"] is True  # «Отмена» is the default button
+    assert second["confirm"] == DELETE_FOREVER  # the button says the deletion is for good
     assert engine.torrents() == []  # removed from the list either way
     assert folder.is_dir()  # nothing deleted before TorrentRemoved
 
@@ -296,7 +300,7 @@ def test_removed_event_during_second_question_waits_for_the_answer(parent, engin
     nuke = Fake()
     flow = None
 
-    def ask(text, details="", checkbox=None, safe_default=False):
+    def ask(text, details="", checkbox=None, safe_default=False, confirm=None):
         if checkbox is not None:
             return True, True
         # The poll timer keeps running while the modal question is open.
@@ -318,10 +322,39 @@ def test_question_box_texts_buttons_and_checkbox(parent):
     assert box.defaultButton() is yes and yes.text() == "Удалить"
 
     box, yes = remove_flow.question_box(parent, NO_BIN_TEXT, details=r"E:\Загрузки",
-                                        safe_default=True)
+                                        safe_default=True, confirm=DELETE_FOREVER)
     assert box.checkBox() is None
     assert box.informativeText() == r"E:\Загрузки"
     assert box.defaultButton().text() == "Отмена"
+    assert yes.text() == DELETE_FOREVER
+
+
+@pytest.mark.parametrize("code", [c for c in i18n.LANGUAGES
+                                  if importlib.util.find_spec(f"{i18n.__name__}.{c}")])
+def test_no_bin_question_button_says_delete_permanently(code, parent, engine, seeded):
+    """Вопрос о безвозвратном удалении (диск без Корзины): на кнопке на любом языке —
+    «Удалить навсегда», а не «Удалить» из списка."""
+    tid, folder = seeded
+    texts = []
+
+    def ask(text, details="", checkbox=None, safe_default=False, confirm=None):
+        box, yes = remove_flow.question_box(parent, text, details, checkbox, safe_default,
+                                            confirm)
+        texts.append(yes.text())
+        return checkbox is not None, checkbox is not None  # first: yes + files; second: no
+
+    i18n.set_language(code)
+    try:
+        _flow(engine, parent, ask, bin_=False).start([tid])
+        assert texts == [i18n.t("remove.button"), i18n.t("remove.delete_permanently")]
+        assert texts[1] != texts[0]
+    finally:
+        i18n.set_language("ru")
+    if code == "en":
+        assert texts[1] == "Delete permanently"
+    if code == "ru":
+        assert texts[1] == DELETE_FOREVER
+    assert folder.is_dir()  # «Отмена» on the second question: nothing deleted
 
 
 def test_default_ask_returns_button_and_checkbox(qtbot, parent):

@@ -278,6 +278,8 @@ TEXTS: dict[str, str] = {
     "remove.no_bin": "This drive has no Recycle Bin, so the files will be deleted for good. "
                      "Delete?",
     "remove.button": "Remove",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Delete permanently",
     "remove.more": "… and {n} more",
     "remove.recycle_failed": "Couldn't move to the Recycle Bin",
     "remove.delete_failed": "Couldn't delete",
