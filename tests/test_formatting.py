@@ -96,12 +96,12 @@ def catalogs(monkeypatch):
 
 @pytest.mark.parametrize("lang,size,speed,bits,eta,pct", [
     ("ru", f"5,7{N}ГБ", f"4,0{N}МБ/с", f"≈{N}32{N}Мбит/с", f"10{N}мин 23{N}с", f"63{N}%"),
-    ("en", f"5.7{N}GB", f"4.0{N}MB/s", f"≈{N}32{N}Mbit/s", f"10{N}min 23{N}s", f"63{N}%"),
+    ("en", f"5.7{N}GB", f"4.0{N}MB/s", f"≈{N}32{N}Mbit/s", f"10{N}min 23{N}s", "63%"),
     ("fr", f"5,7{N}Go", f"4,0{N}Mo/s", f"≈{N}32{N}Mbit/s", None, None),
     ("de", f"5,7{N}GB", f"4,0{N}MB/s", None, None, None),
     ("tr", None, None, None, None, "%63"),
     ("uk", f"5,7{N}ГБ", None, f"≈{N}32{N}Мбіт/с", None, None),
-    ("ja", f"5.7{N}GB", f"4.0{N}MB/s", None, None, None)])
+    ("ja", f"5.7{N}GB", f"4.0{N}MB/s", None, "10分23秒", "63%")])
 def test_numbers_follow_language(lang, size, speed, bits, eta, pct, catalogs):
     i18n.set_language(lang)
     for got, want in [(format_size(6_120_328_396), size), (format_speed(4_194_304), speed),

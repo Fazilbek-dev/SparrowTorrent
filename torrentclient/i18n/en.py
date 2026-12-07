@@ -338,7 +338,7 @@ NUMBERS = {
     "units": ("B", "KB", "MB", "GB", "TB", "PB"),
     "speed": "{size}/s",
     "bits": f"≈{NBSP}{{n}}{NBSP}Mbit/s",
-    "percent": f"{{n}}{NBSP}%",
+    "percent": "{n}%",
     # Время до конца: «8 s», «10 min 23 s», «2 h 41 min 05 s», «3 d 4 h».
     "eta": {
         "s": f"{{s}}{NBSP}s",

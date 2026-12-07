@@ -1,7 +1,7 @@
 """Язык интерфейса: настройка «Язык», «Как в Windows», стандартные кнопки Qt и смена языка без
 перезапуска — все надписи главного окна (кнопки, меню, подсказки, вкладки, заголовки колонок,
 списки, трей) переходят на новый язык сразу."""
-import importlib.util
+import importlib
 import re
 import string
 from dataclasses import replace
@@ -59,8 +59,7 @@ def test_apply_settings_language_system_follows_windows(monkeypatch):
     assert i18n.apply_settings_language(Settings(language="system")) == "de"
     assert i18n.current() == "de"
     assert i18n.system_language() == "de"
-    # Словаря немецкого ещё может не быть: тексты берутся по цепочке (английский, русский).
-    assert i18n.t("settings.save") in ("Speichern", "Save")
+    assert i18n.t("settings.save") == "Speichern"
 
 
 def test_apply_settings_language_system_unknown_is_english(monkeypatch):
@@ -81,7 +80,7 @@ def test_native_names_for_all_languages():
 
 @pytest.mark.parametrize("code", i18n.LANGUAGES)
 def test_every_language_can_be_chosen(code):
-    """Код без словаря (пока его нет) не роняет программу: тексты — по цепочке."""
+    """Каждый язык из списка можно выбрать: тексты, формы по числу и числа есть."""
     i18n.set_language(code)
     assert i18n.t("settings.save")
     assert i18n.tp("people.count", 5)
@@ -270,9 +269,16 @@ def test_switch_to_english_leaves_no_cyrillic(qtbot, window, engine, payload, tm
     assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Отмена"
 
 
-# Остальные языки, чей словарь уже есть (английский — выше, подробнее).
-_SWITCH_CODES = [c for c in i18n.LANGUAGES if c not in ("ru", "en")
-                 and importlib.util.find_spec(f"{i18n.__name__}.{c}")]
+# Остальные языки (английский — выше, подробнее): es, pt, fr, de, tr, uk, uz, zh, ja.
+_SWITCH_CODES = [c for c in i18n.LANGUAGES if c not in ("ru", "en")]
+
+
+def _english_left(code: str, texts: list[str]) -> list[str]:
+    """Надписи, оставшиеся английскими: тексты английского словаря, которых нет в словаре
+    языка `code` (например, ключ забыли перевести и он взят по цепочке)."""
+    en, cat = (importlib.import_module(f"{i18n.__name__}.{c}") for c in ("en", code))
+    english = set(en.TEXTS.values()) - set(cat.TEXTS.values())
+    return [s for s in texts if s in english]
 
 
 def _russian_left(code: str, texts: list[str]) -> list[str]:
@@ -309,6 +315,7 @@ def test_switch_to_language_leaves_no_russian(code, qtbot, window, engine, paylo
     assert _russian_left(code, [window.free_label.full_text()]) == []
     texts = _all_widget_texts(window)
     assert _russian_left(code, texts) == []
+    assert _english_left(code, texts) == []
     for key in ("filter.all", "main.add_button", "details.files", "details.details",
                 "details.advanced", "tray.open", "limit.tip"):
         assert i18n.t(key) in texts, key

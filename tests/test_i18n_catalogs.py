@@ -97,7 +97,14 @@ def test_catalogs_found():
     folder = Path(i18n.__file__).parent
     files = {p.stem for p in folder.glob("*.py")} - {"__init__", "plurals", "translit"}
     assert files == set(CODES)
-    assert {"ru", "en"} <= set(CODES)
+    assert CODES == list(i18n.LANGUAGES)  # словарь есть у каждого языка
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_native_name_is_catalog_name(code):
+    """Подпись в списке настроек — `NAME` словаря (другой таблицы подписей нет)."""
+    assert i18n.native_name(code) == _cat(code).NAME == NAMES[code]
+    assert not hasattr(i18n, "_NAMES")
 
 
 @pytest.mark.parametrize("code", CODES)

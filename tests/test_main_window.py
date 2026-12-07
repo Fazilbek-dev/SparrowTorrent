@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QItemSelectionModel, QMimeData, QPoint, QPointF, QRect, Qt, QUrl
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QGuiApplication
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QFont, QGuiApplication, QTextLayout
 from PySide6.QtWidgets import QAbstractButton, QApplication, QDialog, QLabel
 
 from conftest import make_payload
@@ -1372,6 +1372,44 @@ def test_window_fits_small_laptop(qtbot, engine, tmp_path, clean_app, themed):
     qtbot.addWidget(w)
     w.timer.stop()
     assert w.minimumSizeHint().width() <= 800
+
+
+def _missing_glyphs(text: str, font: QFont) -> str:
+    """Буквы `text`, которых нет ни в шрифте, ни в запасных (их рисуют квадратиками)."""
+    layout = QTextLayout(text, font)
+    layout.beginLayout()
+    layout.createLine()
+    layout.endLayout()
+    missing = sum(list(run.glyphIndexes()).count(0) for run in layout.glyphRuns())
+    return "" if not missing else text
+
+
+@pytest.mark.parametrize("themed", [False, True])
+@pytest.mark.parametrize("code", i18n.LANGUAGES)
+def test_every_language_fits_800_px(code, themed, qtbot, engine, tmp_path, clean_app):
+    """Длинные переводы (немецкий, французский) и иероглифы не раздвигают окна: главное окно и
+    настройки помещаются в 800 px при обычном размере текста. Шрифты — настоящие (conftest):
+    все буквы подписей есть, иначе ширина посчитана по квадратикам."""
+    from torrentclient.ui.settings_dialog import SettingsDialog
+    from torrentclient.ui.theme import ThemeManager
+
+    settings = Settings(language=code, large_text=False)
+    i18n.set_language(code)
+    try:
+        if themed:
+            ThemeManager(clean_app).apply(settings)
+        w = MainWindow(engine, Storage(tmp_path / "data"), settings)
+        qtbot.addWidget(w)
+        w.timer.stop()
+        dialog = SettingsDialog(settings)
+        qtbot.addWidget(dialog)
+        texts = (i18n.t("main.add_button"), i18n.t("settings.section.appearance"),
+                 i18n.t("status.seeding"))
+        assert [t for t in texts if _missing_glyphs(t, w.font())] == []
+        assert w.minimumSizeHint().width() <= 800
+        assert dialog.minimumSizeHint().width() <= 800
+    finally:
+        i18n.set_language("ru")
 
 
 def test_toolbar_buttons_become_icons_when_narrow(qtbot, window):

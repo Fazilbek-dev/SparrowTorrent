@@ -54,6 +54,24 @@ def pytest_configure(config):
     if QApplication.instance() is None:
         _app = QApplication([])
         _app.setApplicationName(config.getini("qt_qapp_name") or "pytest-qt-qapp")
+    _add_cjk_fonts()
+
+
+# Китайский и японский шрифты Windows — сборники .ttc, а offscreen из QT_QPA_FONTDIR читает только
+# .ttf/.otf: без них часть иероглифов — квадратики, и ширина подписей не настоящая.
+_CJK_FONTS = ("msyh.ttc", "YuGothR.ttc")
+
+
+def _add_cjk_fonts() -> None:
+    from PySide6.QtGui import QFontDatabase
+
+    folder = os.environ.get("QT_QPA_FONTDIR", "")
+    if not os.environ["QT_QPA_PLATFORM"].startswith("offscreen") or not folder:
+        return
+    for name in _CJK_FONTS:
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            QFontDatabase.addApplicationFont(path)
 
 
 # Переопределения настроек сессии для тестов: только 127.0.0.1, без DHT/LSD/UPnP/NAT-PMP.
