@@ -1,6 +1,7 @@
 """Язык интерфейса: настройка «Язык», «Как в Windows», стандартные кнопки Qt и смена языка без
 перезапуска — все надписи главного окна (кнопки, меню, подсказки, вкладки, заголовки колонок,
 списки, трей) переходят на новый язык сразу."""
+import importlib.util
 import re
 from dataclasses import replace
 
@@ -263,6 +264,31 @@ def test_switch_to_english_leaves_no_cyrillic(qtbot, window, engine, payload, tm
     assert window.windowTitle() == APP_NAME and "Все" in texts
     assert "Add torrent" not in texts and "All" not in texts and "Files" not in texts
     assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Отмена"
+
+
+# Остальные языки латиницей и иероглифами, чей словарь уже есть (английский — выше, подробнее).
+_SWITCH_CODES = [c for c in i18n.LANGUAGES if c not in ("ru", "uk", "en")
+                 and importlib.util.find_spec(f"{i18n.__name__}.{c}")]
+
+
+@pytest.mark.parametrize("code", _SWITCH_CODES)
+def test_switch_to_language_leaves_no_cyrillic(code, qtbot, window, engine, payload, tmp_path):
+    _prepare(qtbot, window, engine, payload, tmp_path)
+    window._apply_settings(replace(window._settings, language=code))
+    assert i18n.current() == code
+
+    def free_space_done() -> bool:
+        text = window.free_label.full_text()
+        return (not window.status_panel.free_space_busy() and bool(text)
+                and not CYRILLIC.search(text))
+
+    qtbot.waitUntil(free_space_done, timeout=5000)
+    texts = _all_widget_texts(window)
+    assert _cyrillic(texts) == []
+    for key in ("filter.all", "main.add_button", "details.files", "details.details",
+                "details.advanced", "tray.open", "limit.tip"):
+        assert i18n.t(key) in texts, key
+    assert window.windowTitle() == APP_NAME
 
 
 def test_switch_keeps_selection_filter_search_and_open_blocks(qtbot, window, engine, payload,
