@@ -197,6 +197,24 @@ def test_french_typography():
     assert not FRENCH_NBSP_BEFORE.search(good) and not FRENCH_NBSP_AFTER.search(good)
 
 
+# Узбекская латиница: o‘ и g‘ — с ‘ (U+2018), как в подписи «O‘zbekcha»; знак тутук
+# (ma’lumot) — ’ (U+2019). Других апострофов (' ` ʻ ʼ) нет, чтобы одна буква не писалась
+# по-разному.
+UZBEK_OTHER_APOSTROPHES = re.compile("['`ʻʼ]")
+UZBEK_TURNED_COMMA = re.compile("(?<![oOgG])‘")
+
+
+@pytest.mark.skipif("uz" not in CODES, reason="узбекского словаря ещё нет")
+def test_uzbek_apostrophes_consistent():
+    strings = [s.replace(APP_NAME, "") for s in _all_strings(_cat("uz"))]
+    assert [s for s in strings if UZBEK_OTHER_APOSTROPHES.search(s)] == []
+    assert [s for s in strings if UZBEK_TURNED_COMMA.search(s)] == []  # ‘ только в o‘ и g‘
+    assert _cat("uz").NAME == "O‘zbekcha"
+    # Проверка видит нарушение.
+    assert UZBEK_OTHER_APOSTROPHES.search("O'zbek") and UZBEK_OTHER_APOSTROPHES.search("Oʻzbek")
+    assert UZBEK_TURNED_COMMA.search("ma‘lumot") and not UZBEK_TURNED_COMMA.search("g‘oya")
+
+
 @pytest.mark.parametrize("code", CODES)
 def test_numbers_match_spec_table(code):
     num = _cat(code).NUMBERS

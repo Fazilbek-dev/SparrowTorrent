@@ -1,0 +1,364 @@
+"""Узбекский словарь (латиница).
+
+Устройство — как в `ru.py`. Переведён смысл русских и английских текстов простыми словами, на
+«siz», без жаргона на главном экране: «Boshqalarga tarqatilmoqda», а не «Seed». Термины:
+torrent, magnet havola, tarqatish (раздача), navbat («Navbatda»), ustuvorlik (приоритет),
+ishtirokchilar (участники), Pauza/Davom ettirish, Olib tashlash (из списка) и O‘chirish (файлы),
+Savat, Sozlamalar, Ko‘rib chiqish…, Bekor qilish, Saqlash, bildirishnomalar maydoni (трей),
+jild (папка). Кавычки “…”.
+
+Буквы o‘ и g‘ — с ‘ (U+2018), как в подписи «O‘zbekcha»; знак тутук (ma’lumot) — ’ (U+2019).
+Подстановки не получают окончаний (их форма зависит от слова): окончание стоит у слова рядом
+(«{path} jildini», «“{app}” dasturini»). Форма по числу одна: после числа слово не меняется
+(«5 ta fayl»). Процент — «63%».
+"""
+from __future__ import annotations
+
+from torrentclient import APP_NAME
+from torrentclient.i18n.plurals import single
+
+NBSP = " "
+
+NAME = "O‘zbekcha"
+
+TEXTS: dict[str, str] = {
+    "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": ("{app} allaqachon ishlayapti, lekin hozircha javob bermayapti — "
+                           "ehtimol, hali ishga tushmoqda. Biroz kuting va qayta urinib "
+                           "ko‘ring."),
+    "app.crash": "Kutilmagan xato yuz berdi:\n{error}\n\nTafsilotlar jurnalga yozildi.",
+    "app.mutex_failed": "Myuteks yaratib bo‘lmadi (kod {code})",
+    "app.pipe_failed": "Kanalni ochib bo‘lmadi: {error}",
+    "app.about": "{app} {version}\n\nManba kodi: {url}",
+
+    # Общие кнопки.
+    "button.cancel": "Bekor qilish",
+    "button.browse": "Ko‘rib chiqish…",
+
+    # Состояния торрента (метка на карточке).
+    "state.metadata": "Ma’lumot",
+    "state.checking": "Tekshiruv",
+    "state.downloading": "Yuklanmoqda",
+    "state.seeding": "Tayyor",
+    "state.paused": "Pauzada",
+    "state.queued": "Navbatda",
+    "state.error": "Xato",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "Torrent haqida ma’lumot olinmoqda…",
+    "status.checking": "Yuklab olingan fayllar tekshirilmoqda…",
+    "status.searching": "Kimdan yuklab olish mumkinligi qidirilmoqda…",
+    "status.stalled": "Ishtirokchilar kutilmoqda…",
+    "status.downloading": "Yuklab olinmoqda",
+    "status.seeding": "Boshqalarga tarqatilmoqda",
+    "status.paused": "Qo‘lda to‘xtatilgan",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "Navbat kelganda tarqatish boshlanadi",
+    "status.queued_after": "“{name}” tugagach davom etadi",
+    "status.queued": "Boshqalari tugagach boshlanadi",
+    "size.of": "{done} / {total}",
+    "status.remaining": "{eta} qoldi",
+
+    # Ошибка торрента.
+    "error.no_access": "{path} jildiga kirish imkoni yo‘q",
+    "error.not_found": "Jild topilmadi: {path}",
+    "error.disk_full": "Diskda joy qolmadi",
+    "error.other": "Xato: {error}",
+
+    # Строка размера карточки.
+    "size.unknown": "Hajmi hozircha noma’lum",
+    "size.done": "Tayyor · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("Eski jilddagi fayllarga kirib bo‘lmaydi. Yangi jildni tanlang: agar "
+                      "fayllarni u yerga ko‘chirgan bo‘lsangiz, ular topiladi, aks holda "
+                      "yuklab olish qaytadan boshlanadi."),
+    "relocate.button": "Boshqa jildni tanlash",
+    "relocate.choose": "Jildni tanlash…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "Pauza",
+    "action.resume": "Davom ettirish",
+    "action.folder": "Jildni ochish",
+    "action.more": "Yana",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "Birinchi yuklab olish",
+    "menu.priority": "Ustuvorlik",
+    "menu.copy_magnet": "Magnet havolani nusxalash",
+    "menu.recheck": "Fayllarni tekshirish",
+    "menu.remove": "Olib tashlash…",
+    "menu.open_folder_failed": "{path} jildini ochib bo‘lmadi: {error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "Yuqori",
+    "priority.normal": "Oddiy",
+    "priority.low": "Past",
+    "priority.skip": "Yuklab olinmasin",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "Aralash",
+    "priority.hint.high": "Yuqori — darhol boshlanadi, qolganlari kutadi",
+    "priority.hint.normal": "Oddiy — navbatini kutadi",
+    "priority.hint.low": "Past — boshqasi tugagach boshlanadi",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "Hammasi",
+    "filter.downloading": "Yuklanmoqda",
+    "filter.seeding": "Tarqatilmoqda",
+    "filter.paused": "Pauzada",
+    "filter.queued": "Navbatda",
+    "filter.error": "Xatolar",
+    "sidebar.title": "Torrentlar",
+    "sidebar.speed_now": "Hozirgi tezlik",
+    "sidebar.speed_in": "qabul",
+    "sidebar.speed_out": "uzatish",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "Torrent qo‘shish…",
+    "main.add_magnet": "Magnet havola qo‘shish…",
+    "main.settings": "Sozlamalar…",
+    "main.check_updates": "Yangilanishlarni tekshirish…",
+    "main.about": "Dastur haqida",
+    "main.exit": "Chiqish",
+    "main.add_button": "Torrent qo‘shish",
+    "main.magnet_button": "Magnet havola",
+    "main.remove_button": "Olib tashlash",
+    "main.search": "Nomi bo‘yicha qidirish",
+    "main.menu": "Sozlamalar va menyu",
+    "main.sort": "Tartib:",
+    "main.settings_save_failed": "Sozlamalarni diskka saqlab bo‘lmadi.",
+    "main.open_failed": "Torrentni ochib bo‘lmadi: {error}",
+    "main.already_added": "Bu torrent allaqachon ro‘yxatda bor",
+    "main.file_filter": "Torrent fayllar (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "Magnet havola qo‘shish",
+    "magnet.label": "Magnet havola:",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "Avval yangilari",
+    "sort.name": "Nomi bo‘yicha",
+    "sort.size": "Hajmi bo‘yicha",
+    "sort.progress": "Jarayon bo‘yicha",
+    "sort.priority": "Ustuvorlik bo‘yicha",
+
+    # Пустой список.
+    "empty.title": "Yuklab olinayotganlar shu yerda ko‘rinadi",
+    "empty.hint": "yoki .torrent faylni oynaga torting",
+    "empty.nothing_found": "Hech narsa topilmadi",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "Ulanmoqda…",
+    "connection.online": "Ulangan",
+    "connection.no_incoming": "Kiruvchi ulanishlar yo‘q — yuklab olish sekinroq bo‘lishi mumkin",
+    "connection.offline": "Aloqa yo‘q",
+    "connection.no_incoming_tip": ("Tezlik pastroq bo‘lishi mumkin. Routerda UPnP funksiyasini "
+                                   "yoqing yoki {port} portini qo‘lda yo‘naltiring."),
+    "connection.offline_tip": "Hech kimga ulanib bo‘lmayapti. Internet aloqasini tekshiring.",
+    "limit.tip": "Cheklovni o‘zgartirish uchun bosing",
+    "limit.none": "Cheklovsiz",
+    "limit.current": "(cheklov {speed})",
+    # «D: diskida 412 GB bo‘sh»; без буквы диска — «Diskda 412 GB bo‘sh».
+    "space.free_drive": "{drive} diskida {size} bo‘sh",
+    "space.free_place": "{place} {size} bo‘sh",
+    "space.disk": "Diskda",
+    "space.enough": "{free} — yetarli",
+    "space.short": "Joy yetmaydi: yana {size} kerak",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "Fayllar",
+    "details.details": "Tafsilotlar",
+    "details.column.name": "Nomi",
+    "details.column.size": "Hajmi",
+    "details.column.done": "Tayyor",
+    "details.column.priority": "Ustuvorlik",
+    "details.location": "Joylashuv",
+    "details.advanced": "Qo‘shimcha",
+    "details.copy": "Nusxalash",
+    "details.peers": "Ishtirokchilar",
+    "details.column.address": "Manzil",
+    "details.column.state": "Holat",
+    "details.column.client": "Dastur",
+    "details.column.have": "Ularda bor",
+    "details.added": "Qo‘shilgan: {date}",
+    "details.added_unknown": "Qo‘shilgan: —",
+    "details.ratio": "Uzatildi: yuklab olinganning {ratio}",
+    # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
+    # строки не попадают.
+    "details.ratio_hint": "Faqat yopiq trekerlarda ahamiyatli",
+    "details.advanced_hint": "xesh, trekerlar, ishtirokchilar",
+    "details.hash": "Xesh",
+    "details.trackers": "Trekerlar",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "Yangilanmoqda",
+    "tracker.working": "Ishlayapti",
+    "tracker.error": "Xato: {error}",
+    "tracker.error_code": "kod {code}",
+    "tracker.not_contacted": "Hali ulanilmagan",
+
+    # Окно «Добавить торрент».
+    "add.title": "Torrent qo‘shish",
+    "add.magnet_title": "Magnet havola",  # вместо названия, если в ссылке его нет
+    "add.save_to": "Saqlash joyi",
+    "add.subfolder": "Alohida jildga joylash",
+    "add.subfolder_named": "“{name}” alohida jildiga joylash",
+    "add.subfolder_hint": "O‘chirilsa, fayllar to‘g‘ridan-to‘g‘ri tanlangan jildga tushadi",
+    "add.select_all": "Hammasini belgilash",
+    "add.clear_all": "Belgilarni olib tashlash",
+    "add.start": "Darhol boshlash",
+    "add.first": "Birinchi yuklab olish",
+    "add.button": "Qo‘shish",
+    "add.no_files_yet": "Torrent haqida ma’lumot olingach, fayllar ro‘yxati paydo bo‘ladi",
+    "add.selected": "{total} tadan {selected} tasi tanlandi",
+
+    # Окно «Настройки».
+    "settings.title": "Sozlamalar",
+    "settings.section.general": "Asosiy",
+    "settings.section.speed": "Tezlik",
+    "settings.section.appearance": "Ko‘rinish",
+    "settings.section.expert": "Qo‘shimcha",
+    "settings.save": "Saqlash",
+    # «Основные».
+    "settings.dir": "Yuklab olish jildi",
+    "settings.subfolder": "Har bir torrentni alohida jildga joylash",
+    "settings.subfolder_hint": "Buni har bir torrentni qo‘shayotganda o‘zgartirish mumkin",
+    "settings.tray": "Yopish tugmasi bildirishnomalar maydoniga yig‘adi",
+    "settings.tray_hint": ("Yuklab olish davom etadi; chiqish uchun soat yonidagi belgi "
+                           "menyusidan foydalaning"),
+    "settings.assoc": ".torrent fayllar va magnet havolalarni shu dasturda ochish",
+    "settings.updates": "Yangilanishlarni avtomatik tekshirish",
+    "settings.updates_hint": "Kuniga bir marta; yangilanish faqat roziligingiz bilan o‘rnatiladi",
+    # «Скорость».
+    "settings.limits": "Tezlik cheklovlari",
+    "settings.limit_down": "Yuklab olishni cheklash",
+    "settings.limit_up": "Uzatishni cheklash",
+    "settings.no_limit": "cheklovsiz",
+    "settings.queue": "Bir vaqtda nechta torrent ishlaydi",
+    "settings.max_down": "Bir vaqtda yuklab olish",
+    "settings.max_seed": "Bir vaqtda tarqatish",
+    "settings.max_total": "Jami faol",
+    "settings.queue_hint": "Qolganlari “Navbatda” kutadi va joy bo‘shaganda o‘zi boshlanadi",
+    # «Внешний вид».
+    "settings.language": "Til",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "Windows kabi ({name})",
+    "theme.dark": "Qorong‘i",
+    "theme.light": "Yorug‘",
+    "theme.system": "Windows kabi",
+    "settings.accent": "Urg‘u rangi",
+    "accent.teal": "Moviy-yashil",
+    "accent.blue": "Ko‘k",
+    "accent.purple": "Binafsha",
+    "accent.orange": "To‘q sariq",
+    "accent.pink": "Pushti",
+    "settings.text_size": "Matn o‘lchami",
+    "text_size.normal": "Oddiy",
+    "text_size.large": "Katta",
+    "settings.appearance_hint": ("O‘zgarishlar darhol ko‘rinadi; “Bekor qilish” eski "
+                                 "ko‘rinishni qaytaradi"),
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "Port",
+    "settings.port_placeholder": "avtomatik tanlanadi",
+    "settings.port_hint": "0 — avtomatik tanlash",
+    "settings.port_error": "Port: 0 yoki {low}–{high} oralig‘idagi son",
+    "settings.encryption": "Shifrlash",
+    "encryption.prefer": "Afzal",
+    "encryption.require": "Majburiy",
+    "settings.encryption_hint": ("“Majburiy” — faqat shifrlangan ulanishlar, lekin "
+                                 "ishtirokchilar kamroq"),
+    "settings.dht": "DHT",
+    "settings.dht_hint": "Trekersiz ishtirokchilarni topish",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "Uy tarmog‘ingizdagi ishtirokchilarni topish",
+    "settings.upnp": "UPnP va NAT-PMP",
+    "settings.upnp_hint": "Routerda portni avtomatik ochish",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("Tayyor. Agar .torrent fayllar boshqa dasturda ochilsa, Windows dasturni "
+                   "tanlashni so‘raydi — “{app}” dasturini tanlang."),
+    "assoc.already": ("Tayyor. .torrent fayllar “{app}” dasturida ochiladi. Magnet havolani "
+                      "birinchi marta bosganingizda brauzer ruxsat so‘raydi — bu odatiy hol."),
+    "assoc.failed": "Dasturni ro‘yxatdan o‘tkazib bo‘lmadi: {error}",
+    "assoc.settings_failed": "Windows sozlamalarini ochib bo‘lmadi: {error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "Torrent fayl ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "Yuklab olingan fayllarni ham o‘chirish (Savatga o‘tkazish)",
+    "remove.no_bin": ("Bu diskda Savat yo‘q, shuning uchun fayllar butunlay o‘chiriladi. "
+                      "O‘chirilsinmi?"),
+    "remove.button": "Olib tashlash",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Butunlay o‘chirish",
+    "remove.more": "… va yana {n} ta",
+    "remove.recycle_failed": "Savatga o‘tkazib bo‘lmadi",
+    "remove.delete_failed": "O‘chirib bo‘lmadi",
+    "remove.shared": ("Bu fayllar ro‘yxatdagi boshqa torrentlarga kerak, shuning uchun ular "
+                      "joyida qoldirildi:"),
+    "remove.left": "{failure} ({error}). Fayllar joyida qoldirildi:",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "Yo‘l topilmadi: {path}",
+    "recycle.no_bin": "Savat yo‘q: {path}. O‘chirish bekor qilindi",
+    "recycle.busy": "Fayllar band; Savatga o‘tkazib bo‘lmadi (kod {code})",
+    "recycle.failed_code": "Savatga o‘tkazib bo‘lmadi (kod {code})",
+    "recycle.aborted": "Savatga o‘tkazish to‘xtatildi",
+    "recycle.failed_path": "Savatga o‘tkazib bo‘lmadi: {path}",
+
+    # Обновление программы.
+    "update.no_network": ("Yangilanishlarni tekshirib bo‘lmadi: GitHub bilan aloqa yo‘q. "
+                          "Keyinroq qayta urinib ko‘ring."),
+    "update.up_to_date": "Sizda eng so‘nggi versiya ({version}).",
+    "update.not_authentic": "Yangilanish haqiqiylik tekshiruvidan o‘tmadi va o‘rnatilmaydi.",
+    "update.download_failed": "Yangilanishni yuklab olib bo‘lmadi. Keyinroq qayta urinib ko‘ring.",
+    "update.launch_failed": "Yangilanish o‘rnatuvchisini ishga tushirib bo‘lmadi.",
+    "update.available": "Yangilanish mavjud",
+    "update.version": "{version} versiyasi chiqdi (sizda {current}).",
+    "update.now": "Hozir yangilash",
+    "update.later": "Keyinroq",
+    "update.downloading": "Yangilanish yuklab olinmoqda…",
+
+    # Значок в трее.
+    "tray.open": "Ochish",
+    "tray.pause_all": "Hammasini pauza qilish",
+    "tray.resume_all": "Hammasini davom ettirish",
+    "tray.finished": "Yuklab olindi: {name}",
+    "tray.update": "{app} {version}. Yangilash uchun bosing.",
+}
+
+PLURALS: dict[str, tuple[str, ...]] = {
+    # «5 ta ishtirokchiga ulangan» (одна форма).
+    "people.count": ("{n} ta ishtirokchiga ulangan",),
+    # «5,7 GB (2 ta fayl)».
+    "add.files_summary": ("{size} ({n} ta fayl)",),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("{n} ta torrent ro‘yxatdan olib tashlansinmi?",),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path} — torrentning {n} ta fayli (jilddagi boshqa narsalarga "
+                        "tegilmaydi)",),
+}
+
+
+# Одна форма: после числа слово не меняется.
+plural_index = single
+
+
+NUMBERS = {
+    "decimal": ",",
+    "units": ("B", "KB", "MB", "GB", "TB", "PB"),
+    "speed": "{size}/s",
+    "bits": f"≈{NBSP}{{n}}{NBSP}Mbit/s",
+    "percent": "{n}%",
+    # Время до конца: «8 s», «10 daq 23 s», «2 soat 41 daq 05 s», «3 kun 4 soat».
+    "eta": {
+        "s": f"{{s}}{NBSP}s",
+        "ms": f"{{m}}{NBSP}daq {{s:02d}}{NBSP}s",
+        "hms": f"{{h}}{NBSP}soat {{m:02d}}{NBSP}daq {{s:02d}}{NBSP}s",
+        "dh": f"{{d}}{NBSP}kun {{h}}{NBSP}soat",
+    },
+}
+
+# Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием):
+# sid (seed), pir (peer), xesh (hash), treker, reyting, nisbat (ratio); английские seed, peer,
+# DHT, hash, ratio, tracker проверяются для языков латиницей и так.
+FORBIDDEN: tuple[str, ...] = ("sid", "pir", "dht", "xesh", "treker", "reyting", "nisbat")
