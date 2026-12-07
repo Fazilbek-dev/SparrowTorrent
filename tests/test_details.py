@@ -1,5 +1,6 @@
 """Панель выбранного торрента: «Файлы» (галочки и приоритеты файлов) и «Подробнее» (где лежит,
 когда добавлен, сколько отдано, блок «Для опытных»)."""
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -7,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTreeWidgetItem
 
 from conftest import make_payload, wait_until
-from torrentclient.ui.details import DetailsPanel
+from torrentclient.ui.details import DetailsPanel, priority_level
 from torrentclient.ui.formatting import NBSP
 
 TRACKER = "http://127.0.0.1:1/announce"
@@ -166,6 +167,50 @@ def test_other_torrent_rebuilds_tree(panel, engine, tid, tmp_path):
     assert _folder(panel).text(0) == "Второй"
     panel.set_torrent(None)
     assert panel.file_items() == [] and panel.files_tab.topLevelItemCount() == 0
+
+
+@pytest.mark.parametrize("raw, level", [(0, 0), (1, 1), (2, 1), (3, 1), (4, 4), (5, 7),
+                                        (6, 7), (7, 7)])
+def test_priority_level_maps_any_value_to_known_level(raw, level):
+    assert priority_level(raw) == level
+
+
+def test_unknown_engine_priorities_shown_as_nearest_level(panel, engine, tid, monkeypatch):
+    # Файл продолжения от другой программы может хранить 2 или 6 — показать, не упасть.
+    real = engine.files
+    monkeypatch.setattr(engine, "files", lambda t: [
+        replace(f, priority=p) for f, p in zip(real(t), (2, 6))])
+    _show(panel, engine, tid)
+    leaves = panel.file_items()
+    assert [item.text(3) for item in leaves] == ["Низкий", "Высокий"]
+    assert all(item.checkState(0) == Qt.CheckState.Checked for item in leaves)
+    assert _folder(panel).text(3) == "Разный"
+    assert [a.isChecked() for a in panel.priority_menu(leaves[0]).actions()] == [
+        False, False, True, False]
+    # Пока пользователь ничего не менял, в движок уходят исходные значения.
+    assert panel.files_tab.priorities() == [2, 6]
+
+
+def test_unchanged_files_skip_per_file_refresh(panel, engine, tid, monkeypatch):
+    files = engine.files(tid)
+    monkeypatch.setattr(engine, "files", lambda t: list(files))
+    tree = panel.files_tab
+    shown = []
+    real_show = tree._show_file
+    monkeypatch.setattr(tree, "_show_file", lambda i: (shown.append(i), real_show(i)))
+    _show(panel, engine, tid)
+    assert shown == [0, 1]
+    shown.clear()
+    panel.refresh()
+    assert shown == []
+    files[1] = replace(files[1], progress=0.5)
+    panel.refresh()
+    assert shown == [0, 1]
+    assert panel.file_items()[1].text(2) == f"50{NBSP}%"
+    shown.clear()
+    files[0] = replace(files[0], priority=7)
+    panel.refresh()
+    assert shown == [0, 1] and panel.file_items()[0].text(3) == "Высокий"
 
 
 # --- «Подробнее» ---

@@ -65,7 +65,7 @@ _UNCHECKED = Qt.CheckState.Unchecked
 COL_NAME, COL_SIZE, COL_DONE, COL_PRIORITY = range(4)
 INDEX_ROLE = Qt.ItemDataRole.UserRole  # у файла — FileView.index (колонка имени)
 PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 1  # 0..1 (колонка «Готово»)
-PRIORITY_ROLE = Qt.ItemDataRole.UserRole + 2  # из FILE_PRIORITIES; у папки «Разный» — None
+PRIORITY_ROLE = Qt.ItemDataRole.UserRole + 2  # priority_level(); у папки «Разный» — None
 NORMAL = 4  # «Обычный»: его получает файл, на котором снова поставили галочку
 
 # Размеры по макету (`.file-row`, `.mini-progress`, `select`), px при обычном тексте.
@@ -76,6 +76,16 @@ BAR_GAP = 6
 SELECT_HEIGHT = 22
 SELECT_MAX_WIDTH = 132
 COLUMN_WIDTHS = {COL_SIZE: 86, COL_DONE: 104, COL_PRIORITY: 148}
+
+
+def priority_level(priority: int) -> int:
+    """Ближайший известный уровень (из FILE_PRIORITIES) для показа: libtorrent допускает 0–7,
+    и файл продолжения от другой программы может хранить, например, 2 или 6."""
+    if priority <= 0:
+        return 0
+    if priority < NORMAL:
+        return 1
+    return NORMAL if priority == NORMAL else 7
 
 
 def _qcolor(color: str) -> QColor:
@@ -207,6 +217,8 @@ class FileTree(QTreeWidget):
         self._folders: list[tuple[QTreeWidgetItem, list[int]]] = []
         self._filling = False  # галочки ставит программа, а не пользователь
         self._hover = QModelIndex()
+        # (готовность, приоритеты) из движка при последнем показе; None — сверить заново.
+        self._shown: tuple | None = None
 
     # --- данные ---
 
@@ -224,6 +236,7 @@ class FileTree(QTreeWidget):
             self._filling = False
         self._items, self._paths, self._sizes, self._prios, self._progress = [], [], [], [], []
         self._folders = []
+        self._shown: tuple | None = None
 
     def set_files(self, files: list[FileView], keep_priorities: bool = False) -> None:
         """Показывает файлы. Если список путей тот же, дерево не перестраивается (прокрутка и
@@ -232,6 +245,12 @@ class FileTree(QTreeWidget):
         if [f.path for f in files] != self._paths:
             self.clear_files()
             self._build(files)
+        # Каждую секунду обычно ничего не меняется: тогда файлы не перебираются. Пока выбор
+        # пользователя не отправлен, снимок не запоминается — следующий показ сверит всё.
+        snapshot = (tuple(f.progress for f in files), tuple(f.priority for f in files))
+        if snapshot == self._shown:
+            return
+        self._shown = None if keep_priorities else snapshot
         self._filling = True
         try:
             for f in files:
@@ -320,11 +339,11 @@ class FileTree(QTreeWidget):
         state = _CHECKED if priority > 0 else _UNCHECKED
         if item.checkState(COL_NAME) != state:
             item.setCheckState(COL_NAME, state)
-        self._set_cell(item, self._progress[index], priority)
+        self._set_cell(item, self._progress[index], priority_level(priority))
 
     def _show_folders(self) -> None:
         for folder, indexes in self._folders:
-            prios = {self._prios[i] for i in indexes}
+            prios = {priority_level(self._prios[i]) for i in indexes}
             wanted = [i for i in indexes if self._prios[i] > 0] or indexes
             total = sum(self._sizes[i] for i in wanted)
             done = sum(self._sizes[i] * self._progress[i] for i in wanted)
