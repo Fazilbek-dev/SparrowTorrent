@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialogButtonBox
 
 from torrentclient.args import AddRequest
-from torrentclient.engine import read_torrent_files
+from torrentclient.engine import read_torrent
 from torrentclient.ui.add_dialog import AddTorrentDialog
 
 FILES = [("Сериал S01/серия 1.bin", 300 * 1024), ("Сериал S01/серия 2.bin", 200 * 1024)]
@@ -15,19 +15,19 @@ def _ok(dlg):
     return dlg.buttons.button(QDialogButtonBox.StandardButton.Ok)
 
 
-def test_read_torrent_files_lists_real_files_in_wanted_order(payload):
-    files = read_torrent_files(payload.torrent)
+def test_read_torrent_lists_real_files_in_wanted_order(payload):
+    files = read_torrent(payload.torrent).files
     assert [(Path(p).parts, size) for p, size in files] == [
         (("Сериал S01", "серия 1.bin"), 300 * 1024),
         (("Сериал S01", "серия 2.bin"), 200 * 1024),
     ]
 
 
-def test_read_torrent_files_invalid_raises_runtime_error(tmp_path):
+def test_read_torrent_invalid_raises_runtime_error(tmp_path):
     bad = tmp_path / "bad.torrent"
     bad.write_bytes(b"not a torrent")
     with pytest.raises(RuntimeError):
-        read_torrent_files(str(bad))
+        read_torrent(str(bad))
 
 
 def test_add_dialog_for_file_returns_selection(qtbot, tmp_path):

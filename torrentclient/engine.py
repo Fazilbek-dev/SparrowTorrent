@@ -20,6 +20,12 @@
   сделанный сразу после `prioritize_files`, содержит прежние приоритеты: их заменяют
   запрошенные из `_pending_prio`. Торрент, восстановленный из данных возобновления, сначала
   проверяет их (`checking_resume_data`); полной перепроверки файлов при этом нет.
+- Отдельная папка торрента делается переименованием файлов: `atp.renamed_files` до добавления,
+  `handle.rename_file` после прихода сведений (magnet). `ti.layout().file_path(i)`
+  переименований не видит, настоящий путь — `handle.get_renamed_files().file_path(layout, i)`.
+  Переименования хранятся в данных возобновления, поэтому при восстановлении правило не нужно.
+- `meta.json` (`Storage.load_meta`) читается один раз при запуске и записывается при каждом
+  изменении; для magnet-ссылки там лежит выбор `subfolder` и признак `subfolder_applied`.
 """
 
 from __future__ import annotations
@@ -58,6 +64,30 @@ SAVE_INTERVAL = 60.0
 RESTORE_WAIT = 5.0
 
 State = Literal["metadata", "checking", "downloading", "seeding", "paused", "queued", "error"]
+ErrorKind = Literal["", "no_access", "not_found", "disk_full", "other"]
+
+# Вид ошибки по (категория, код). system — коды Windows: 5 ERROR_ACCESS_DENIED,
+# 2/3 ERROR_FILE/PATH_NOT_FOUND (3 — и для несуществующего диска), 267 ERROR_DIRECTORY
+# (на месте папки сохранения лежит файл; проверено на libtorrent 2.1.3), 112 ERROR_DISK_FULL,
+# 39 ERROR_HANDLE_DISK_FULL. generic — errno: 13 EACCES, 2 ENOENT, 28 ENOSPC.
+_ERROR_KINDS: dict[tuple[str, int], ErrorKind] = {
+    ("system", 5): "no_access",
+    ("system", 2): "not_found",
+    ("system", 3): "not_found",
+    ("system", 267): "not_found",
+    ("system", 112): "disk_full",
+    ("system", 39): "disk_full",
+    ("generic", 13): "no_access",
+    ("generic", 2): "not_found",
+    ("generic", 28): "disk_full",
+}
+
+
+def error_kind(value: int, category: str) -> ErrorKind:
+    """Вид ошибки торрента для интерфейса: 0 — нет ошибки, незнакомая — `other`."""
+    if not value:
+        return ""
+    return _ERROR_KINDS.get((category, value), "other")
 
 
 class AlreadyAddedError(Exception):
@@ -84,6 +114,7 @@ class TorrentView:
     added: int
     save_path: str
     error: str
+    error_kind: ErrorKind = ""
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -245,6 +276,7 @@ def _view(tid: str, st) -> TorrentView:
         added=st.added_time,
         save_path=st.save_path,
         error=st.errc.message() if st.errc.value() else "",
+        error_kind=error_kind(st.errc.value(), st.errc.category().name()),
     )
 
 
@@ -268,19 +300,62 @@ def _file_priorities(layout, priorities: list[int]) -> list[int]:
     return prio
 
 
-def _top_level_paths(save_path: str, layout) -> list[str]:
-    """Папка сохранения плюс первый компонент пути каждого файла, без повторов."""
-    tops = dict.fromkeys(Path(layout.file_path(i)).parts[0] for i in _regular_files(layout))
-    return [str(Path(save_path) / top) for top in tops]
+def _subfolder_renames(layout, subfolder: bool) -> dict[int, str]:
+    """Переименования обычных файлов для режима «отдельная папка»: {индекс: новый путь}.
+
+    Одиночный файл (путь из одного компонента) при `subfolder` кладётся в папку с именем файла
+    без расширения; у многофайлового торрента без `subfolder` убирается корневая папка.
+    В остальных случаях переименований нет.
+    """
+    paths = {i: Path(layout.file_path(i)) for i in _regular_files(layout)}
+    if len(paths) == 1 and len(next(iter(paths.values())).parts) == 1:
+        if not subfolder:
+            return {}
+        (i, p), = paths.items()
+        # Windows отбрасывает точки и пробелы в конце имени папки: «a..mkv» → «a.» → «a».
+        stem = p.stem.rstrip(". ") or p.name
+        return {i: str(Path(stem) / p.name)}
+    if subfolder:
+        return {}
+    return {i: str(Path(*p.parts[1:])) for i, p in paths.items() if len(p.parts) > 1}
 
 
-def read_torrent_files(path: str) -> list[tuple[str, int]]:
-    """Файлы `.torrent`: (путь внутри торрента, размер), без pad-файлов, в порядке списка приоритетов.
+def _real_paths(h, layout) -> list[tuple[int, str]]:
+    """(индекс в `layout`, путь внутри папки сохранения) обычных файлов, с переименованиями."""
+    renamed = h.get_renamed_files()
+    return [(i, renamed.file_path(layout, i)) for i in _regular_files(layout)]
+
+
+def _top_level_paths(save_path: str, paths: list[str]) -> list[str]:
+    """Пути на диске первых компонентов путей файлов, без повторов.
+
+    Только то, что лежит прямо в папке сохранения: саму папку сохранения, её родителей и
+    абсолютные пути (`rename_file` их допускает) удалять в Корзину нельзя, они пропускаются.
+    """
+    tops = []
+    for p in paths:
+        parts = Path(p).parts
+        if not parts or Path(p).anchor or parts[0] in (".", ".."):
+            continue
+        tops.append(parts[0])
+    return [str(Path(save_path) / top) for top in dict.fromkeys(tops)]
+
+
+@dataclass(frozen=True)
+class TorrentMeta:
+    name: str  # имя торрента (корневая папка многофайлового, имя одиночного файла)
+    files: list[tuple[str, int]]  # (путь внутри торрента, размер), без pad-файлов
+
+
+def read_torrent(path: str) -> TorrentMeta:
+    """Имя и файлы `.torrent` (файлы — в порядке списка приоритетов, без переименований).
 
     Неправильный файл — `RuntimeError` от libtorrent, нечитаемый — `OSError`.
     """
-    layout = lt.load_torrent_buffer(Path(path).read_bytes()).ti.layout()
-    return [(layout.file_path(i), layout.file_size(i)) for i in _regular_files(layout)]
+    ti = lt.load_torrent_buffer(Path(path).read_bytes()).ti
+    layout = ti.layout()
+    return TorrentMeta(ti.name(),
+                       [(layout.file_path(i), layout.file_size(i)) for i in _regular_files(layout)])
 
 
 def _address(ip: tuple[str, int]) -> str:
@@ -338,6 +413,8 @@ class Engine:
         # Число запрошенных у торрента данных возобновления, на которые ещё нет ответа.
         self._saving: dict[str, int] = {}
         self._last_save = time.monotonic()
+        # Данные по торрентам из meta.json: {tid: {...}}; меняются через _meta_update/_meta_drop.
+        self._meta: dict[str, dict] = storage.load_meta()
         self._restore()
 
     def _session_params(self, s: Settings):
@@ -386,6 +463,10 @@ class Engine:
                 time.sleep(0.01)
         for tid in restored:
             self._views[tid] = _view(tid, self._handles[tid].status())
+            # Сведения пришли, а выбор «отдельная папка» не применён (программа закрылась сразу
+            # после их прихода): применяется сейчас. Правило считается от исходных путей торрента,
+            # поэтому повторное применение ничего не портит.
+            self._apply_subfolder(tid)
 
     def _ensure_port(self, s: Settings) -> None:
         """Порт вне 1024–65535 (0 — «ещё не выбран») заменяется случайным и сохраняется."""
@@ -402,18 +483,26 @@ class Engine:
     # --- добавление ---
 
     def add_torrent_file(self, path: str, save_path: str, start: bool = True,
-                         file_priorities: list[int] | None = None) -> str:
+                         file_priorities: list[int] | None = None, subfolder: bool = True) -> str:
         data = Path(path).read_bytes()
         atp = lt.load_torrent_buffer(data)
+        layout = atp.ti.layout()
         if file_priorities is not None:
-            atp.file_priorities = _file_priorities(atp.ti.layout(), file_priorities)
+            atp.file_priorities = _file_priorities(layout, file_priorities)
+        renames = _subfolder_renames(layout, subfolder)
+        if renames:
+            atp.renamed_files = renames
         tid = self._add(atp, atp.ti.info_hashes(), save_path, start)
         self._storage.save_torrent_file(tid, data)
         return tid
 
-    def add_magnet(self, uri: str, save_path: str, start: bool = True) -> str:
+    def add_magnet(self, uri: str, save_path: str, start: bool = True,
+                   subfolder: bool = True) -> str:
+        """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
-        return self._add(atp, atp.info_hashes, save_path, start)
+        tid = self._add(atp, atp.info_hashes, save_path, start)
+        self._meta_update(tid, subfolder=subfolder, subfolder_applied=False)
+        return tid
 
     def _add(self, atp, ih, save_path: str, start: bool) -> str:
         existing = self._find(ih)
@@ -513,6 +602,7 @@ class Engine:
                 self._flushing.discard(tid)
                 return [TorrentFinished(tid, a.torrent_name)]
         elif isinstance(a, lt.metadata_received_alert):
+            self._apply_subfolder(tid)
             return [MetadataReceived(tid)]
         elif isinstance(a, lt.torrent_error_alert):
             if tid not in self._errored:
@@ -520,6 +610,38 @@ class Engine:
                 log.warning("Ошибка торрента %s: %s", tid, a.message())
                 return [TorrentErrored(tid, a.error.message())]
         return []
+
+    # --- meta.json и отдельная папка ---
+
+    def _meta_update(self, tid: str, **values) -> None:
+        """Дополняет запись торрента в meta.json и сразу её сохраняет."""
+        self._meta.setdefault(tid, {}).update(values)
+        self._save_meta()
+
+    def _meta_drop(self, tid: str) -> None:
+        if self._meta.pop(tid, None) is not None:
+            self._save_meta()
+
+    def _save_meta(self) -> None:
+        try:
+            self._storage.save_meta(self._meta)
+        except OSError:
+            log.exception("Не удалось записать meta.json")
+
+    def _apply_subfolder(self, tid: str) -> None:
+        """Применяет к magnet-ссылке выбор «отдельная папка», если сведения уже есть,
+        а выбор ещё не применён. После этого ставит `subfolder_applied`."""
+        m = self._meta.get(tid)
+        if m is None or "subfolder" not in m or m.get("subfolder_applied"):
+            return
+        h = self._handles[tid]
+        ti = h.torrent_file()
+        if ti is None:
+            return
+        # Асинхронно: уже записанные куски libtorrent переносит сам.
+        for i, new_path in _subfolder_renames(ti.layout(), bool(m["subfolder"])).items():
+            h.rename_file(i, new_path)
+        self._meta_update(tid, subfolder_applied=True)
 
     # --- данные возобновления ---
 
@@ -609,7 +731,8 @@ class Engine:
                 continue
             ti = h.torrent_file()
             save_path = h.status().save_path
-            out[tid] = _top_level_paths(save_path, ti.layout()) if ti is not None else []
+            out[tid] = ([] if ti is None else
+                        _top_level_paths(save_path, [p for _, p in _real_paths(h, ti.layout())]))
             # Куски, общие с невыбранными файлами, libtorrent хранит в `.<хеш>.parts` в папке
             # сохранения: этот файл тоже принадлежит торренту.
             parts = Path(save_path) / f".{tid}.parts"
@@ -619,6 +742,7 @@ class Engine:
             self._removing.add(tid)
             self._ses.remove_torrent(h)
             self._delete_stored(tid)
+            self._meta_drop(tid)
         return out
 
     def _delete_stored(self, tid: str) -> None:
@@ -648,10 +772,9 @@ class Engine:
             else:
                 prio = pending
         out = []
-        for n, i in enumerate(_regular_files(layout)):
+        for n, (i, path) in enumerate(_real_paths(h, layout)):
             size = layout.file_size(i)
-            out.append(FileView(n, layout.file_path(i), size, done[i] / size if size else 1.0,
-                                prio[i]))
+            out.append(FileView(n, path, size, done[i] / size if size else 1.0, prio[i]))
         return out
 
     def file_paths(self, tid: str) -> list[str]:
@@ -661,9 +784,43 @@ class Engine:
         ti = h.torrent_file() if h is not None else None
         if ti is None:
             return []
-        layout = ti.layout()
         save_path = h.status().save_path
-        return [str(Path(save_path) / layout.file_path(i)) for i in _regular_files(layout)]
+        return [str(Path(save_path) / p) for _, p in _real_paths(h, ti.layout())]
+
+    def content_path(self, tid: str) -> str | None:
+        """Что открывать по «Открыть папку»: единственная верхняя папка торрента, если она одна,
+        иначе папка сохранения. Неизвестный tid — None."""
+        h = self._handles.get(tid)
+        if h is None:
+            return None
+        save_path = h.status().save_path
+        ti = h.torrent_file()
+        if ti is None:
+            return save_path
+        paths = [p for _, p in _real_paths(h, ti.layout())]
+        tops = _top_level_paths(save_path, paths)
+        # Верхний компонент — папка, если он у всех файлов не последний (одиночный файл — не папка).
+        if len(tops) == 1 and all(len(Path(p).parts) > 1 for p in paths):
+            return tops[0]
+        return save_path
+
+    def relocate(self, tid: str, save_path: str) -> None:
+        """Указывает торренту другую папку, где уже лежат его данные; ничего не переносит.
+        Затем ошибка снимается, данные проверяются заново, торрент возобновляется."""
+        h = self._handles.get(tid)
+        if h is None:
+            return
+        h.move_storage(save_path, lt.move_flags_t.reset_save_path)
+        h.clear_error()
+        h.force_recheck()
+        h.set_flags(lt.torrent_flags.auto_managed)
+        h.resume()
+        self._errored.discard(tid)
+
+    def magnet_uri(self, tid: str) -> str:
+        """Magnet-ссылка торрента; неизвестный tid — пустая строка."""
+        h = self._handles.get(tid)
+        return lt.make_magnet_uri(h) if h is not None else ""
 
     def set_file_priorities(self, tid: str, priorities: list[int]) -> None:
         """Приоритеты обычных файлов (значения из FILE_PRIORITIES, 0 — пропустить).

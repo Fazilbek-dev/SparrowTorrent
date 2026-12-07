@@ -43,7 +43,7 @@ from torrentclient.engine import (
     Engine,
     Event,
     TorrentFinished,
-    read_torrent_files,
+    read_torrent,
 )
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
@@ -496,7 +496,7 @@ class MainWindow(QMainWindow):
         files = None
         if req.kind == "file":
             try:
-                files = read_torrent_files(req.value)
+                files = read_torrent(req.value).files
             except (RuntimeError, OSError) as e:
                 self._show_warning(f"Не удалось открыть торрент: {e}")
                 return None
