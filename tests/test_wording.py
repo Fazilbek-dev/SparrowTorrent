@@ -1,10 +1,7 @@
 """Тексты состояний торрентов (простые слова, без жаргона)."""
-from dataclasses import replace
-
 import pytest
 
 from torrentclient.engine import TorrentView
-from torrentclient.ui import wording
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.wording import (
     FILE_PRIORITY_LABEL,
@@ -112,6 +109,11 @@ def test_size_line_done():
 def test_size_line_unknown():
     v = make(state="metadata", total_size=0, progress=0.0)
     assert size_line(v) == "Размер пока неизвестен"
+
+
+@pytest.mark.parametrize("state", ["paused", "queued", "error", "downloading", "checking"])
+def test_size_line_unknown_any_state(state):
+    assert size_line(make(state=state, total_size=0, progress=0.0)) == "Размер пока неизвестен"
 
 
 def test_priority_tables():

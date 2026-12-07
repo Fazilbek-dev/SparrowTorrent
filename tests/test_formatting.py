@@ -6,6 +6,7 @@ from torrentclient.ui.formatting import (
     format_percent,
     format_ratio,
     format_size,
+    format_size_pair,
     format_speed,
     plural,
 )
@@ -50,3 +51,10 @@ def test_ratio_and_percent():
 def test_plural():
     assert plural(1, "торрент", "торрента", "торрентов") == "торрент"
     assert plural(12, "торрент", "торрента", "торрентов") == "торрентов"
+
+
+def test_format_size_pair():
+    nb = " "
+    assert format_size_pair(3_865_470_566, 6_120_328_396) == f"3,6 из 5,7{nb}ГБ"
+    assert format_size_pair(100 * 1024**2, 200 * 1024**2) == f"100 из 200{nb}МБ"
+    assert format_size_pair(0, 500) == f"0 из 500{nb}Б"

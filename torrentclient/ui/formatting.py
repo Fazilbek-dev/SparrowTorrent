@@ -22,6 +22,15 @@ def format_size(n: int) -> str:
     return f"{_number(value)}{NBSP}{_UNITS[unit]}"
 
 
+def format_size_pair(done: int, total: int) -> str:
+    """«3,6 из 5,7 ГБ»: скачанное — в той же единице, что и общий размер."""
+    total_text = format_size(total)
+    unit = total_text.rsplit(NBSP, 1)[1]
+    index = _UNITS.index(unit)
+    done_text = str(int(done)) if index == 0 else _number(done / 1024**index)
+    return f"{done_text} из {total_text}"
+
+
 def format_speed(bps: int) -> str:
     if bps <= 0:
         return ""

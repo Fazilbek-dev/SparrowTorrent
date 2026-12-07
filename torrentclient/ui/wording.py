@@ -3,11 +3,10 @@ from __future__ import annotations
 
 from torrentclient.engine import State, TorrentView
 from torrentclient.ui.formatting import (
-    _UNITS,
     NBSP,
-    _number,
     format_percent,
     format_size,
+    format_size_pair,
     plural,
 )
 
@@ -76,17 +75,12 @@ def status_line(v: TorrentView, stalled: bool) -> str:
 
 def size_line(v: TorrentView) -> str:
     """«3,6 из 5,7 ГБ · 63 %»; готовый — «Готово · 358 МБ»."""
-    if v.state == "metadata" and v.total_size == 0:
+    if v.total_size <= 0:
         return "Размер пока неизвестен"
     if v.state == "seeding" or v.progress >= 1:
         return f"Готово · {format_size(v.total_size)}"
-    # Сколько скачано — в той же единице, что и общий размер.
-    unit = format_size(v.total_size).rsplit(NBSP, 1)[1]
-    index = _UNITS.index(unit)
-    done = v.progress * v.total_size
-    done_text = str(int(done)) if index == 0 else _number(done / 1024**index)
-    total_text = format_size(v.total_size)
-    return f"{done_text} из {total_text} · {format_percent(v.progress)}"
+    pair = format_size_pair(int(v.progress * v.total_size), v.total_size)
+    return f"{pair} · {format_percent(v.progress)}"
 
 
 def people(n: int) -> str:
