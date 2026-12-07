@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
@@ -120,7 +120,7 @@ def test_large_text_increases_font(clean_app):
     assert clean_app.font().pixelSize() == 13
 
 
-def test_apply_changes_stylesheet_and_follows_system(clean_app):
+def test_apply_changes_stylesheet_and_follows_system(clean_app, monkeypatch):
     tm = ThemeManager(clean_app)
     tm.apply(Settings(theme="dark"))
     assert "#101416" in clean_app.styleSheet()
@@ -129,6 +129,27 @@ def test_apply_changes_stylesheet_and_follows_system(clean_app):
     assert clean_app.style().name().lower() == "fusion"
     clean_app.setStyleSheet(sheet)
     assert clean_app.palette().color(QPalette.ColorRole.Window) == QColor(DARK.surface)
+    # Системная схема подменяется на уровне чтения (не зависит от платформы Qt); смену
+    # системной темы изображаем сигналом colorSchemeChanged.
+    system = {"dark": False}
+    monkeypatch.setattr(tm, "_system_dark", lambda: system["dark"])
+    hints = clean_app.styleHints()
+    tm.apply(Settings(theme="system"))  # читает текущую системную схему (светлую)
+    assert tm.palette().bg == "#eef2f3"
+    assert "#eef2f3" in clean_app.styleSheet()
+    system["dark"] = True
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Dark)  # система сменила схему
+    assert tm.palette().bg == "#101416"
+    assert "#101416" in clean_app.styleSheet()
+    system["dark"] = False
+    hints.colorSchemeChanged.emit(Qt.ColorScheme.Light)
+    assert tm.palette().bg == "#eef2f3"
+
+
+def test_follows_real_system_color_scheme(clean_app):
+    if QGuiApplication.platformName() == "offscreen":
+        pytest.skip("платформа offscreen игнорирует QStyleHints.setColorScheme")
+    tm = ThemeManager(clean_app)
     tm.apply(Settings(theme="system"))
     clean_app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     QTest.qWait(50)

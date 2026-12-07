@@ -1,5 +1,10 @@
-import faulthandler
 import os
+
+# Окна тестов не должны появляться на экране; при необходимости можно переопределить
+# переменной окружения QT_QPA_PLATFORM. Задаётся до импорта PySide6/Qt.
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import faulthandler
 import time
 from dataclasses import dataclass
 from pathlib import Path
