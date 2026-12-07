@@ -38,7 +38,12 @@ def drive_label(path: str) -> str:
 def space_hint(path: str, needed: int) -> tuple[str, bool]:
     """Подсказка под полем «Сохранить в»: («Свободно на D: 412 ГБ — хватит», True) или
     («Не хватит места: нужно ещё 3,2 ГБ», False). Место неизвестно — ("", True)."""
-    free = free_space(path)
+    return hint_for_free(free_space(path), path, needed)
+
+
+def hint_for_free(free: int | None, path: str, needed: int) -> tuple[str, bool]:
+    """То же, что `space_hint`, по уже известному свободному месту `free` на диске `path`
+    (без обращения к диску)."""
     if free is None:
         return "", True
     if needed <= free:

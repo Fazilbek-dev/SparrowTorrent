@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from PySide6.QtCore import Qt, QUrl, QUrlQuery
+from PySide6.QtCore import Qt, QTimer, QUrl, QUrlQuery
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -56,6 +56,9 @@ from torrentclient.ui.wording import (
 WIDTH = 640  # `.dialog` макета
 MAX_ROWS = 7  # столько строк списка файлов видно без прокрутки
 SOURCE_WIDTH = 260  # имя .torrent-файла или ссылка в заголовке, дальше — многоточие
+# Место на диске проверяется, когда в поле папки перестали печатать: на недоступном сетевом
+# пути проверка может зависнуть, и делать её на каждую букву нельзя.
+SPACE_DELAY_MS = 300
 
 
 @dataclass(frozen=True)
@@ -89,11 +92,13 @@ def dialog_files(meta: TorrentMeta) -> tuple[str, list[FileView]]:
 
 
 def magnet_name(uri: str) -> str:
-    """Название из параметра `dn` magnet-ссылки, если оно там есть («+» — пробел)."""
+    """Название из параметра `dn` magnet-ссылки, если оно там есть («+» — пробел).
+    Управляющие и невидимые символы (перевод строки, табуляция, знаки направления) убираются."""
     encoded = QUrl.ComponentFormattingOption.FullyEncoded
     query = QUrlQuery(QUrl(uri).query(encoded))
     raw = query.queryItemValue("dn", encoded).replace("+", "%20")
-    return QUrl.fromPercentEncoding(raw.encode("ascii", "ignore")).strip()
+    name = QUrl.fromPercentEncoding(raw.encode("ascii", "ignore"))
+    return "".join(ch for ch in name if ch.isprintable()).strip()
 
 
 def _label(text: str, role: str = "") -> QLabel:
@@ -226,9 +231,16 @@ class AddTorrentDialog(QDialog):
 
         layout.addWidget(self._build_actions())
 
-        self.dir_edit.textChanged.connect(lambda _: self._update())
+        # Свободное место: последнее известное и для какой папки оно получено.
+        self._free: int | None = None
+        self._free_path = ""
+        self.space_timer = QTimer(self)
+        self.space_timer.setSingleShot(True)
+        self.space_timer.setInterval(SPACE_DELAY_MS)
+        self.space_timer.timeout.connect(self._check_space)
+        self.dir_edit.textChanged.connect(self._on_folder_edited)
         theme_manager().changed.connect(self._update)
-        self._update()
+        self._check_space()
         # Подписи с переносом строк: высота — для ширины окна, а не для ширины sizeHint().
         height = self.layout().heightForWidth(WIDTH)
         self.resize(WIDTH, height if height > 0 else self.sizeHint().height())
@@ -354,16 +366,28 @@ class AddTorrentDialog(QDialog):
     def _folder(self) -> str:
         return self.dir_edit.text().strip()
 
+    def _on_folder_edited(self) -> None:
+        self.space_timer.start()  # перезапуск: проверится только последнее значение
+        self._update()
+
+    def _check_space(self) -> None:
+        self.space_timer.stop()
+        self._free_path = self._folder()
+        self._free = disk.free_space(self._free_path)
+        self._update()
+
     def _update(self) -> None:
+        """Подсказка о месте, «Выбрано …» и доступность «Добавить». К диску не обращается:
+        место — последнее известное (`_check_space`)."""
         folder = self._folder()
         selected = self._selected_size()
         if self.files_tree is not None:
             self.selected_label.setText(selected_text(selected, sum(self._sizes)))
-            text, enough = disk.space_hint(folder, selected)
+            text, enough = disk.hint_for_free(self._free, self._free_path, selected)
         else:
             # Размер ещё неизвестен: только сколько свободно, без «хватит».
-            free = disk.free_space(folder)
-            text = "" if free is None else free_space_text(disk.drive_label(folder), free)
+            text = "" if self._free is None else free_space_text(
+                disk.drive_label(self._free_path), self._free)
             enough = True
         self._show_space(text, enough, verdict=self.files_tree is not None)
         # Относительный путь libtorrent отсчитал бы от текущей папки процесса.

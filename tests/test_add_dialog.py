@@ -43,6 +43,11 @@ def free(monkeypatch):
     return Free
 
 
+def _settle(qtbot, dlg):
+    """Ждёт отложенную проверку места после правки папки."""
+    qtbot.waitUntil(lambda: not dlg.space_timer.isActive(), timeout=2000)
+
+
 def _file_dialog(qtbot, tmp_path, meta=META, subfolder=True):
     dlg = AddTorrentDialog(AddRequest("file", str(tmp_path / "x.torrent")), str(tmp_path), meta,
                            subfolder)
@@ -152,11 +157,42 @@ def test_space_hint_follows_folder_and_selection(qtbot, tmp_path, free):
     dlg.file_items()[1].setCheckState(0, Qt.CheckState.Checked)
     free.value = 1024 ** 3
     dlg.dir_edit.setText(str(tmp_path / "другая"))
+    _settle(qtbot, dlg)
     assert dlg.space_label.text().endswith("— хватит")
 
     dlg.dir_edit.setText("относительная")
+    _settle(qtbot, dlg)
     assert dlg.space_label.text() == ""
     assert dlg.space_label.isHidden()
+
+
+def test_folder_typing_checks_free_space_once_after_pause(qtbot, tmp_path, monkeypatch):
+    calls = []
+
+    def fake_free(path):
+        calls.append(path)
+        return 412 * 1024 ** 3
+
+    monkeypatch.setattr(disk, "free_space", fake_free)
+    dlg = _file_dialog(qtbot, tmp_path)
+    assert calls == [str(tmp_path)]
+    calls.clear()
+
+    # Латиница: QTest.keyClicks в PySide падает на кириллице.
+    folder = tmp_path / "new folder"
+    dlg.dir_edit.clear()
+    qtbot.keyClicks(dlg.dir_edit, str(folder))
+    assert calls == []  # пока печатают, диск не трогается
+    assert dlg.space_timer.interval() == 300
+    _settle(qtbot, dlg)
+    assert calls == [str(folder)]
+
+    # Галочки пересчитывают подсказку сразу, по уже известному месту.
+    dlg.file_items()[0].setCheckState(0, Qt.CheckState.Unchecked)
+    assert calls == [str(folder)]
+    assert dlg.space_label.text().endswith("— хватит")
+    qtbot.wait(400)
+    assert calls == [str(folder)]
 
 
 def test_add_needs_absolute_folder_and_a_file(qtbot, tmp_path, free):
@@ -198,6 +234,8 @@ def test_magnet_name_from_link(qtbot, tmp_path, free):
     assert magnet_name(MAGNET + "&dn=Blender+4.2+%2B+%D0%BF%D0%BB%D0%B0%D0%B3%D0%B8%D0%BD") == (
         "Blender 4.2 + плагин")
     assert magnet_name(MAGNET) == ""
+    # Управляющие символы из ссылки не показываются.
+    assert magnet_name(MAGNET + "&dn=%07Bad%0Aname%09%E2%80%8E") == "Badname"
 
 
 def test_dialog_texts_have_no_forbidden_words(qtbot, tmp_path, free):

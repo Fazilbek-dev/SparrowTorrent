@@ -40,7 +40,7 @@ def _missing_drive() -> str:
     import string
     for letter in reversed(string.ascii_uppercase):
         if not os.path.exists(f"{letter}:\\"):
-            return f"{letter}:\Загрузки"
+            return f"{letter}:\\Загрузки"
     raise AssertionError("все буквы дисков заняты")
 
 
@@ -62,5 +62,17 @@ def test_space_hint_not_enough(monkeypatch, tmp_path):
 
 def test_space_hint_unknown(tmp_path):
     assert disk.space_hint(_missing_drive(), GB) == ("", True)
-    assert disk.space_hint("относительная\папка", GB) == ("", True)
+    assert disk.space_hint("относительная\\папка", GB) == ("", True)
     assert disk.space_hint("", GB) == ("", True)
+
+
+def test_hint_for_free_uses_known_space(monkeypatch):
+    def no_disk(path):
+        raise AssertionError("к диску обращаться не нужно")
+
+    monkeypatch.setattr(disk.shutil, "disk_usage", no_disk)
+    assert disk.hint_for_free(412 * GB, "D:\Загрузки", GB) == (
+        f"Свободно на D: 412{NBSP}ГБ — хватит", True)
+    assert disk.hint_for_free(GB, "D:\Загрузки", 2 * GB) == (
+        f"Не хватит места: нужно ещё 1,0{NBSP}ГБ", False)
+    assert disk.hint_for_free(None, "D:\Загрузки", GB) == ("", True)
