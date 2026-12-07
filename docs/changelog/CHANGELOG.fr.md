@@ -1,0 +1,36 @@
+# Journal des modifications
+
+## 0.3.1
+
+- La fenêtre ne se fige plus quand le dossier de téléchargement se trouve sur un lecteur réseau déconnecté : l’espace libre est maintenant vérifié en arrière-plan.
+- Ajouter un lien magnet dans un dossier d’un lecteur réseau ne bloque plus la fenêtre non plus.
+- Tant que la fenêtre est réduite, la barre du bas n’est plus mise à jour pour rien. Quand on rouvre la fenêtre, elle affiche tout de suite des données à jour.
+
+## 0.3.0
+
+Le programme s’appelle désormais « Vorobey » (« moineau » en russe). Les fichiers, les dossiers, `TorrentClient.exe` et le programme d’installation s’appellent toujours `TorrentClient` : la mise à jour depuis la 0.2.1 fonctionne comme d’habitude, et les téléchargements et les paramètres sont conservés.
+
+- Nouveau nom et nouvelle icône.
+- Nouvel aspect : les torrents s’affichent sous forme de cartes, avec des filtres à gauche et une barre d’état en bas. Le menu de la fenêtre est remplacé par un bouton en forme d’engrenage : « Paramètres », « Rechercher des mises à jour », « À propos », « Quitter ».
+- Thèmes « Sombre », « Clair » et « Comme Windows », cinq couleurs d’accent, taille du texte « Normale » ou « Grande ». Les paramètres sont répartis en sections, et l’apparence change aussitôt.
+- La fenêtre retient sa taille, sa position et son écran.
+- Des états clairs au lieu de termes techniques : ce qui arrive au torrent et quoi faire s’il s’est arrêté.
+- La vitesse s’affiche en Mo/s (octets) et environ en Mbit/s (bits). Le temps restant inclut les secondes.
+- Au lieu d’un simple « ratio », la carte indique « Envoyé : 0,12× du volume téléchargé ». Cela ne compte que sur les trackers privés.
+- Priorité du torrent : « Haute » obtient tout de suite une place dans les téléchargements, et le plus bas de ceux qui téléchargent attend dans la file et affiche « Reprendra après “…” ». Les torrents en pause ne sont pas concernés. La priorité n’accélère rien : elle décide qui télécharge maintenant.
+- Priorité des fichiers : « Haute », « Normale », « Basse », « Ne pas télécharger ». Décocher un fichier veut dire « Ne pas télécharger ».
+- Case « Mettre dans un dossier à part » dans la fenêtre d’ajout (mémorisée) et dans « Paramètres → Général ». Cochée par défaut ; les torrents d’un seul fichier ont aussi leur dossier.
+- L’espace libre sur le disque s’affiche dans la fenêtre d’ajout et dans la barre d’état.
+- Sur une carte d’erreur, le bouton « Choisir un autre dossier » ne déplace rien : le torrent cherche dans le nouveau dossier et vérifie à nouveau les fichiers.
+
+## 0.2.1
+
+- Corrigé : la recherche de mises à jour pouvait répondre « pas de connexion à GitHub » quand trop de requêtes à l’API de GitHub venaient de votre adresse (VPN, adresse partagée du fournisseur). Le programme lit maintenant les informations de la version directement dans ses fichiers, sans l’API.
+
+## 0.2.0
+
+- Mise à jour du programme depuis le menu « Aide → Rechercher des mises à jour » ; la recherche automatique est une case dans les paramètres (désactivée par défaut).
+
+## 0.1.0
+
+- Première version.

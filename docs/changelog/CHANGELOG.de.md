@@ -1,0 +1,36 @@
+# Änderungsprotokoll
+
+## 0.3.1
+
+- Das Fenster hängt nicht mehr, wenn der Download-Ordner auf einem getrennten Netzlaufwerk liegt: Der freie Speicherplatz wird jetzt im Hintergrund geprüft.
+- Auch ein Magnet-Link, der in einen Ordner auf einem Netzlaufwerk hinzugefügt wird, hält das Fenster nicht mehr auf.
+- Solange das Fenster minimiert ist, wird die Leiste unten nicht unnötig aktualisiert. Wird das Fenster wiederhergestellt, zeigt sie sofort aktuelle Daten.
+
+## 0.3.0
+
+Das Programm heißt jetzt „Vorobey“ (russisch für „Spatz“). Dateien, Ordner, `TorrentClient.exe` und das Setup heißen weiterhin `TorrentClient`. Deshalb funktioniert das Update von 0.2.1 wie gewohnt, und Downloads und Einstellungen bleiben erhalten.
+
+- Neuer Name und neues Symbol.
+- Neues Aussehen: Torrents erscheinen als Karten, links Filter, unten eine Statusleiste. Das Fenstermenü ist durch eine Zahnrad-Schaltfläche ersetzt: „Einstellungen“, „Nach Updates suchen“, „Info“, „Beenden“.
+- Designs „Dunkel“, „Hell“ und „Wie Windows“, fünf Akzentfarben, Textgröße „Normal“ oder „Groß“. Die Einstellungen sind in Bereiche aufgeteilt, das Aussehen ändert sich sofort.
+- Das Fenster merkt sich Größe, Position und Bildschirm.
+- Verständliche Zustände statt technischer: was mit dem Torrent passiert und was zu tun ist, wenn er angehalten hat.
+- Die Geschwindigkeit wird in MB/s (Bytes) und ungefähr in Mbit/s (Bits) angezeigt. Die Restzeit enthält Sekunden.
+- Statt einer bloßen „Ratio“ steht auf der Karte „Hochgeladen: 0,12× der heruntergeladenen Menge“. Das ist nur bei privaten Trackern wichtig.
+- Priorität des Torrents: „Hoch“ bekommt sofort einen Platz beim Herunterladen, und der niedrigste der ladenden Torrents wartet in der Warteschlange und zeigt „Geht nach ‚…‘ weiter“. Pausierte Torrents sind nicht betroffen. Die Priorität beschleunigt nichts, sie entscheidet, welche Torrents gerade laden.
+- Priorität der Dateien: „Hoch“, „Normal“, „Niedrig“, „Nicht herunterladen“. Ein entferntes Häkchen bei einer Datei bedeutet „Nicht herunterladen“.
+- Häkchen „In eigenen Ordner legen“ im Fenster zum Hinzufügen (wird gemerkt) und unter „Einstellungen → Allgemein“. Standardmäßig an; auch Torrents aus nur einer Datei bekommen einen Ordner.
+- Der freie Speicherplatz wird im Fenster zum Hinzufügen und in der Statusleiste angezeigt.
+- Auf einer Fehlerkarte verschiebt die Schaltfläche „Anderen Ordner wählen“ nichts: Der Torrent sucht im neuen Ordner und prüft die Dateien erneut.
+
+## 0.2.1
+
+- Behoben: Die Suche nach Updates konnte „keine Verbindung zu GitHub“ melden, wenn von Ihrer Adresse (VPN, gemeinsame Adresse des Anbieters) zu viele Anfragen an die GitHub-API kamen. Das Programm liest die Angaben zur Version jetzt direkt aus ihren Dateien, ohne API.
+
+## 0.2.0
+
+- Programm-Update über das Menü „Hilfe → Nach Updates suchen“; die automatische Suche ist ein Häkchen in den Einstellungen (standardmäßig aus).
+
+## 0.1.0
+
+- Erste Version.
