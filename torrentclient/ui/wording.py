@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from torrentclient.engine import State, TorrentView
 from torrentclient.ui.formatting import (
     NBSP,
     format_eta,
     format_percent,
+    format_ratio,
     format_size,
     format_size_pair,
     plural,
@@ -97,6 +99,42 @@ NO_INCOMING_TIP = ("Скорость может быть ниже. Включи�
                    "порт {port} вручную.")
 OFFLINE_TIP = "Не удаётся связаться ни с кем. Проверьте подключение к интернету."
 LIMIT_TIP = "Нажмите, чтобы изменить лимит"
+
+
+# Панель выбранного торрента (под списком). Её строки, кроме EXPERT_TEXTS ниже, — как на
+# главном экране, без жаргона.
+DETAILS_TAB = {"files": "Файлы", "details": "Подробнее"}
+FILE_COLUMNS = ("Имя", "Размер", "Готово", "Приоритет")
+# Приоритет папки, у файлов которой приоритеты разные.
+FILE_PRIORITY_MIXED = "Разный"
+LOCATION_TITLE = "Где лежит"
+ADVANCED_TITLE = "Для опытных"
+COPY_BUTTON = "Скопировать"
+PEERS_TITLE = "Участники"
+TRACKER_COLUMNS = ("Адрес", "Состояние")
+PEER_COLUMNS = ("Адрес", "Программа", "↓", "↑", "Есть у них")
+
+# Строки «для опытных»: по спецификации («Панель выбранного торрента») во вкладке «Подробнее»
+# можно назвать трекеры и хеш — в подсказке про отдачу и в свёрнутом блоке «Для опытных».
+# Проверка FORBIDDEN (главный экран: карточки, фильтры, строка состояния, меню торрента) их не
+# касается; на главный экран они не попадают.
+RATIO_HINT = "Важно только на закрытых трекерах"
+ADVANCED_HINT = "хеш, трекеры, люди"
+HASH_TITLE = "Хеш"
+TRACKERS_TITLE = "Трекеры"
+EXPERT_TEXTS = (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE)
+
+
+def added_text(timestamp: int) -> str:
+    """«Добавлен: 07.12.2026 14:05» (местное время); без даты — «Добавлен: —»."""
+    if timestamp <= 0:
+        return "Добавлен: —"
+    return f"Добавлен: {datetime.fromtimestamp(timestamp):%d.%m.%Y %H:%M}"
+
+
+def ratio_text(ratio: float) -> str:
+    """«Отдано: 0,12× от скачанного»."""
+    return f"Отдано: {format_ratio(ratio)} от скачанного"
 
 
 def free_space_text(drive: str, free: int) -> str:

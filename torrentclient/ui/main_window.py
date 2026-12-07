@@ -154,7 +154,7 @@ class MainWindow(QMainWindow):
         self.sidebar = FilterSidebar()
         self.sidebar.filter_changed.connect(self._on_filter_changed)
         body.addWidget(self.sidebar)
-        self.details = DetailsPanel(engine)
+        self.details = DetailsPanel(engine, open_folder=self.torrent_actions.open_folder)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.addWidget(self._create_cards_page())
         self.details_frame = self._wrap_details()

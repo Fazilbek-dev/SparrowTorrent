@@ -1,10 +1,28 @@
 """Тексты состояний торрентов (простые слова, без жаргона)."""
+from datetime import datetime
+
 import pytest
 
 from torrentclient.engine import TorrentView
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.wording import (
     ACTION_LABEL,
+    ADVANCED_HINT,
+    ADVANCED_TITLE,
+    COPY_BUTTON,
+    DETAILS_TAB,
+    EXPERT_TEXTS,
+    FILE_COLUMNS,
+    FILE_PRIORITY_MIXED,
+    HASH_TITLE,
+    LOCATION_TITLE,
+    PEER_COLUMNS,
+    PEERS_TITLE,
+    RATIO_HINT,
+    TRACKER_COLUMNS,
+    TRACKERS_TITLE,
+    added_text,
+    ratio_text,
     FILE_PRIORITY_LABEL,
     FORBIDDEN,
     MENU_LABEL,
@@ -166,6 +184,11 @@ def _texts():
         for progress, total in ((0.0, 0), (0.5, 1000), (1.0, 5000)):
             out.append(size_line(make(state=state, progress=progress, total_size=total)))
     out += [people(n) for n in (0, 1, 2, 5, 21)]
+    # Панель выбранного торрента, кроме нарочно «опытных» строк (EXPERT_TEXTS).
+    out += list(DETAILS_TAB.values()) + list(FILE_COLUMNS) + [FILE_PRIORITY_MIXED]
+    out += [LOCATION_TITLE, ADVANCED_TITLE, COPY_BUTTON, PEERS_TITLE]
+    out += list(TRACKER_COLUMNS) + list(PEER_COLUMNS)
+    out += [added_text(1_796_634_300), added_text(0), ratio_text(0.123)]
     return out
 
 
@@ -202,3 +225,31 @@ def test_menu_labels():
     }
     assert RELOCATE_CHOOSE == "Выбрать папку…"
     assert RELOCATE_CANCEL == "Отмена"
+
+
+def test_details_labels():
+    assert DETAILS_TAB == {"files": "Файлы", "details": "Подробнее"}
+    assert FILE_COLUMNS == ("Имя", "Размер", "Готово", "Приоритет")
+    assert FILE_PRIORITY_MIXED == "Разный"
+    assert LOCATION_TITLE == "Где лежит"
+    assert ADVANCED_TITLE == "Для опытных"
+    assert COPY_BUTTON == "Скопировать"
+    assert TRACKER_COLUMNS == ("Адрес", "Состояние")
+    assert PEER_COLUMNS == ("Адрес", "Программа", "↓", "↑", "Есть у них")
+    assert ratio_text(0.123) == "Отдано: 0,12× от скачанного"
+    assert RATIO_HINT == "Важно только на закрытых трекерах"
+
+
+def test_added_text_local_time():
+    stamp = datetime(2026, 12, 7, 14, 5).timestamp()
+    assert added_text(int(stamp)) == "Добавлен: 07.12.2026 14:05"
+    assert added_text(0) == "Добавлен: —"
+
+
+def test_expert_texts_are_kept_apart():
+    """«Трекеры» и «хеш» разрешены только в «Подробнее» (подсказка про отдачу и блок «Для
+    опытных»): эти строки собраны в EXPERT_TEXTS и на главный экран не попадают."""
+    assert EXPERT_TEXTS == (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE)
+    assert all(forbidden_words(t) for t in EXPERT_TEXTS)
+    assert ADVANCED_HINT == "хеш, трекеры, люди"
+    assert HASH_TITLE == "Хеш" and TRACKERS_TITLE == "Трекеры"

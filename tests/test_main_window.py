@@ -350,36 +350,44 @@ def test_select_hidden_torrent_shows_all(qtbot, window, engine, payload, tmp_pat
     assert window.selected_tids() == [tid]
 
 
-def test_details_show_selected_torrent_and_files_toggle_wanted(qtbot, window, engine, payload,
-                                                                tmp_path):
+def test_details_show_selected_torrent(qtbot, window, engine, payload, tmp_path):
+    # Сценарии с файлами и приоритетами — в test_details.py.
     tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
     _tick(qtbot, window)
     _select_row(window, 0)
-
     details = window.details
-    assert details.hash_label.text() == tid
-    assert details.path_label.text() == str(tmp_path / "dl")
-
-    details.setCurrentWidget(details.files_tab)
-    leaves = details.file_items()
-    assert [item.text(0) for item in leaves] == ["серия 1.bin", "серия 2.bin"]
-    assert all(item.checkState(0) == Qt.CheckState.Checked for item in leaves)
-
-    leaves[1].setCheckState(0, Qt.CheckState.Unchecked)
-    qtbot.waitUntil(lambda: [f.wanted for f in engine.files(tid)] == [True, False], timeout=3000)
-    # The next refresh keeps the user's choice.
+    assert details.tid == tid
+    assert [item.text(0) for item in details.file_items()] == ["серия 1.bin", "серия 2.bin"]
+    details.setCurrentWidget(details.details_tab)
     _tick(qtbot, window)
-    assert details.file_items()[1].checkState(0) == Qt.CheckState.Unchecked
+    assert details.path_label.full_text() == str(tmp_path / "dl" / "Сериал S01")
 
 
 def test_details_cleared_when_nothing_selected(qtbot, window, engine, payload, tmp_path):
     engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
     _tick(qtbot, window)
     _select_row(window, 0)
-    assert window.details.hash_label.text() != ""
+    window.details.setCurrentWidget(window.details.details_tab)
+    _tick(qtbot, window)
+    assert window.details.path_label.full_text() != ""
     window.torrent_list.clearSelection()
     _tick(qtbot, window)
-    assert window.details.hash_label.text() == ""
+    assert window.details.tid is None
+    assert window.details.path_label.full_text() == ""
+    assert window.details.file_items() == []
+
+
+def test_details_open_folder_uses_torrent_actions(qtbot, window, engine, payload, tmp_path,
+                                                  monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(payload.parent), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    opened = Recorder()
+    monkeypatch.setattr(torrent_actions.os, "startfile", opened)
+    window.details.setCurrentWidget(window.details.details_tab)
+    _tick(qtbot, window)
+    window.details.open_folder_button.click()
+    assert opened.calls == [(engine.content_path(tid),)]
 
 
 def test_bring_to_front_with_no_requests(qtbot, window):

@@ -1,42 +1,525 @@
-"""Панель подробностей выбранного торрента: «Общее», «Файлы», «Трекеры», «Пиры»."""
+"""Панель выбранного торрента (под списком): вкладки «Файлы» и «Подробнее».
+
+«Файлы» — дерево папок и файлов: галочка и имя, размер, готовность (мини-полоса), приоритет.
+Снятая галочка — то же, что «Не скачивать». «Подробнее» — где лежит, когда добавлен, сколько
+отдано, сколько людей подключено и свёрнутый блок «Для опытных»: хеш, трекеры, участники.
+"""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer
+from collections.abc import Callable
+
+from PySide6.QtCore import QModelIndex, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QActionGroup, QColor, QGuiApplication, QPainter, QPen, QTransform
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QFormLayout,
+    QFrame,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMenu,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
+    QVBoxLayout,
     QWidget,
 )
 
-from torrentclient.engine import Engine, FileView, TorrentView
+from torrentclient.engine import FILE_PRIORITIES, Engine, FileView, TorrentView
+from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_percent, format_size, format_speed
+from torrentclient.ui.theme import Palette, theme_manager
+from torrentclient.ui.widgets import pixel_size, text_scale
+from torrentclient.ui.wording import (
+    ACTION_LABEL,
+    ADVANCED_HINT,
+    ADVANCED_TITLE,
+    COPY_BUTTON,
+    DETAILS_TAB,
+    FILE_COLUMNS,
+    FILE_PRIORITY_LABEL,
+    FILE_PRIORITY_MIXED,
+    HASH_TITLE,
+    LOCATION_TITLE,
+    PEER_COLUMNS,
+    PEERS_TITLE,
+    RATIO_HINT,
+    TRACKER_COLUMNS,
+    TRACKERS_TITLE,
+    added_text,
+    people,
+    ratio_text,
+)
 
 _CHECKED = Qt.CheckState.Checked
 _UNCHECKED = Qt.CheckState.Unchecked
 
+COL_NAME, COL_SIZE, COL_DONE, COL_PRIORITY = range(4)
+INDEX_ROLE = Qt.ItemDataRole.UserRole  # у файла — FileView.index (колонка имени)
+PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 1  # 0..1 (колонка «Готово»)
+PRIORITY_ROLE = Qt.ItemDataRole.UserRole + 2  # из FILE_PRIORITIES; у папки «Разный» — None
+NORMAL = 4  # «Обычный»: его получает файл, на котором снова поставили галочку
 
-def _value_label() -> QLabel:
-    label = QLabel()
-    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    label.setWordWrap(True)
-    return label
+# Размеры по макету (`.file-row`, `.mini-progress`, `select`), px при обычном тексте.
+ROW_HEIGHT = 30
+BAR_WIDTH = 44
+BAR_HEIGHT = 5
+BAR_GAP = 6
+SELECT_HEIGHT = 22
+SELECT_MAX_WIDTH = 132
+COLUMN_WIDTHS = {COL_SIZE: 86, COL_DONE: 104, COL_PRIORITY: 148}
 
 
-def _read_only_table(headers: list[str]) -> QTableWidget:
+def _qcolor(color: str) -> QColor:
+    return QColor(color)
+
+
+def _px(widget: QWidget, base: int) -> int:
+    return round(base * text_scale(widget))
+
+
+# --- «Файлы» ---
+
+class _FileDelegate(QStyledItemDelegate):
+    """Колонка «Готово» — мини-полоса и «63 %», колонка «Приоритет» — поле, как выпадающий
+    список макета (по щелчку открывается меню). Файл «Не скачивать» — бледнее."""
+
+    def sizeHint(self, option, index) -> QSize:
+        hint = super().sizeHint(option, index)
+        return QSize(hint.width(), max(hint.height(), _px(self.parent(), ROW_HEIGHT)))
+
+    def initStyleOption(self, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+        super().initStyleOption(option, index)
+        if index.column() in (COL_DONE, COL_PRIORITY):
+            option.text = ""  # их рисует paint()
+        elif index.siblingAtColumn(COL_PRIORITY).data(PRIORITY_ROLE) == 0:
+            option.palette.setColor(option.palette.ColorRole.Text,
+                                    _qcolor(theme_manager().palette().faint))
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        super().paint(painter, option, index)
+        column = index.column()
+        if column not in (COL_DONE, COL_PRIORITY):
+            return
+        p = theme_manager().palette()
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        font = option.font
+        font.setPixelSize(max(1, round(pixel_size(option.font) * 11 / 13)))
+        painter.setFont(font)
+        if column == COL_DONE:
+            self._paint_progress(painter, option.rect, index, p)
+        else:
+            self._paint_select(painter, option.rect, index, p)
+        painter.restore()
+
+    def _paint_progress(self, painter: QPainter, rect: QRect, index, p: Palette) -> None:
+        w = self.parent()
+        bar = QRectF(rect.left() + _px(w, 8), rect.center().y() - _px(w, BAR_HEIGHT) / 2 + 1,
+                     _px(w, BAR_WIDTH), _px(w, BAR_HEIGHT))
+        radius = bar.height() / 2
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_qcolor(p.surface3))
+        painter.drawRoundedRect(bar, radius, radius)
+        fraction = max(0.0, min(1.0, float(index.data(PROGRESS_ROLE) or 0.0)))
+        if fraction > 0:
+            fill = QRectF(bar)
+            fill.setWidth(max(bar.height(), bar.width() * fraction))
+            painter.setBrush(_qcolor(p.accent))
+            painter.drawRoundedRect(fill, radius, radius)
+        text_rect = QRect(round(bar.right()) + _px(w, BAR_GAP), rect.top(),
+                          rect.right() - round(bar.right()) - _px(w, BAR_GAP), rect.height())
+        painter.setPen(_qcolor(p.muted))
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                         index.data(Qt.ItemDataRole.DisplayRole) or "")
+
+    def _paint_select(self, painter: QPainter, rect: QRect, index, p: Palette) -> None:
+        text = index.data(Qt.ItemDataRole.DisplayRole) or ""
+        if not text:
+            return
+        w = self.parent()
+        pad = _px(w, 6)
+        height = _px(w, SELECT_HEIGHT)
+        box = QRectF(rect.left() + pad, rect.center().y() - height / 2 + 1,
+                     min(rect.width() - 2 * pad, _px(w, SELECT_MAX_WIDTH)), height)
+        hovered = bool(self.parent().hovered_priority_cell(index))
+        painter.setPen(QPen(_qcolor(p.muted if hovered else p.line), 1))
+        painter.setBrush(_qcolor(p.surface3 if hovered else p.surface2))
+        painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 5, 5)
+        chevron = _px(w, 10)
+        pm = icons.pixmap("chevron", p.muted, chevron)
+        painter.drawPixmap(round(box.right()) - chevron - _px(w, 6),
+                           round(box.center().y() - chevron / 2), pm)
+        quiet = index.data(PRIORITY_ROLE) in (0, None)
+        painter.setPen(_qcolor(p.muted if quiet else p.text))
+        text_rect = box.adjusted(_px(w, 8), 0, -(chevron + _px(w, 10)), 0).toRect()
+        elided = painter.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight,
+                                                  text_rect.width())
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                         elided)
+
+
+class FileTree(QTreeWidget):
+    """Дерево файлов торрента с галочками и приоритетами.
+
+    Приоритеты хранятся здесь (`priorities()`, по FileView.index); любое изменение их
+    пользователем — сигнал `edited`. Приоритет папки — у всех файлов внутри."""
+
+    edited = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setHeaderLabels(list(FILE_COLUMNS))
+        self.setColumnCount(len(FILE_COLUMNS))
+        self.setItemDelegate(_FileDelegate(self))
+        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setUniformRowHeights(True)
+        self.setMouseTracking(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setStyleSheet("FileTree { border: none; border-radius: 0px; "
+                           "background: transparent; }")
+        header = self.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(COL_NAME, QHeaderView.ResizeMode.Stretch)
+        for column in COLUMN_WIDTHS:
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+        self._sync_widths()
+        right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        self.headerItem().setTextAlignment(COL_SIZE, right)
+        self.itemChanged.connect(self._on_item_changed)
+        self.itemClicked.connect(self._on_item_clicked)
+
+        self._items: list[QTreeWidgetItem] = []  # файлы по FileView.index
+        self._paths: list[str] = []
+        self._sizes: list[int] = []
+        self._prios: list[int] = []
+        self._progress: list[float] = []
+        # Папки и номера файлов внутри них (на любой глубине), от внутренних к внешним.
+        self._folders: list[tuple[QTreeWidgetItem, list[int]]] = []
+        self._filling = False  # галочки ставит программа, а не пользователь
+        self._hover = QModelIndex()
+
+    # --- данные ---
+
+    def file_items(self) -> list[QTreeWidgetItem]:
+        return list(self._items)
+
+    def priorities(self) -> list[int]:
+        return list(self._prios)
+
+    def clear_files(self) -> None:
+        self._filling = True
+        try:
+            self.clear()
+        finally:
+            self._filling = False
+        self._items, self._paths, self._sizes, self._prios, self._progress = [], [], [], [], []
+        self._folders = []
+
+    def set_files(self, files: list[FileView], keep_priorities: bool = False) -> None:
+        """Показывает файлы. Если список путей тот же, дерево не перестраивается (прокрутка и
+        раскрытие сохраняются). `keep_priorities` — выбор пользователя ещё не отправлен, и
+        приоритеты из движка не трогают его."""
+        if [f.path for f in files] != self._paths:
+            self.clear_files()
+            self._build(files)
+        self._filling = True
+        try:
+            for f in files:
+                self._progress[f.index] = f.progress
+                if not keep_priorities and self._prios[f.index] != f.priority:
+                    self._prios[f.index] = f.priority
+                self._show_file(f.index)
+            self._show_folders()
+        finally:
+            self._filling = False
+
+    def set_file_priority(self, index: int, priority: int) -> None:
+        self._set_priorities([index], priority)
+
+    def set_folder_priority(self, item: QTreeWidgetItem, priority: int) -> None:
+        self._set_priorities(self._indexes_under(item), priority)
+
+    def _set_priorities(self, indexes: list[int], priority: int) -> None:
+        if priority not in FILE_PRIORITIES:
+            raise ValueError(f"неизвестный приоритет файла: {priority}")
+        self._filling = True
+        try:
+            for i in indexes:
+                self._prios[i] = priority
+                self._show_file(i)
+            self._show_folders()
+        finally:
+            self._filling = False
+        if indexes:
+            self.edited.emit()
+
+    def _indexes_under(self, item: QTreeWidgetItem) -> list[int]:
+        index = item.data(COL_NAME, INDEX_ROLE)
+        if index is not None:
+            return [index]
+        return next((indexes for folder, indexes in self._folders if folder is item), [])
+
+    # --- построение и показ ---
+
+    def _build(self, files: list[FileView]) -> None:
+        self._filling = True
+        try:
+            folders: dict[tuple[str, ...], QTreeWidgetItem] = {}
+            members: dict[tuple[str, ...], list[int]] = {}
+            right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            for f in files:
+                parts = tuple(f.path.replace("\\", "/").split("/"))
+                parent = self.invisibleRootItem()
+                for depth in range(1, len(parts)):
+                    key = parts[:depth]
+                    if key not in folders:
+                        folder = QTreeWidgetItem(parent, [parts[depth - 1]])
+                        folder.setFlags(Qt.ItemFlag.ItemIsEnabled
+                                        | Qt.ItemFlag.ItemIsUserCheckable
+                                        | Qt.ItemFlag.ItemIsAutoTristate)
+                        folder.setTextAlignment(COL_SIZE, right)
+                        font = folder.font(COL_NAME)
+                        font.setWeight(font.Weight.DemiBold)
+                        folder.setFont(COL_NAME, font)
+                        folders[key] = folder
+                        members[key] = []
+                    members[key].append(f.index)
+                    parent = folders[key]
+                item = QTreeWidgetItem(parent, [parts[-1], format_size(f.size)])
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+                item.setData(COL_NAME, INDEX_ROLE, f.index)
+                item.setTextAlignment(COL_SIZE, right)
+                item.setCheckState(COL_NAME, _CHECKED if f.wanted else _UNCHECKED)
+                self._items.append(item)
+            self._paths = [f.path for f in files]
+            self._sizes = [f.size for f in files]
+            self._prios = [f.priority for f in files]
+            self._progress = [f.progress for f in files]
+            # Сначала вложенные: папка повыше считается после своих подпапок.
+            for key in sorted(folders, key=len, reverse=True):
+                folders[key].setText(COL_SIZE, format_size(
+                    sum(self._sizes[i] for i in members[key])))
+                self._folders.append((folders[key], members[key]))
+            self.expandAll()
+        finally:
+            self._filling = False
+
+    def _show_file(self, index: int) -> None:
+        item = self._items[index]
+        priority = self._prios[index]
+        state = _CHECKED if priority > 0 else _UNCHECKED
+        if item.checkState(COL_NAME) != state:
+            item.setCheckState(COL_NAME, state)
+        self._set_cell(item, self._progress[index], priority)
+
+    def _show_folders(self) -> None:
+        for folder, indexes in self._folders:
+            prios = {self._prios[i] for i in indexes}
+            wanted = [i for i in indexes if self._prios[i] > 0] or indexes
+            total = sum(self._sizes[i] for i in wanted)
+            done = sum(self._sizes[i] * self._progress[i] for i in wanted)
+            progress = done / total if total else 1.0
+            self._set_cell(folder, progress, prios.pop() if len(prios) == 1 else None)
+
+    def _set_cell(self, item: QTreeWidgetItem, progress: float, priority: int | None) -> None:
+        percent = format_percent(progress)
+        if item.text(COL_DONE) != percent:
+            item.setText(COL_DONE, percent)
+        if item.data(COL_DONE, PROGRESS_ROLE) != progress:
+            item.setData(COL_DONE, PROGRESS_ROLE, progress)
+        label = FILE_PRIORITY_LABEL[priority] if priority is not None else FILE_PRIORITY_MIXED
+        if item.text(COL_PRIORITY) != label:
+            item.setText(COL_PRIORITY, label)
+        if item.data(COL_PRIORITY, PRIORITY_ROLE) != priority:
+            item.setData(COL_PRIORITY, PRIORITY_ROLE, priority)
+
+    # --- галочки, меню приоритета ---
+
+    def _on_item_changed(self, item: QTreeWidgetItem, column: int) -> None:
+        if self._filling or column != COL_NAME:
+            return
+        index = item.data(COL_NAME, INDEX_ROLE)
+        if index is None:
+            return  # папка: на каждый её файл приходит свой itemChanged
+        checked = item.checkState(COL_NAME) == _CHECKED
+        current = self._prios[index]
+        new = (current or NORMAL) if checked else 0
+        if new != current:
+            self._set_priorities([index], new)
+
+    def priority_menu(self, item: QTreeWidgetItem) -> QMenu:
+        """Меню «Высокий / Обычный / Низкий / Не скачивать» для файла или папки; отмечен
+        текущий приоритет (у папки с разными — ничего)."""
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        group = QActionGroup(menu)
+        group.setExclusive(True)
+        current = item.data(COL_PRIORITY, PRIORITY_ROLE)
+        for priority in FILE_PRIORITIES:
+            action = menu.addAction(FILE_PRIORITY_LABEL[priority])
+            action.setCheckable(True)
+            action.setChecked(priority == current)
+            group.addAction(action)
+            action.triggered.connect(
+                lambda _=False, it=item, pr=priority: self.set_folder_priority(it, pr))
+        return menu
+
+    def _on_item_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        if column != COL_PRIORITY or not item.text(COL_PRIORITY):
+            return
+        rect = self.visualItemRect(item)
+        left = self.header().sectionViewportPosition(COL_PRIORITY) + _px(self, 6)
+        self.priority_menu(item).popup(self.viewport().mapToGlobal(QPoint(left, rect.bottom())))
+
+    # --- вид ---
+
+    def hovered_priority_cell(self, index: QModelIndex) -> bool:
+        return self._hover.isValid() and self._hover == index
+
+    def _set_hover(self, index: QModelIndex) -> None:
+        if index.isValid() and index.column() != COL_PRIORITY:
+            index = QModelIndex()
+        if index != self._hover:
+            old, self._hover = self._hover, index
+            for i in (old, index):
+                if i.isValid():
+                    self.viewport().update(self.visualRect(i))
+        self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if index.isValid()
+                                  else Qt.CursorShape.ArrowCursor)
+
+    def mouseMoveEvent(self, event) -> None:
+        super().mouseMoveEvent(event)
+        self._set_hover(self.indexAt(event.position().toPoint()))
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._set_hover(QModelIndex())
+
+    def drawRow(self, painter: QPainter, option, index) -> None:
+        """Строки разделены линией во всю ширину, как `.file-row` макета."""
+        super().drawRow(painter, option, index)
+        painter.save()
+        painter.setPen(QPen(_qcolor(theme_manager().palette().line), 1))
+        y = option.rect.bottom()
+        painter.drawLine(0, y, self.viewport().width(), y)
+        painter.restore()
+
+    def _sync_widths(self) -> None:
+        for column, width in COLUMN_WIDTHS.items():
+            self.header().resizeSection(column, _px(self, width))
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == event.Type.FontChange:
+            self._sync_widths()
+
+
+# --- «Подробнее» ---
+
+class _InfoLine(QWidget):
+    """Строка «Отдано: 0,12× от скачанного»: до двоеточия — приглушённо, после — обычным
+    текстом и пожирнее (`.inset p` и `strong` макета). `text()` — вся строка."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(_px(self, 4))
+        self._key = QLabel()
+        self._key.setProperty("role", "muted")
+        self._value = QLabel()
+        self._value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        font = self._value.font()
+        font.setWeight(font.Weight.DemiBold)
+        self._value.setFont(font)
+        layout.addWidget(self._key)
+        layout.addWidget(self._value)
+        layout.addStretch(1)
+        self._text = ""
+
+    def text(self) -> str:
+        return self._text
+
+    def setText(self, text: str) -> None:
+        self._text = text
+        key, sep, value = text.partition(": ")
+        self._key.setText(key + ":" if sep else "")
+        self._value.setText(value if sep else text)
+
+
+class _PathLabel(QLabel):
+    """Путь, который в тесном месте сокращается многоточием посередине; целиком — в подсказке
+    и в `full_text()`."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._full = ""
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        font = self.font()
+        font.setWeight(font.Weight.DemiBold)
+        self.setFont(font)
+
+    def full_text(self) -> str:
+        return self._full
+
+    def set_full_text(self, text: str) -> None:
+        if text == self._full:
+            return
+        self._full = text
+        self.setToolTip(text)
+        self._elide()
+
+    def _elide(self) -> None:
+        shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideMiddle,
+                                              max(0, self.contentsRect().width()))
+        if shown != self.text():
+            self.setText(shown)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._elide()
+
+
+class _LinkLabel(QLabel):
+    """Подпись цвета ссылки, по щелчку — сигнал `clicked`."""
+
+    clicked = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setProperty("role", "link")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mouseReleaseEvent(self, event) -> None:
+        super().mouseReleaseEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(
+                event.position().toPoint()):
+            self.clicked.emit()
+
+
+def _read_only_table(headers: tuple[str, ...]) -> QTableWidget:
     table = QTableWidget(0, len(headers))
-    table.setHorizontalHeaderLabels(headers)
+    table.setHorizontalHeaderLabels(list(headers))
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    table.setShowGrid(False)
+    table.setWordWrap(False)
     table.verticalHeader().hide()
-    table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    header = table.horizontalHeader()
+    header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+    header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+    header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    table.setMinimumHeight(_px(table, 150))
     return table
 
 
@@ -52,44 +535,143 @@ def _fill_table(table: QTableWidget, rows: list[list[str]]) -> None:
                 item.setText(text)
 
 
-class DetailsPanel(QTabWidget):
-    """Показывает торрент, переданный в `set_torrent`. Обновляется только видимая вкладка:
-    списки файлов и пиров у больших торрентов дорого запрашивать каждую секунду."""
+def _caption(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setProperty("role", "small")
+    return label
 
-    def __init__(self, engine: Engine, parent: QWidget | None = None) -> None:
+
+class DetailsPanel(QTabWidget):
+    """Показывает торрент, переданный в `set_torrent`. Обновляется только видимая вкладка, а
+    таблицы «Для опытных» — только пока блок раскрыт: списки файлов и участников у больших
+    торрентов дорого запрашивать каждую секунду.
+
+    `open_folder(tid)` — что делает кнопка «Открыть папку» (то же, что в меню торрента)."""
+
+    def __init__(self, engine: Engine, parent: QWidget | None = None,
+                 open_folder: Callable[[str], None] | None = None) -> None:
         super().__init__(parent)
         self._engine = engine
+        self._open_folder = open_folder
         self._view: TorrentView | None = None
-
-        self.general_tab = QWidget()
-        form = QFormLayout(self.general_tab)
-        self.path_label = _value_label()
-        self.size_label = _value_label()
-        self.hash_label = _value_label()
-        self.error_label = _value_label()
-        form.addRow("Путь:", self.path_label)
-        form.addRow("Размер:", self.size_label)
-        form.addRow("Хеш:", self.hash_label)
-        form.addRow("Ошибка:", self.error_label)
-
-        self.files_tab = QTreeWidget()
-        self.files_tab.setHeaderLabels(["Имя", "Размер", "Готово"])
-        self.files_tab.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.files_tab.header().setStretchLastSection(False)
-        self.files_tab.itemChanged.connect(self._on_item_changed)
-        self._file_items: list[QTreeWidgetItem] = []  # по FileView.index
-        self._file_paths: list[str] = []
-        self._filling = False  # галочки ставит программа, а не пользователь
         self._apply_tid: str | None = None  # выбор файлов ждёт отправки в движок
 
-        self.trackers_tab = _read_only_table(["Адрес", "Состояние"])
-        self.peers_tab = _read_only_table(["Адрес", "Клиент", "↓", "↑", "Готово"])
-
-        self.addTab(self.general_tab, "Общее")
-        self.addTab(self.files_tab, "Файлы")
-        self.addTab(self.trackers_tab, "Трекеры")
-        self.addTab(self.peers_tab, "Пиры")
+        self.files_tab = FileTree()
+        self.files_tab.edited.connect(self._on_files_edited)
+        self.details_tab = self._create_details_tab()
+        self.addTab(self.files_tab, DETAILS_TAB["files"])
+        self.addTab(self.details_tab, DETAILS_TAB["details"])
         self.currentChanged.connect(lambda _: self.refresh())
+        theme_manager().changed.connect(self._on_theme)
+        self._on_theme()
+
+    # --- «Подробнее»: построение ---
+
+    def _create_details_tab(self) -> QScrollArea:
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        content = QWidget()
+        root = QVBoxLayout(content)
+        root.setContentsMargins(15, 12, 15, 14)
+        root.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setSpacing(16)
+        location = QFrame()
+        location.setProperty("role", "inset")
+        box = QVBoxLayout(location)
+        box.setContentsMargins(12, 10, 12, 12)
+        box.setSpacing(6)
+        self.location_title = _caption(LOCATION_TITLE)
+        self.path_label = _PathLabel()
+        self.open_folder_button = QPushButton(ACTION_LABEL["folder"])
+        self.open_folder_button.setProperty("compact", True)
+        self.open_folder_button.clicked.connect(self._on_open_folder)
+        button_row = QHBoxLayout()
+        button_row.setContentsMargins(0, 4, 0, 0)
+        button_row.addWidget(self.open_folder_button)
+        button_row.addStretch(1)
+        box.addWidget(self.location_title)
+        box.addWidget(self.path_label)
+        box.addLayout(button_row)
+        top.addWidget(location, 3)
+
+        facts = QVBoxLayout()
+        facts.setSpacing(6)
+        facts.setContentsMargins(0, 2, 0, 0)
+        self.added_line = _InfoLine()
+        self.ratio_line = _InfoLine()
+        self.ratio_hint = QLabel(RATIO_HINT)
+        self.ratio_hint.setProperty("role", "hint")
+        self.people_line = _LinkLabel()
+        self.people_line.clicked.connect(lambda: self.advanced_button.setChecked(True))
+        facts.addWidget(self.added_line)
+        ratio = QVBoxLayout()
+        ratio.setSpacing(1)
+        ratio.addWidget(self.ratio_line)
+        ratio.addWidget(self.ratio_hint)
+        facts.addLayout(ratio)
+        facts.addWidget(self.people_line)
+        facts.addStretch(1)
+        top.addLayout(facts, 2)
+        root.addLayout(top)
+
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        root.addWidget(line)
+        toggle_row = QHBoxLayout()
+        toggle_row.setSpacing(8)
+        self.advanced_button = QToolButton()
+        self.advanced_button.setText(ADVANCED_TITLE)
+        self.advanced_button.setCheckable(True)
+        self.advanced_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        # Раскрывашка, а не переключатель: у раскрытой нет заливки, только стрелка вниз.
+        self.advanced_button.setStyleSheet("QToolButton:checked { background: transparent; }")
+        self.advanced_button.toggled.connect(self._on_advanced_toggled)
+        self.advanced_hint = QLabel(ADVANCED_HINT)
+        self.advanced_hint.setProperty("role", "hint")
+        toggle_row.addWidget(self.advanced_button)
+        toggle_row.addWidget(self.advanced_hint)
+        toggle_row.addStretch(1)
+        root.addLayout(toggle_row)
+
+        self.advanced_box = QWidget()
+        advanced = QVBoxLayout(self.advanced_box)
+        advanced.setContentsMargins(0, 0, 0, 0)
+        advanced.setSpacing(10)
+        hash_row = QHBoxLayout()
+        hash_row.setSpacing(10)
+        self.hash_label = QLabel()
+        self.hash_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.copy_hash_button = QPushButton(COPY_BUTTON)
+        self.copy_hash_button.setProperty("compact", True)
+        self.copy_hash_button.clicked.connect(self._copy_hash)
+        hash_row.addWidget(_caption(HASH_TITLE))
+        hash_row.addWidget(self.hash_label)
+        hash_row.addWidget(self.copy_hash_button)
+        hash_row.addStretch(1)
+        advanced.addLayout(hash_row)
+        tables = QHBoxLayout()
+        tables.setSpacing(16)
+        self.trackers_table = _read_only_table(TRACKER_COLUMNS)
+        self.peers_table = _read_only_table(PEER_COLUMNS)
+        for title, table, stretch in ((TRACKERS_TITLE, self.trackers_table, 2),
+                                      (PEERS_TITLE, self.peers_table, 3)):
+            column = QVBoxLayout()
+            column.setSpacing(6)
+            column.addWidget(_caption(title))
+            column.addWidget(table)
+            tables.addLayout(column, stretch)
+        advanced.addLayout(tables)
+        self.advanced_box.hide()
+        root.addWidget(self.advanced_box)
+        root.addStretch(1)
+        area.setWidget(content)
+        return area
+
+    # --- общее ---
 
     @property
     def tid(self) -> str | None:
@@ -97,112 +679,110 @@ class DetailsPanel(QTabWidget):
 
     def set_torrent(self, view: TorrentView | None) -> None:
         if (view.tid if view is not None else None) != self.tid:
-            self._clear_files()
+            # Выбор файлов прежнего торрента уходит в движок до смены.
+            self._apply_priorities()
+            self.files_tab.clear_files()
         self._view = view
         self.refresh()
 
-    def file_items(self) -> list[QTreeWidgetItem]:
-        return list(self._file_items)
-
     def refresh(self) -> None:
-        self._fill_general()
         current = self.currentWidget()
         if current is self.files_tab:
             self._fill_files()
-        elif current is self.trackers_tab:
-            trackers = self._engine.trackers(self.tid) if self.tid else []
-            _fill_table(self.trackers_tab, [[t.url, t.status] for t in trackers])
-        elif current is self.peers_tab:
-            peers = self._engine.peers(self.tid) if self.tid else []
-            _fill_table(self.peers_tab, [
-                [p.address, p.client, format_speed(p.down_rate) or "—", format_speed(p.up_rate) or "—",
-                 format_percent(p.progress)] for p in peers])
+        elif current is self.details_tab:
+            self._fill_details()
 
-    # --- «Общее» ---
-
-    def _fill_general(self) -> None:
-        v = self._view
-        self.path_label.setText(v.save_path if v else "")
-        self.size_label.setText(format_size(v.total_size) if v else "")
-        self.hash_label.setText(v.tid if v else "")
-        self.error_label.setText((v.error or "—") if v else "")
+    def _on_theme(self) -> None:
+        p = theme_manager().palette()
+        size = _px(self, 12)
+        angle = 0 if self.advanced_button.isChecked() else -90
+        pm = icons.pixmap("chevron", p.muted, size)
+        if angle:
+            ratio = pm.devicePixelRatio()
+            pm = pm.transformed(QTransform().rotate(angle),
+                                Qt.TransformationMode.SmoothTransformation)
+            pm.setDevicePixelRatio(ratio)
+        self.advanced_button.setIcon(pm)
+        self.advanced_button.setIconSize(QSize(size, size))
+        self.files_tab.viewport().update()
 
     # --- «Файлы» ---
 
-    def _clear_files(self) -> None:
-        self._filling = True
-        try:
-            self.files_tab.clear()
-        finally:
-            self._filling = False
-        self._file_items = []
-        self._file_paths = []
-        self._apply_tid = None
+    def file_items(self) -> list[QTreeWidgetItem]:
+        return self.files_tab.file_items()
+
+    def set_file_priority(self, index: int, priority: int) -> None:
+        self.files_tab.set_file_priority(index, priority)
+
+    def set_folder_priority(self, item: QTreeWidgetItem, priority: int) -> None:
+        self.files_tab.set_folder_priority(item, priority)
+
+    def priority_menu(self, item: QTreeWidgetItem) -> QMenu:
+        return self.files_tab.priority_menu(item)
 
     def _fill_files(self) -> None:
         # Без метаданных список пуст; дерево строится, как только они появятся.
         files = self._engine.files(self.tid) if self.tid else []
-        if [f.path for f in files] != self._file_paths:
-            self._clear_files()
-            self._build_tree(files)
-        self._filling = True
-        try:
-            for f, item in zip(files, self._file_items):
-                # Пока выбор пользователя не отправлен, галочки не трогаем.
-                state = _CHECKED if f.wanted else _UNCHECKED
-                if self._apply_tid is None and item.checkState(0) != state:
-                    item.setCheckState(0, state)
-                text = format_percent(f.progress)
-                if item.text(2) != text:
-                    item.setText(2, text)
-        finally:
-            self._filling = False
+        self.files_tab.set_files(files, keep_priorities=self._apply_tid is not None)
 
-    def _build_tree(self, files: list[FileView]) -> None:
-        self._filling = True
-        try:
-            folders: dict[tuple[str, ...], QTreeWidgetItem] = {}
-            folder_sizes: dict[tuple[str, ...], int] = {}
-            for f in files:
-                parts = tuple(f.path.replace("\\", "/").split("/"))
-                parent = self.files_tab.invisibleRootItem()
-                for depth in range(1, len(parts)):
-                    key = parts[:depth]
-                    if key not in folders:
-                        folders[key] = QTreeWidgetItem(parent, [parts[depth - 1]])
-                        folders[key].setFlags(Qt.ItemFlag.ItemIsEnabled
-                                              | Qt.ItemFlag.ItemIsUserCheckable
-                                              | Qt.ItemFlag.ItemIsAutoTristate)
-                    parent = folders[key]
-                    folder_sizes[key] = folder_sizes.get(key, 0) + f.size
-                item = QTreeWidgetItem(parent, [parts[-1], format_size(f.size), ""])
-                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
-                              | Qt.ItemFlag.ItemIsUserCheckable)
-                item.setCheckState(0, _CHECKED if f.wanted else _UNCHECKED)
-                self._file_items.append(item)
-            for key, folder in folders.items():
-                folder.setText(1, format_size(folder_sizes[key]))
-            right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            for item in [*self._file_items, *folders.values()]:
-                item.setTextAlignment(1, right)
-                item.setTextAlignment(2, right)
-            self.files_tab.expandAll()
-        finally:
-            self._filling = False
-        self._file_paths = [f.path for f in files]
-
-    def _on_item_changed(self, item: QTreeWidgetItem, column: int) -> None:
-        if self._filling or column != 0 or self.tid is None:
-            return
-        # Галочка у папки меняет всех потомков, и на каждого приходит itemChanged:
-        # в движок отправляется один итоговый выбор.
-        if self._apply_tid is None:
+    def _on_files_edited(self) -> None:
+        # Галочка у папки меняет все файлы внутри, и о каждом приходит сигнал: в движок
+        # уходит один итоговый выбор.
+        if self._apply_tid is None and self.tid is not None:
             self._apply_tid = self.tid
-            QTimer.singleShot(0, self, self._apply_wanted)
+            QTimer.singleShot(0, self, self._apply_priorities)
 
-    def _apply_wanted(self) -> None:
+    def _apply_priorities(self) -> None:
         tid, self._apply_tid = self._apply_tid, None
-        if tid is None or tid != self.tid or not self._file_items:
+        prios = self.files_tab.priorities()
+        if tid is None or tid != self.tid or not prios:
             return
-        self._engine.set_file_priorities(
-            tid, [4 if i.checkState(0) == _CHECKED else 0 for i in self._file_items])
+        self._engine.set_file_priorities(tid, prios)
+
+    # --- «Подробнее» ---
+
+    def _fill_details(self) -> None:
+        v = self._view
+        self.open_folder_button.setEnabled(v is not None and self._open_folder is not None)
+        if v is None:
+            self.path_label.set_full_text("")
+            for line in (self.added_line, self.ratio_line):
+                line.setText("")
+            self.people_line.setText("")
+            self.hash_label.setText("")
+            _fill_table(self.trackers_table, [])
+            _fill_table(self.peers_table, [])
+            return
+        self.path_label.set_full_text(self._engine.content_path(v.tid) or v.save_path)
+        self.added_line.setText(added_text(v.added))
+        self.ratio_line.setText(ratio_text(v.ratio))
+        self.people_line.setText(people(v.seeds + v.peers))
+        if self.advanced_button.isChecked():
+            self._fill_advanced(v)
+
+    def _fill_advanced(self, v: TorrentView) -> None:
+        self.hash_label.setText(v.tid)
+        _fill_table(self.trackers_table,
+                    [[t.url, t.status] for t in self._engine.trackers(v.tid)])
+        _fill_table(self.peers_table, [
+            [p.address, p.client, format_speed(p.down_rate) or "—",
+             format_speed(p.up_rate) or "—", format_percent(p.progress)]
+            for p in self._engine.peers(v.tid)])
+
+    def _on_advanced_toggled(self, shown: bool) -> None:
+        self.advanced_box.setVisible(shown)
+        self._on_theme()  # стрелка: вправо у свёрнутого, вниз у раскрытого
+        if shown:
+            self.refresh()
+
+    def _on_open_folder(self) -> None:
+        if self.tid is not None and self._open_folder is not None:
+            self._open_folder(self.tid)
+
+    def _copy_hash(self) -> None:
+        if self.hash_label.text():
+            self.set_clipboard_text(self.hash_label.text())
+
+    def set_clipboard_text(self, text: str) -> None:
+        QGuiApplication.clipboard().setText(text)
+
