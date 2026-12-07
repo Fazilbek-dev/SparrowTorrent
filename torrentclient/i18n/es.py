@@ -103,7 +103,7 @@ TEXTS: dict[str, str] = {
     "filter.error": "Con errores",
     "sidebar.title": "Torrents",
     "sidebar.speed_now": "Velocidad actual",
-    "sidebar.speed_in": "bajada",
+    "sidebar.speed_in": "descarga",
     "sidebar.speed_out": "subida",
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
@@ -204,7 +204,7 @@ TEXTS: dict[str, str] = {
     "add.button": "Añadir",
     "add.no_files_yet": ("La lista de archivos aparecerá cuando el programa obtenga los datos "
                          "del torrent"),
-    "add.selected": "Seleccionado: {selected} de {total}",
+    "add.selected": "Seleccionados: {selected} de {total}",
 
     # Окно «Настройки».
     "settings.title": "Configuración",
@@ -355,6 +355,6 @@ NUMBERS = {
 }
 
 # Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием):
-# semilla(s), sembrar/sembrando, pares, DHT, hash, proporción, tracker, rastreador.
-FORBIDDEN: tuple[str, ...] = ("semilla", "sembra", "pares", "dht", "hash", "proporción",
-                              "tracker", "rastreador")
+# semilla(s), sembrar/sembrando, siembra, pares, DHT, hash, proporción, tracker, rastreador.
+FORBIDDEN: tuple[str, ...] = ("semilla", "sembra", "siembr", "pares", "dht", "hash",
+                              "proporción", "tracker", "rastreador")

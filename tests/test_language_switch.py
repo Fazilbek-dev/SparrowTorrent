@@ -3,6 +3,7 @@
 списки, трей) переходят на новый язык сразу."""
 import importlib.util
 import re
+import string
 from dataclasses import replace
 
 import pytest
@@ -277,12 +278,19 @@ def test_switch_to_language_leaves_no_cyrillic(code, qtbot, window, engine, payl
     window._apply_settings(replace(window._settings, language=code))
     assert i18n.current() == code
 
+    def shown(key: str, text: str) -> bool:
+        """Текст `text` собран по шаблону `key` текущего языка: все его слова на месте."""
+        words = [lit for lit, _, _, _ in string.Formatter().parse(i18n.raw(key)) if lit.strip()]
+        return all(w in text for w in words)
+
     def free_space_done() -> bool:
+        # Место на диске — уже на новом языке («412 GB libres en D:»), а не только без кириллицы.
         text = window.free_label.full_text()
-        return (not window.status_panel.free_space_busy() and bool(text)
-                and not CYRILLIC.search(text))
+        return (not window.status_panel.free_space_busy()
+                and (shown("space.free_drive", text) or shown("space.free_place", text)))
 
     qtbot.waitUntil(free_space_done, timeout=5000)
+    assert not CYRILLIC.search(window.free_label.full_text())
     texts = _all_widget_texts(window)
     assert _cyrillic(texts) == []
     for key in ("filter.all", "main.add_button", "details.files", "details.details",

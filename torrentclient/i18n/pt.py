@@ -20,7 +20,7 @@ TEXTS: dict[str, str] = {
     # Сообщения до создания окна (`__main__`, `single_instance`).
     "app.not_responding": ("O {app} já está em execução, mas ainda não responde — talvez "
                            "ainda esteja iniciando. Aguarde um pouco e tente de novo."),
-    "app.crash": "Algo deu errado:\n{error}\n\nOs detalhes foram salvos no registro.",
+    "app.crash": "Algo deu errado:\n{error}\n\nOs detalhes foram salvos no log.",
     "app.mutex_failed": "Não foi possível criar o mutex (código {code})",
     "app.pipe_failed": "Não foi possível abrir o pipe: {error}",
     "app.about": "{app} {version}\n\nCódigo-fonte: {url}",
@@ -147,8 +147,8 @@ TEXTS: dict[str, str] = {
     "connection.offline": "Sem conexão",
     "connection.no_incoming_tip": ("A velocidade pode ser menor. Ative o UPnP no roteador ou "
                                    "redirecione a porta {port} manualmente."),
-    "connection.offline_tip": ("Não é possível falar com ninguém. Verifique sua conexão com a "
-                               "internet."),
+    "connection.offline_tip": ("Não foi possível se conectar a ninguém. Verifique sua conexão "
+                               "com a internet."),
     "limit.tip": "Clique para mudar o limite",
     "limit.none": "Sem limite",
     "limit.current": "(limite {speed})",
@@ -207,7 +207,7 @@ TEXTS: dict[str, str] = {
     "add.button": "Adicionar",
     "add.no_files_yet": ("A lista de arquivos vai aparecer quando o programa obtiver os dados "
                          "do torrent"),
-    "add.selected": "Selecionado: {selected} de {total}",
+    "add.selected": "Selecionados: {selected} de {total}",
 
     # Окно «Настройки».
     "settings.title": "Configurações",
@@ -331,8 +331,9 @@ PLURALS: dict[str, tuple[str, ...]] = {
     # Вопрос перед удалением из списка.
     "remove.confirm": ("Remover {n} torrent da lista?", "Remover {n} torrents da lista?"),
     # Строка второго подтверждения: что будет удалено в папке.
-    "remove.files_of": ("{path} — {n} arquivo deste torrent (nada mais na pasta é tocado)",
-                        "{path} — {n} arquivos deste torrent (nada mais na pasta é tocado)"),
+    "remove.files_of": ("{path} — {n} arquivo deste torrent (o resto da pasta não é alterado)",
+                        "{path} — {n} arquivos deste torrent (o resto da pasta não é "
+                        "alterado)"),
 }
 
 
@@ -356,6 +357,6 @@ NUMBERS = {
 }
 
 # Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием):
-# semear/semeando/semeador, pares, DHT, hash, proporção, tracker, rastreador.
-FORBIDDEN: tuple[str, ...] = ("semea", "pares", "dht", "hash", "proporção", "tracker",
-                              "rastreador")
+# semear/semeando/semeador, semente(s), pares, DHT, hash, proporção, tracker, rastreador.
+FORBIDDEN: tuple[str, ...] = ("semea", "semente", "pares", "dht", "hash", "proporção",
+                              "tracker", "rastreador")

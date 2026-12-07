@@ -6,7 +6,9 @@
 priorité, personnes (участники), Pause/Reprendre, Retirer (из списка) и Supprimer (файлы),
 Corbeille, Paramètres.
 
-Типографика: неразрывный пробел (`\\u00a0`) перед « : ; ? » и внутри кавычек «\\u00a0…\\u00a0».
+Типографика: неразрывный пробел перед « : ; ? ! » и внутри кавычек « » (проверяет
+`test_i18n_catalogs.test_french_typography`). В текстах он записан явно, как `\\u00a0`,
+чтобы был виден в исходнике; `NBSP` ниже — тот же символ, для шаблонов чисел.
 """
 from __future__ import annotations
 
@@ -44,13 +46,13 @@ TEXTS: dict[str, str] = {
     # Строка состояния карточки (`wording.status_line`).
     "status.metadata": "Récupération des infos du torrent…",
     "status.checking": "Vérification des fichiers téléchargés…",
-    "status.searching": "Recherche de personnes pour télécharger…",
+    "status.searching": "Recherche de personnes chez qui télécharger…",
     "status.stalled": "En attente d’autres personnes…",
     "status.downloading": "Téléchargement",
-    "status.seeding": "Partagé avec les autres",
+    "status.seeding": "En partage avec d’autres",
     "status.paused": "Mis en pause par vous",
     # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
-    "status.queued_done": "Le partage commencera à son tour",
+    "status.queued_done": "Le partage commencera quand viendra son tour",
     "status.queued_after": "Reprendra après « {name} »",
     "status.queued": "Commencera quand les autres auront fini",
     "size.of": "{done} sur {total}",
@@ -100,7 +102,7 @@ TEXTS: dict[str, str] = {
 
     # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
     "filter.all": "Tous",
-    "filter.downloading": "Téléchargement",
+    "filter.downloading": "En téléchargement",
     "filter.seeding": "En partage",
     "filter.paused": "En pause",
     "filter.queued": "En attente",
@@ -190,7 +192,7 @@ TEXTS: dict[str, str] = {
     "details.trackers": "Trackers",
 
     # Состояние трекера в таблице «Трекеры».
-    "tracker.updating": "Mise à jour",
+    "tracker.updating": "Actualisation",
     "tracker.working": "Fonctionne",
     "tracker.error": "Erreur : {error}",
     "tracker.error_code": "code {code}",
@@ -223,7 +225,7 @@ TEXTS: dict[str, str] = {
     "settings.dir": "Dossier de téléchargement",
     "settings.subfolder": "Mettre chaque torrent dans son propre dossier",
     "settings.subfolder_hint": "Modifiable pour chaque torrent au moment de l’ajout",
-    "settings.tray": "Fermer réduit dans la zone de notification",
+    "settings.tray": "Réduire dans la zone de notification à la fermeture",
     "settings.tray_hint": ("Les téléchargements continuent ; pour quitter, utilisez le "
                            "menu de l’icône près de l’horloge"),
     "settings.assoc": "Ouvrir les fichiers .torrent et les liens magnet avec cette application",
@@ -235,7 +237,7 @@ TEXTS: dict[str, str] = {
     "settings.limit_down": "Limiter le téléchargement à",
     "settings.limit_up": "Limiter l’envoi à",
     "settings.no_limit": "sans limite",
-    "settings.queue": "Combien de torrents actifs en même temps",
+    "settings.queue": "Nombre de torrents actifs en même temps",
     "settings.max_down": "Télécharger en même temps",
     "settings.max_seed": "Partager en même temps",
     "settings.max_total": "Actifs au total",
@@ -291,7 +293,7 @@ TEXTS: dict[str, str] = {
     "remove.no_bin": ("Ce lecteur n’a pas de Corbeille : les fichiers seront supprimés "
                       "définitivement. Supprimer ?"),
     "remove.button": "Retirer",
-    "remove.more": "… et {n} de plus",
+    "remove.more": "… et {n} autres",
     "remove.recycle_failed": "Impossible de déplacer vers la Corbeille",
     "remove.delete_failed": "Impossible de supprimer",
     "remove.shared": ("D’autres torrents de la liste ont besoin de ces fichiers, ils ont donc "
@@ -310,8 +312,8 @@ TEXTS: dict[str, str] = {
     "update.no_network": ("Impossible de rechercher les mises à jour : GitHub est "
                           "injoignable. Réessayez plus tard."),
     "update.up_to_date": "Vous avez la dernière version ({version}).",
-    "update.not_authentic": ("La mise à jour n’a pas passé le contrôle d’authenticité et ne "
-                             "sera pas installée."),
+    "update.not_authentic": ("La mise à jour a échoué au contrôle d’authenticité et ne sera "
+                             "pas installée."),
     "update.download_failed": "Impossible de télécharger la mise à jour. Réessayez plus tard.",
     "update.launch_failed": "Impossible de lancer l’installation de la mise à jour.",
     "update.available": "Mise à jour disponible",

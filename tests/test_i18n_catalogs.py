@@ -175,6 +175,28 @@ def test_no_latin_except_allowed(code):
     assert [s for s in _all_strings(_cat(code)) if LATIN.search(rx.sub("", s))] == []
 
 
+# Французская типографика: перед « : ; ? ! » и после « — неразрывный пробел (не обычный и не
+# пропущенный), перед » — тоже.
+FRENCH_NBSP_BEFORE = re.compile(r"(?<! )[:;?!»]")
+FRENCH_NBSP_AFTER = re.compile(r"«(?! )")
+
+
+@pytest.mark.skipif("fr" not in CODES, reason="французского словаря ещё нет")
+def test_french_typography():
+    cat = _cat("fr")
+    strings = {k: _literal(v) for k, v in cat.TEXTS.items()}
+    strings |= {f"{k}[{i}]": _literal(f) for k, forms in cat.PLURALS.items()
+                for i, f in enumerate(forms)}
+    bad = {k: s for k, s in strings.items()
+           if FRENCH_NBSP_BEFORE.search(s) or FRENCH_NBSP_AFTER.search(s)}
+    assert bad == {}
+    # Проверка видит нарушение: обычный пробел и пропущенный пробел.
+    assert FRENCH_NBSP_BEFORE.search("Erreur : x") and FRENCH_NBSP_BEFORE.search("Erreur: x")
+    assert FRENCH_NBSP_AFTER.search("« x »") and FRENCH_NBSP_BEFORE.search("« x »")
+    good = "Erreur : « x » ?"
+    assert not FRENCH_NBSP_BEFORE.search(good) and not FRENCH_NBSP_AFTER.search(good)
+
+
 @pytest.mark.parametrize("code", CODES)
 def test_numbers_match_spec_table(code):
     num = _cat(code).NUMBERS
