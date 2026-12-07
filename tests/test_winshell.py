@@ -137,6 +137,7 @@ def test_register_and_unregister_in_test_key(classes):
     assert not winshell.associations_registered(CMD, classes)
     winshell.register_associations(CMD, classes)
     assert _read(r"TorrentClient.torrent\shell\open\command") == CMD
+    assert _read("TorrentClient.torrent") == "Торрент-файл (Воробей)"
     assert _read(r".torrent\OpenWithProgids", "TorrentClient.torrent") == ""
     assert _read("magnet", "URL Protocol") == ""
     assert _read(r"magnet\shell\open\command") == CMD

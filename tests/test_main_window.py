@@ -995,7 +995,7 @@ def test_about_shows_version_and_source(window, monkeypatch):
     window.act_about.trigger()
     [(parent, title, text)] = shown
     assert parent is window
-    assert f"TorrentClient {__version__}" in text
+    assert f"Воробей {__version__}" in text and title == "О программе"
     assert "Исходный код: https://github.com/Fazilbek-dev/TorrentClient" in text
 
 

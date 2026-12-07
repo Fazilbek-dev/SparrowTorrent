@@ -8,7 +8,7 @@ import traceback
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from torrentclient import APP_NAME, INTERNAL_NAME
+from torrentclient import APP_NAME, INTERNAL_NAME, __version__
 from torrentclient.app_log import setup_logging
 from torrentclient.args import parse_args
 from torrentclient.engine import Engine
@@ -24,7 +24,7 @@ from torrentclient.winshell import (
 
 log = logging.getLogger("torrentclient")
 
-NOT_RESPONDING = ("TorrentClient уже запущен, но пока не отвечает — возможно, он ещё "
+NOT_RESPONDING = (f"{APP_NAME} уже запущен, но пока не отвечает — возможно, он ещё "
                   "загружается. Подождите немного и попробуйте снова.")
 
 
@@ -45,7 +45,7 @@ def _install_excepthook() -> None:
         log.error("Необработанное исключение:\n%s", text)
         try:
             QMessageBox.critical(
-                None, "TorrentClient",
+                None, APP_NAME,
                 f"Произошла непредвиденная ошибка:\n{exc}\n\nПодробности записаны в журнал.",
             )
         except Exception:
@@ -88,17 +88,17 @@ def main() -> int:
     single = SingleInstance(server_name(), RUNNING_MUTEX)
     if not single.try_become_primary():
         if single.error:
-            QMessageBox.critical(None, "TorrentClient", single.error)
+            QMessageBox.critical(None, APP_NAME, single.error)
             return 1
         if not single.send_to_primary(reqs):
-            QMessageBox.warning(None, "TorrentClient", NOT_RESPONDING)
+            QMessageBox.warning(None, APP_NAME, NOT_RESPONDING)
             return 1
         return 0
 
     storage = Storage(default_root())
     setup_logging(storage.logs_dir)
     _install_excepthook()
-    log.info("Запуск TorrentClient")
+    log.info("Запуск %s %s", APP_NAME, __version__)
     settings = storage.load_settings()
     theme.apply(settings)
     engine = Engine(storage, settings)
@@ -115,7 +115,7 @@ def main() -> int:
     finally:
         engine.shutdown()
         single.close()
-        log.info("TorrentClient завершён")
+        log.info("%s завершён", APP_NAME)
 
 
 if __name__ == "__main__":

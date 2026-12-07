@@ -1,4 +1,4 @@
-﻿# Сборка TorrentClient: папка программы (PyInstaller) и установщик (Inno Setup).
+﻿# Сборка «Воробья» (внутреннее имя TorrentClient): папка программы (PyInstaller) и установщик (Inno Setup).
 # Запуск из корня репозитория: powershell -File build.ps1
 # Ключ -NoInstaller собирает только папку dist\TorrentClient.
 # Ключ -Release после сборки подписывает манифест и (после вашего «y») публикует выпуск на GitHub.
@@ -56,10 +56,15 @@ if (-not (Test-Path $pyinstaller)) {
     throw 'PyInstaller не найден в .venv. Создайте окружение и поставьте зависимости (см. README.md, раздел «Для разработки»).'
 }
 
+# Свойства exe (описание и продукт «Воробей», версия) — из torrentclient\__init__.py.
+& $python -m tools.version_info
+if ($LASTEXITCODE -ne 0) { throw "Не удалось записать build\version_info.txt (код $LASTEXITCODE)." }
+
 & $pyinstaller --noconfirm --onedir --windowed --name TorrentClient `
     --icon torrentclient\ui\icon.ico `
+    --version-file build\version_info.txt `
     --collect-binaries libtorrent `
-    --add-data 'torrentclient\ui\icon.svg;torrentclient\ui' `
+    --add-data 'torrentclient\ui\icon.ico;torrentclient\ui' `
     --add-data 'torrentclient\ui\icons;torrentclient\ui\icons' `
     torrentclient\__main__.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller завершился с ошибкой (код $LASTEXITCODE)." }
@@ -113,6 +118,6 @@ if ($answer -ne 'y') {
     return
 }
 
-gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig dist\release-notes.md --title "TorrentClient $version" --notes-file dist\release-notes.md
+gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig dist\release-notes.md --title "Воробей $version" --notes-file dist\release-notes.md
 if ($LASTEXITCODE -ne 0) { throw "gh release create завершился с ошибкой (код $LASTEXITCODE)." }
 Write-Host "Выпуск v$version опубликован."

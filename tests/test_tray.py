@@ -247,7 +247,7 @@ def test_notify_update_uses_show_message(qtbot, make_window, monkeypatch):
     shown = []
     monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
     w.tray.notify_update("0.2.0")
-    assert shown == [("Доступно обновление", "TorrentClient 0.2.0. Нажмите, чтобы обновить.")]
+    assert shown == [("Доступно обновление", "Воробей 0.2.0. Нажмите, чтобы обновить.")]
 
 
 def test_notify_update_without_tray_does_nothing(qtbot, make_window, monkeypatch):

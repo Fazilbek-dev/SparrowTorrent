@@ -62,3 +62,71 @@ def test_changelog_has_current_version_section():
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## {__version__}" in text
     assert changelog_section(text, __version__)
+
+
+def _iss_lines():
+    return (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig").splitlines()
+
+
+def _section_of(lines, rule):
+    return next(l for l in reversed(lines[:lines.index(rule)]) if l.startswith("["))
+
+
+def test_installer_shows_vorobey_but_keeps_internal_names():
+    lines = _iss_lines()
+    assert "AppName=Воробей" in lines
+    # Обновление с 0.2.1 находит установленную программу по AppId, мьютексу и папке.
+    assert "AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}" in lines
+    assert "AppMutex=TorrentClientRunning" in lines
+    assert "DefaultDirName={autopf}\\TorrentClient" in lines
+    assert "OutputBaseFilename=TorrentClient-Setup-{#AppVersion}" in lines
+    icons = [l for l in lines if l.startswith('Name: "{auto')]
+    assert any(l.startswith('Name: "{autoprograms}\\Воробей"; ') for l in icons)
+    assert any(l.startswith('Name: "{autodesktop}\\Воробей"; ') for l in icons)
+    assert all('TorrentClient"' not in l.split(";")[0] for l in icons)
+    assert any('Description: "Запустить «Воробей»"' in l for l in lines)
+
+
+def test_installer_removes_old_shortcuts():
+    lines = _iss_lines()
+    for rule in ('Type: files; Name: "{autoprograms}\\TorrentClient.lnk"',
+                 'Type: files; Name: "{autodesktop}\\TorrentClient.lnk"'):
+        assert rule in lines
+        assert _section_of(lines, rule) == "[InstallDelete]"
+
+
+def test_build_script_version_info_icons_and_release_title():
+    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
+    assert "-m tools.version_info" in text
+    assert "--version-file build\\version_info.txt" in text
+    assert "'torrentclient\\ui\\icon.ico;torrentclient\\ui'" in text
+    assert "'torrentclient\\ui\\icons;torrentclient\\ui\\icons'" in text
+    assert "icon.svg" not in text
+    assert '--title "Воробей $version"' in text
+    assert text.index("-m tools.version_info") < text.index("& $pyinstaller")
+
+
+def test_version_info_render():
+    from tools.version_info import render
+
+    text = render("0.3.0")
+    assert "filevers=(0, 3, 0, 0)" in text and "prodvers=(0, 3, 0, 0)" in text
+    assert "StringStruct('ProductName', 'Воробей')" in text
+    assert "StringStruct('FileDescription', 'Воробей')" in text
+    assert "StringStruct('InternalName', 'TorrentClient')" in text
+    assert "StringStruct('OriginalFilename', 'TorrentClient.exe')" in text
+    assert "StringStruct('LegalCopyright', '')" in text
+    assert "StringStruct('FileVersion', '0.3.0')" in text
+
+
+def test_version_info_file_loads_in_pyinstaller(tmp_path):
+    """Файл читается так же, как его читает PyInstaller, и кириллица не портится."""
+    from PyInstaller.utils.win32.versioninfo import load_version_info_from_text_file
+
+    from tools.version_info import main
+
+    out = tmp_path / "build" / "version_info.txt"
+    main(["1.2"], out)
+    info = load_version_info_from_text_file(str(out))
+    assert info.ffi.fileVersionMS == (1 << 16) | 2 and info.ffi.fileVersionLS == 0
+    assert "Воробей" in str(info)

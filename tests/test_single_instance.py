@@ -144,6 +144,7 @@ def test_client_waits_for_a_slow_starting_primary(qtbot, unique_name):
 
 def test_not_responding_message_is_gentle():
     from torrentclient.__main__ import NOT_RESPONDING
+    assert NOT_RESPONDING.startswith("Воробей уже запущен")
     assert "диспетчер" not in NOT_RESPONDING and "попробуйте" in NOT_RESPONDING.lower()
 
 

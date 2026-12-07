@@ -23,7 +23,7 @@ from typing import Callable
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QMessageBox, QWidget
 
-from torrentclient import winshell
+from torrentclient import APP_NAME, winshell
 from torrentclient.engine import Engine, Event, TorrentRemoved
 from torrentclient.ui.formatting import plural
 
@@ -55,7 +55,7 @@ def question_box(parent: QWidget | None, text: str, details: str = "",
                  checkbox: str | None = None, safe_default: bool = False):
     """Окно подтверждения с кнопками «Удалить» / «Отмена» и необязательным флажком."""
     icon = QMessageBox.Icon.Warning if safe_default else QMessageBox.Icon.Question
-    box = QMessageBox(icon, "TorrentClient", text, QMessageBox.StandardButton.NoButton, parent)
+    box = QMessageBox(icon, APP_NAME, text, QMessageBox.StandardButton.NoButton, parent)
     if details:
         box.setInformativeText(details)
     yes = box.addButton("Удалить", QMessageBox.ButtonRole.AcceptRole)
@@ -83,7 +83,7 @@ def _dialog_warn(parent: QWidget) -> Callable[[str], None]:
     # Немодально (open, а не exec): предупреждение приходит из таймера опроса движка,
     # вложенный цикл событий здесь не нужен.
     def warn(text: str) -> None:
-        box = QMessageBox(QMessageBox.Icon.Warning, "TorrentClient", text,
+        box = QMessageBox(QMessageBox.Icon.Warning, APP_NAME, text,
                           QMessageBox.StandardButton.Ok, parent)
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         box.open()

@@ -75,7 +75,7 @@ powershell -File build.ps1 -NoInstaller
 
 `build.ps1` ищет `ISCC.exe` в `PATH`, в `%LOCALAPPDATA%\Programs\Inno Setup 6`, в `C:\Program Files (x86)\Inno Setup 6` и в `C:\Program Files\Inno Setup 6`.
 
-Значок `torrentclient/ui/icon.ico` получен из `torrentclient/ui/icon.svg` (размеры 16, 24, 32, 48, 64, 256).
+Значок `torrentclient/ui/icon.ico` собирается из `docs/superpowers/specs/assets/vorobey/icon-source.png` командой `.venv\Scripts\python.exe -m tools.make_icon` (размеры 16, 20, 24, 32, 40, 48, 64, 256). Свойства `TorrentClient.exe` (описание и продукт «Воробей») `build.ps1` берёт из `tools/version_info.py`.
 
 ### Выпуск новой версии
 

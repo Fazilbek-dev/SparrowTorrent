@@ -1,4 +1,4 @@
-﻿; Установщик TorrentClient. Версия передаётся ключом: ISCC /DAppVersion=0.1.0
+﻿; Установщик «Воробья» (внутреннее имя TorrentClient). Версия передаётся ключом: ISCC /DAppVersion=0.1.0
 #ifndef AppVersion
   #error Передайте версию: ISCC /DAppVersion=<версия> installer\TorrentClient.iss
 #endif
@@ -7,7 +7,7 @@
 ; AppId сгенерирован один раз и НИКОГДА не меняется: по нему установка поверх старой
 ; распознаёт уже установленную программу. Другой GUID сломает обновление.
 AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}
-AppName=TorrentClient
+AppName=Воробей
 AppVersion={#AppVersion}
 PrivilegesRequired=lowest
 ; При PrivilegesRequired=lowest {autopf} — %LOCALAPPDATA%\Programs.
@@ -36,17 +36,20 @@ Name: "associate"; Description: "Открывать .torrent и magnet-ссыл�
 [InstallDelete]
 ; Файлы прежней версии PyInstaller, которых нет в новой, иначе копились бы от обновления к обновлению.
 Type: filesandordirs; Name: "{app}\_internal"
+; Ярлыки 0.2.x назывались «TorrentClient»; новые — «Воробей». Старые убираем, чтобы не было двух.
+Type: files; Name: "{autoprograms}\TorrentClient.lnk"
+Type: files; Name: "{autodesktop}\TorrentClient.lnk"
 
 [Files]
 Source: "..\dist\TorrentClient\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\TorrentClient"; Filename: "{app}\TorrentClient.exe"
-Name: "{autodesktop}\TorrentClient"; Filename: "{app}\TorrentClient.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Воробей"; Filename: "{app}\TorrentClient.exe"
+Name: "{autodesktop}\Воробей"; Filename: "{app}\TorrentClient.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\TorrentClient.exe"; Parameters: "--register-associations"; Tasks: associate; Flags: runhidden waituntilterminated
-Filename: "{app}\TorrentClient.exe"; Description: "Запустить TorrentClient"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TorrentClient.exe"; Description: "Запустить «Воробей»"; Flags: nowait postinstall skipifsilent
 ; Режим обновления (/UPDATE): после тихой установки запускаем новую версию сами.
 Filename: "{app}\TorrentClient.exe"; Flags: nowait; Check: IsUpdate
 

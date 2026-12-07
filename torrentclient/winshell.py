@@ -6,6 +6,8 @@ import sys
 import winreg
 from ctypes import wintypes
 
+from torrentclient import APP_NAME
+
 _PROGID = "TorrentClient.torrent"
 _DRIVE_REMOTE = 4
 _FO_DELETE = 3
@@ -213,7 +215,7 @@ def register_associations(exe_command: str, classes_key: str = r"Software\Classe
     «Приложениях по умолчанию»; выбор там, UserChoice, всё равно главнее этого значения)."""
     hkcu = winreg.HKEY_CURRENT_USER
     c = classes_key
-    _set(hkcu, _p(c, _PROGID), "", "Torrent-файл")
+    _set(hkcu, _p(c, _PROGID), "", f"Торрент-файл ({APP_NAME})")
     _set(hkcu, _p(c, _PROGID, "shell", "open", "command"), "", exe_command)
     _set(hkcu, _p(c, ".torrent", "OpenWithProgids"), _PROGID, "", winreg.REG_SZ)
     if _get(hkcu, _p(c, ".torrent")) in (None, "", _PROGID):

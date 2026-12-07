@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import __version__, updater
+from torrentclient import APP_NAME, __version__, updater
 from torrentclient.settings import Settings
 from torrentclient.update_check import (
     FIRST_CHECK_DELAY_MS,
@@ -261,7 +261,7 @@ class UpdateController(QObject):
             return
         cancel = self._cancel = threading.Event()
         progress = QProgressDialog("Скачивание обновления…", "Отмена", 0, 0, self._window)
-        progress.setWindowTitle("TorrentClient")
+        progress.setWindowTitle(APP_NAME)
         progress.setWindowModality(Qt.WindowModality.ApplicationModal)
         progress.setMinimumDuration(0)
         progress.setAutoClose(False)
@@ -360,7 +360,7 @@ class UpdateController(QObject):
 
     def _message_box(self, text: str) -> None:
         show = QMessageBox.warning if text in _ERRORS else QMessageBox.information
-        show(self._window, "TorrentClient", text)
+        show(self._window, APP_NAME, text)
 
 
 def _log_check_error(error: Exception) -> None:

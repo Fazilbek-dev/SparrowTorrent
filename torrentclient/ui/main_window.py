@@ -581,7 +581,7 @@ class MainWindow(QMainWindow):
 
     def show_about(self) -> None:
         QMessageBox.about(self, "О программе",
-                          f"TorrentClient {__version__}\n\nИсходный код: {SOURCE_URL}")
+                          f"{APP_NAME} {__version__}\n\nИсходный код: {SOURCE_URL}")
 
     def quit_app(self) -> None:
         modal = QApplication.activeModalWidget()
@@ -798,10 +798,10 @@ class MainWindow(QMainWindow):
             self.torrent_actions.open_folder(self.model.tid_at(row))
 
     def _show_info(self, text: str) -> None:
-        QMessageBox.information(self, "TorrentClient", text)
+        QMessageBox.information(self, APP_NAME, text)
 
     def _show_warning(self, text: str) -> None:
-        QMessageBox.warning(self, "TorrentClient", text)
+        QMessageBox.warning(self, APP_NAME, text)
 
     # --- перетаскивание ---
 

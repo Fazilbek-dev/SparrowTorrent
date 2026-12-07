@@ -13,7 +13,7 @@ from torrentclient import APP_NAME
 from torrentclient.engine import Engine
 from torrentclient.ui.formatting import format_rate
 
-ICON_PATH = Path(__file__).with_name("icon.svg")
+ICON_PATH = Path(__file__).with_name("icon.ico")
 
 
 def app_icon() -> QIcon:
@@ -69,7 +69,7 @@ class Tray(QObject):
         if self.available:
             self._update_message = True
             self.icon.showMessage("Доступно обновление",
-                                  f"TorrentClient {version}. Нажмите, чтобы обновить.")
+                                  f"{APP_NAME} {version}. Нажмите, чтобы обновить.")
 
     def hide(self) -> None:
         self.icon.hide()
