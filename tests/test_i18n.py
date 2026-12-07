@@ -47,9 +47,13 @@ def test_missing_key_falls_back_to_russian(monkeypatch):
     assert i18n.t("app.title") == APP_NAME
 
 
-def test_missing_language_module_falls_back():
-    """Словаря языка ещё нет (переводы — задача 6): тексты и числа — английские (потом
-    русские)."""
+def test_missing_language_module_falls_back(monkeypatch):
+    """Словаря языка нет: тексты и числа — английские (потом русские)."""
+    monkeypatch.setitem(i18n._loaded, "de", None)  # как будто файла `de.py` нет
+    i18n.set_language("de")
+    assert i18n.numbers()["decimal"] == "."  # английский, не русский «,»
+    assert i18n.t("state.error") == "Error"
+    assert i18n.forbidden() == i18n._catalog("en").FORBIDDEN
     for code in i18n.LANGUAGES:
         i18n.set_language(code)
         assert i18n.t("app.title") == APP_NAME

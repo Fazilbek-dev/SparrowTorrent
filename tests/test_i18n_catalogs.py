@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from torrentclient import APP_NAME, i18n
+from torrentclient.i18n import plurals
 from torrentclient.engine import TorrentView
 from torrentclient.ui import wording
 
@@ -33,13 +34,26 @@ LATIN_ALLOWED = ("Sparrow Torrent", "NAT-PMP", "GitHub", "Windows", ".torrent", 
                  "UPnP", "DHT", "LSD")
 
 # «Для опытных» (вкладка «Подробнее», раздел настроек, таблица трекеров) может называть
-# трекеры, хеш и DHT своими именами (`wording.expert_texts`); всё остальное ниже —
-# главный экран и простые окна.
+# трекеры, хеш и DHT своими именами (`wording.expert_texts`). Все остальные тексты — без
+# жаргона (список исключений, а не разрешённых разделов: новый раздел проверяется сам).
 EXPERT_KEYS = {"details.ratio_hint", "details.advanced_hint", "details.hash",
                "details.trackers", "settings.dht", "settings.dht_hint"}
-MAIN_PREFIXES = ("state.", "status.", "size.", "error.", "relocate.", "action.", "menu.",
-                 "priority.", "filter.", "sidebar.", "main.", "magnet.", "sort.", "empty.",
-                 "connection.", "limit.", "space.", "details.")
+EXPERT_PREFIXES = ("tracker.",)
+# Языки латиницей: в них запрещены и английские слова (заимствования «Peers», «DHT», «ratio»).
+LATIN_SCRIPT = {"en", "es", "pt", "fr", "de", "tr", "uz"}
+
+
+def _one(n: int) -> int:
+    return 0
+
+
+# Правило форм по числу (общие ограничения плана): эталон для `plural_index` каждого языка.
+PLURAL_RULES = {
+    **dict.fromkeys(("ru", "uk"), plurals.slavic),  # 1 / 2–4 / 5+ (исключения 11–14)
+    **dict.fromkeys(("en", "es", "pt", "de"), lambda n: 0 if n == 1 else 1),  # 1 / иначе
+    "fr": lambda n: 0 if n in (0, 1) else 1,  # 0 и 1 / иначе
+    **dict.fromkeys(("tr", "uz", "zh", "ja"), _one),  # одна форма
+}
 
 
 def _cat(code: str):
@@ -54,6 +68,12 @@ def _fields(template: str) -> set[str]:
 def _literal(template: str) -> str:
     """Текст шаблона без подстановок: имена вроде «{ratio}» — не слова интерфейса."""
     return "".join(text for text, _, _, _ in string.Formatter().parse(template))
+
+
+def _specs(template: str) -> set[tuple[str, str]]:
+    """Подстановки с форматом: «{m}{s:02d}» → {("m", ""), ("s", "02d")}."""
+    return {(name, spec) for _, name, spec, _ in string.Formatter().parse(template)
+            if name is not None}
 
 
 def _all_strings(cat) -> list[str]:
@@ -121,6 +141,17 @@ def test_plural_forms_fit_plural_index(code):
         assert all("n" in _fields(f) for f in forms), key
 
 
+def test_plural_rules_cover_all_languages():
+    assert set(PLURAL_RULES) == set(i18n.LANGUAGES)
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_plural_rule_of_language(code):
+    """`plural_index` языка — по правилу из общих ограничений плана."""
+    rule, got = PLURAL_RULES[code], _cat(code).plural_index
+    assert [got(n) for n in range(201)] == [rule(n) for n in range(201)]
+
+
 @pytest.mark.parametrize("code", CODES)
 def test_no_empty_strings(code):
     cat = _cat(code)
@@ -148,6 +179,8 @@ def test_no_latin_except_allowed(code):
 def test_numbers_match_spec_table(code):
     num = _cat(code).NUMBERS
     assert set(num) == {"decimal", "units", "speed", "bits", "percent", "eta"}
+    # Проценты и время новый словарь обязан записать в общую таблицу (`numbers_table`).
+    assert code in numbers_table.PERCENT and code in numbers_table.ETA
     want = numbers_table.expected(code)
     assert {k: num[k] for k in want} == want
     assert len(num["units"]) == 6
@@ -156,6 +189,8 @@ def test_numbers_match_spec_table(code):
     eta = num["eta"]
     assert {k: _fields(v) for k, v in eta.items()} == {
         "s": {"s"}, "ms": {"m", "s"}, "hms": {"h", "m", "s"}, "dh": {"d", "h"}}
+    ru_eta = _cat("ru").NUMBERS["eta"]
+    assert {k: _specs(v) for k, v in eta.items()} == {k: _specs(v) for k, v in ru_eta.items()}
     assert eta["hms"].format(h=2, m=41, s=5) and eta["dh"].format(d=3, h=4)
     assert N in num["bits"]
 
@@ -177,21 +212,32 @@ def _views():
                                              "waiting_for": waiting, "progress": progress})
 
 
+def _jargon(text: str, words: tuple[str, ...]) -> list[str]:
+    """Запрещённые слова, с которых начинается какое-нибудь слово `text` (как в `wording`)."""
+    folded = text.casefold()
+    return [w for w, rx in wording._forbidden_patterns(words) if rx.search(folded)]
+
+
 @pytest.mark.parametrize("code", CODES)
 def test_main_texts_have_no_forbidden_words(code, lang):
-    """Главный экран (состояния, фильтры, строка состояния, меню торрента, строка карточки во
-    всех состояниях) и простые окна — без жаргона этого языка (`FORBIDDEN`)."""
+    """Все тексты, кроме «опытных», — без жаргона этого языка (`FORBIDDEN`), а в языках
+    латиницей — и без английского. Сюда входят главный экран (состояния, фильтры, строка
+    состояния, меню торрента, строка карточки во всех состояниях) и все окна."""
     lang(code)
     cat = _cat(code)
     assert cat.FORBIDDEN and all(w == w.casefold() for w in cat.FORBIDDEN)
     assert i18n.forbidden() == tuple(cat.FORBIDDEN)
-    texts = [_literal(v) for k, v in cat.TEXTS.items()
-             if k.startswith(MAIN_PREFIXES) and k not in EXPERT_KEYS]
-    texts += [_literal(f) for f in cat.PLURALS["people.count"]]
-    texts += [wording.status_line(v, stalled) for v in _views() for stalled in (False, True)]
-    texts += [wording.size_line(v) for v in _views()]
-    texts += [_literal(s) for s in wording.settings_texts()]
-    assert {t: wording.forbidden_words(t) for t in texts if wording.forbidden_words(t)} == {}
+    words = tuple(dict.fromkeys([*cat.FORBIDDEN,
+                                 *(_cat("en").FORBIDDEN if code in LATIN_SCRIPT else ())]))
+    texts = {k: _literal(v) for k, v in cat.TEXTS.items()
+             if k not in EXPERT_KEYS and not k.startswith(EXPERT_PREFIXES)}
+    texts |= {f"{k}[{i}]": _literal(f) for k, forms in cat.PLURALS.items()
+              for i, f in enumerate(forms)}
+    for i, v in enumerate(_views()):
+        texts[f"size_line {i}"] = wording.size_line(v)
+        for stalled in (False, True):
+            texts[f"status_line {i} {stalled}"] = wording.status_line(v, stalled)
+    assert {k: _jargon(t, words) for k, t in texts.items() if _jargon(t, words)} == {}
 
 
 @pytest.mark.parametrize("code", CODES)
@@ -215,7 +261,7 @@ def test_english_basics(lang):
     assert i18n.t("status.searching") == "Looking for people to download from…"
     assert i18n.t("status.stalled") == "Waiting for people…"
     assert i18n.t("status.queued_after", name="Film") == "Will continue after “Film”"
-    assert i18n.t("status.queued") == "Starts when others finish"
+    assert i18n.t("status.queued") == "Will start when others finish"
     assert wording.ratio_text(0.1234) == "Uploaded: 0.12× of downloaded"
     assert wording.remaining(623) == f"10{N}min 23{N}s left"
     assert wording.files_summary(10, 1) == f"10{N}B (1 file)"

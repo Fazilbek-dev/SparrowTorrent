@@ -45,9 +45,9 @@ TEXTS: dict[str, str] = {
     "status.seeding": "Sharing with others",
     "status.paused": "Paused by you",
     # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
-    "status.queued_done": "Will start sharing when there's room",
+    "status.queued_done": "Will start sharing when its turn comes",
     "status.queued_after": "Will continue after “{name}”",
-    "status.queued": "Starts when others finish",
+    "status.queued": "Will start when others finish",
     "size.of": "{done} of {total}",
     "status.remaining": "{eta} left",
 
@@ -89,9 +89,9 @@ TEXTS: dict[str, str] = {
     "priority.skip": "Don't download",
     # Приоритет папки, у файлов которой приоритеты разные.
     "priority.mixed": "Mixed",
-    "priority.hint.high": "High — starts right away, the others wait",
+    "priority.hint.high": "High — starts right away; the others wait",
     "priority.hint.normal": "Normal — waits its turn",
-    "priority.hint.low": "Low — starts when there's room",
+    "priority.hint.low": "Low — starts when another one finishes",
 
     # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
     "filter.all": "All",
@@ -99,7 +99,7 @@ TEXTS: dict[str, str] = {
     "filter.seeding": "Sharing",
     "filter.paused": "Paused",
     "filter.queued": "Queued",
-    "filter.error": "With errors",
+    "filter.error": "Errors",
     "sidebar.title": "Torrents",
     "sidebar.speed_now": "Speed now",
     "sidebar.speed_in": "down",
@@ -149,10 +149,10 @@ TEXTS: dict[str, str] = {
     "limit.tip": "Click to change the limit",
     "limit.none": "No limit",
     "limit.current": "(limit {speed})",
-    # «Free on D: 412 GB»; без буквы диска — «Free on disk: 412 GB».
-    "space.free_drive": "Free on {drive} {size}",
-    "space.free_place": "Free on {place}: {size}",
-    "space.disk": "disk",
+    # «412 GB free on D:»; без буквы диска — «412 GB free on the disk».
+    "space.free_drive": "{size} free on {drive}",
+    "space.free_place": "{size} free on {place}",
+    "space.disk": "the disk",
     "space.enough": "{free} — enough",
     "space.short": "Not enough space: {size} more needed",
 
@@ -197,7 +197,7 @@ TEXTS: dict[str, str] = {
     "add.subfolder_named": "Put in a separate folder “{name}”",
     "add.subfolder_hint": "If off, the files go straight into the chosen folder",
     "add.select_all": "Select all",
-    "add.clear_all": "Clear all",
+    "add.clear_all": "Deselect all",
     "add.start": "Start right away",
     "add.first": "Download first",
     "add.button": "Add",
@@ -229,7 +229,8 @@ TEXTS: dict[str, str] = {
     "settings.max_down": "Download at once",
     "settings.max_seed": "Share at once",
     "settings.max_total": "Active in total",
-    "settings.queue_hint": "The rest wait as “Queued” and start by themselves when there's room",
+    "settings.queue_hint": ("The rest wait as “Queued” and start by themselves when another "
+                            "one finishes"),
     # «Внешний вид».
     "theme.dark": "Dark",
     "theme.light": "Light",
@@ -270,7 +271,7 @@ TEXTS: dict[str, str] = {
     "assoc.file_type": "Torrent file ({app})",
 
     # Удаление торрентов.
-    "remove.checkbox": "Also delete the downloaded files (to the Recycle Bin)",
+    "remove.checkbox": "Also delete the downloaded files (move them to the Recycle Bin)",
     "remove.no_bin": "This drive has no Recycle Bin, so the files will be deleted for good. "
                      "Delete?",
     "remove.button": "Remove",

@@ -81,12 +81,13 @@ def _stub(code, of="{done} of {total}"):
     return mod
 
 
-_STUBS = {code: _stub(code) for code in ("en", "fr", "de", "tr", "uk", "ja")}
+# Английский — настоящий словарь (`en.py`), заглушки — для остальных языков.
+_STUBS = {code: _stub(code) for code in ("fr", "de", "tr", "uk", "ja")}
 
 
 @pytest.fixture
 def catalogs(monkeypatch):
-    """Подставляет тестовые словари en/fr/de/ja/tr/uk и возвращает язык в «ru» после теста."""
+    """Подставляет тестовые словари fr/de/ja/tr/uk и возвращает язык в «ru» после теста."""
     for code, mod in _STUBS.items():
         monkeypatch.setitem(i18n._loaded, code, mod)
     yield

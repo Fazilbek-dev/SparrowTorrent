@@ -12,3 +12,4 @@ version = {attr = "torrentclient.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"]
