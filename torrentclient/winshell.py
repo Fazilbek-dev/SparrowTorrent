@@ -1,5 +1,6 @@
 """Windows: удаление в Корзину и пользовательские ассоциации (HKCU)."""
 import ctypes
+import functools
 import os
 import sys
 import winreg
@@ -290,19 +291,24 @@ _DWMWA_BORDER_COLOR = 34
 _DWMWCP_ROUND = 2
 
 
+@functools.cache
+def _dwm_set_window_attribute():
+    """DwmSetWindowAttribute из dwmapi; загружается один раз (окна показываются часто)."""
+    func = ctypes.WinDLL("dwmapi").DwmSetWindowAttribute
+    func.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    func.restype = ctypes.c_long
+    return func
+
+
 def _dwm_set(hwnd: int, attribute: int, value: int) -> bool:
     """DwmSetWindowAttribute с 4-байтовым значением. Ошибки (нет окна, старая Windows, нет
     dwmapi) игнорируются: оформление окна не стоит падения программы."""
     if not hwnd:
         return False
     try:
-        dwm = ctypes.WinDLL("dwmapi")
-        dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p,
-                                              wintypes.DWORD]
-        dwm.DwmSetWindowAttribute.restype = ctypes.c_long
         data = wintypes.DWORD(value)
-        return dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(data),
-                                         ctypes.sizeof(data)) == 0
+        return _dwm_set_window_attribute()(hwnd, attribute, ctypes.byref(data),
+                                           ctypes.sizeof(data)) == 0
     except (OSError, AttributeError, ctypes.ArgumentError):
         return False
 

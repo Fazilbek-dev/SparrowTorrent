@@ -2,7 +2,7 @@ from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
@@ -14,39 +14,15 @@ from torrentclient.ui.theme import (
     DARK,
     LIGHT,
     ThemeManager,
+    accent_fill,
+    accent_ink,
+    accent_text,
     contrast,
     on_color,
     palette_for,
     stylesheet,
     theme_manager,
 )
-
-
-@pytest.fixture
-def clean_app(qapp):
-    """Тема меняет QApplication на весь прогон: после теста всё возвращается как было."""
-    style = qapp.style().name()
-    sheet, palette, font = qapp.styleSheet(), QPalette(qapp.palette()), QFont(qapp.font())
-    managers: list[ThemeManager] = []
-    real_init = ThemeManager.__init__
-
-    def tracking_init(self, app):
-        real_init(self, app)
-        managers.append(self)
-
-    ThemeManager.__init__ = tracking_init
-    try:
-        yield qapp
-    finally:
-        ThemeManager.__init__ = real_init
-        for m in managers:
-            m.dispose()
-        qapp.styleHints().unsetColorScheme()
-        qapp.setStyleSheet(sheet)
-        if style:
-            qapp.setStyle(style)
-        qapp.setPalette(palette)
-        qapp.setFont(font)
 
 
 def test_palettes_match_mockup():
@@ -80,12 +56,47 @@ def test_all_accents_defined():
     assert ACCENTS["teal"] == ("#2fb8b0", "#168e88")
 
 
-def test_text_on_accent_is_readable():
+def _all_palettes():
     for name in ACCENTS:
         for dark in (True, False):
-            p = palette_for(Settings(theme="dark" if dark else "light", accent=name), dark)
-            assert contrast(on_color(p.accent), p.accent) >= 3.0, (name, dark)
+            yield name, palette_for(Settings(theme="dark" if dark else "light", accent=name), dark)
+
+
+def test_text_on_accent_is_readable():
+    # WCAG AA: текст на заливке акцента — не ниже 4,5:1 в любом состоянии кнопки.
+    for name, p in _all_palettes():
+        ink = accent_ink(p)
+        for state in ("normal", "hover", "pressed"):
+            assert contrast(ink, accent_fill(p, state)) >= 4.5, (name, p.dark, state)
+        assert accent_fill(p, "hover") != accent_fill(p, "normal") != accent_fill(p, "pressed")
     assert on_color(DARK.accent) == "#082624"  # как в макете
+    assert accent_fill(DARK) == DARK.accent  # бирюзовый в тёмной теме и так читается
+
+
+def test_hover_and_pressed_move_away_from_ink():
+    for name, p in _all_palettes():
+        ink = accent_ink(p)
+        normal, hover, pressed = (contrast(ink, accent_fill(p, s)) for s in ("normal", "hover", "pressed"))
+        assert normal <= hover <= pressed, (name, p.dark)
+
+
+def test_accent_as_text_is_readable():
+    for name, p in _all_palettes():
+        color = accent_text(p)
+        for bg in (p.bg, p.surface, p.surface2, p.surface3):
+            assert contrast(color, bg) >= 4.5, (name, p.dark, bg)
+
+
+def test_stylesheet_uses_readable_accent_colors():
+    p = palette_for(Settings(theme="light", accent="orange"), system_dark=False)
+    qss = stylesheet(p, large_text=False)
+    assert f"color: {accent_ink(p)}" in qss and accent_fill(p) in qss
+    assert f"color: {accent_text(p)}" in qss
+    # Выбранный фильтр боковой панели — 8 % акцента, как #2fb8b014 в макете.
+    assert f"QToolButton:checked {{ background: {theme.rgba(p.accent, 0.08)};" in qss
+    pal = theme.qpalette(p)
+    assert contrast(pal.color(QPalette.ColorRole.HighlightedText).name(),
+                    pal.color(QPalette.ColorRole.Highlight).name()) >= 4.5
 
 
 def test_stylesheet_covers_widgets():
@@ -196,3 +207,32 @@ def test_pixmap_is_cached(qapp):
     assert icons.pixmap("gear", "#123456", 16, 2.0).cacheKey() == \
         icons.pixmap("gear", "#123456", 16, 2.0).cacheKey()
     assert icons.pixmap("gear", "#123456", 16, 2.0).width() == 32
+
+
+def test_new_manager_replaces_previous(clean_app):
+    first = ThemeManager(clean_app)
+    first.apply(Settings())
+    second = ThemeManager(clean_app)
+    assert theme_manager() is second
+    assert first._disposed and not first._applied
+    first.dispose()  # повторно — без ошибок
+
+
+def test_assets_fall_back_when_temp_is_unwritable(tmp_path, monkeypatch):
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x")
+    monkeypatch.setattr(theme.tempfile, "gettempdir", lambda: str(blocker))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    qss = stylesheet(LIGHT, large_text=False)
+    assert (tmp_path / "local" / "TorrentClient" / "theme").is_dir()
+    assert (tmp_path / "local" / "TorrentClient" / "theme").as_posix() in qss
+
+
+def test_assets_skipped_when_nowhere_writable(tmp_path, monkeypatch):
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x")
+    monkeypatch.setattr(theme.tempfile, "gettempdir", lambda: str(blocker))
+    monkeypatch.setenv("LOCALAPPDATA", str(blocker))
+    qss = stylesheet(DARK, large_text=False)  # без исключения
+    assert 'url("")' not in qss and "url(" not in qss
+    assert "QComboBox::drop-down" in qss

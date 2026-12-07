@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -17,7 +19,7 @@ from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
-from torrentclient import winshell
+from torrentclient import INTERNAL_NAME, winshell
 from torrentclient.settings import Settings
 from torrentclient.ui import icons
 
@@ -68,6 +70,12 @@ ON_DARK = "#ffffff"
 FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI"]
 BASE_PX = 13
 LARGE_PX = 15
+# WCAG AA для обычного текста.
+AA_TEXT = 4.5
+# Насколько наведение и нажатие сдвигают заливку главной кнопки — всегда в сторону большего
+# контраста с текстом.
+_HOVER_STEP = 0.14
+_PRESSED_STEP = 0.28
 
 
 # --- Цвета ---
@@ -110,6 +118,40 @@ def on_color(background: str) -> str:
     return ON_LIGHT if contrast(ON_LIGHT, background) >= contrast(ON_DARK, background) else ON_DARK
 
 
+def _step_until(color: str, toward: str, ok) -> str:
+    """Первый цвет на пути от `color` к `toward` (шагом 2 %), для которого `ok(цвет)` истинно."""
+    for i in range(51):
+        c = mix(color, toward, i / 50)
+        if ok(c):
+            return c
+    return toward
+
+
+def accent_ink(p: Palette) -> str:
+    """Цвет текста и значков на заливке акцента (главная кнопка, выделенный текст)."""
+    return on_color(p.accent)
+
+
+def accent_fill(p: Palette, state: str = "normal") -> str:
+    """Заливка под текстом цвета `accent_ink`: акцент, при нужде затемнённый (под белым текстом)
+    или осветлённый (под тёмным) до контраста AA. Наведение и нажатие сдвигают её дальше в ту
+    же сторону, так что контраст только растёт. `state`: normal, hover, pressed."""
+    ink = accent_ink(p)
+    toward = "#ffffff" if ink == ON_LIGHT else "#000000"
+    base = _step_until(p.accent, toward, lambda c: contrast(ink, c) >= AA_TEXT)
+    shift = {"normal": 0.0, "hover": _HOVER_STEP, "pressed": _PRESSED_STEP}[state]
+    return mix(base, toward, shift)
+
+
+def accent_text(p: Palette) -> str:
+    """Акцентный цвет для текста на фоне и поверхностях (ссылки, выбранный фильтр): accent2,
+    при нужде сдвинутый до контраста AA со всеми поверхностями."""
+    backgrounds = (p.bg, p.surface, p.surface2, p.surface3, mix(p.surface2, p.accent, 0.08))
+    toward = "#ffffff" if p.dark else "#000000"
+    return _step_until(p.accent2, toward,
+                       lambda c: min(contrast(c, b) for b in backgrounds) >= AA_TEXT)
+
+
 def palette_for(settings: Settings, system_dark: bool) -> Palette:
     """Палитра по настройкам; `system_dark` нужен для темы «Как в Windows»."""
     dark = settings.theme == "dark" or (settings.theme == "system" and system_dark)
@@ -132,8 +174,8 @@ def qpalette(p: Palette) -> QPalette:
         R.Text: p.text, R.Button: p.surface2, R.ButtonText: p.text, R.BrightText: "#ffffff",
         R.Light: p.surface3, R.Midlight: mix(p.surface3, p.line, 0.5), R.Mid: p.line,
         R.Dark: mix(p.line, p.bg, 0.5), R.Shadow: "#000000",
-        R.Highlight: p.accent, R.HighlightedText: on_color(p.accent),
-        R.Link: p.accent2, R.LinkVisited: p.accent2, R.Accent: p.accent,
+        R.Highlight: accent_fill(p), R.HighlightedText: accent_ink(p),
+        R.Link: accent_text(p), R.LinkVisited: accent_text(p), R.Accent: p.accent,
     }
     for role, color in roles.items():
         pal.setColor(role, QColor(color))
@@ -153,21 +195,33 @@ def app_font(large_text: bool) -> QFont:
 
 # --- Картинки для QSS (стрелки, галочки) ---
 
-def _assets_dir() -> Path:
-    return Path(tempfile.gettempdir()) / "TorrentClient-theme"
+def _assets_dirs() -> list[Path]:
+    dirs = [Path(tempfile.gettempdir()) / f"{INTERNAL_NAME}-theme"]
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        dirs.append(Path(local) / INTERNAL_NAME / "theme")
+    return dirs
 
 
 def _asset(svg: str) -> str:
-    """Путь к файлу с этим SVG (для `url()` в QSS). Файлы называются по содержимому, поэтому
-    создаются один раз."""
-    folder = _assets_dir()
-    path = folder / (hashlib.sha1(svg.encode("utf-8")).hexdigest()[:16] + ".svg")
-    if not path.exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(svg, encoding="utf-8")
-        tmp.replace(path)
-    return path.as_posix()
+    """Путь к файлу с этим SVG (для `url()` в QSS) или "", если записать его некуда (тогда QSS
+    обходится без картинки). Файлы называются по содержимому, поэтому создаются один раз."""
+    name = hashlib.sha1(svg.encode("utf-8")).hexdigest()[:16] + ".svg"
+    for folder in _assets_dirs():
+        path = folder / name
+        try:
+            if not path.exists():
+                folder.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(svg, encoding="utf-8")
+                tmp.replace(path)
+            return path.as_posix()
+        except OSError:
+            continue
+    return ""
+
+
+_NO_IMAGE = re.compile(r'\s*image:\s*url\(""\);')
 
 
 def _icon_asset(name: str, color: str, rotate: int = 0) -> str:
@@ -208,7 +262,7 @@ QLabel[role="hint"] { color: $muted; font-size: ${fs11}px; }
 QLabel[role="good"] { color: $good; }
 QLabel[role="warn"] { color: $warn; }
 QLabel[role="bad"] { color: $bad; }
-QLabel[role="link"] { color: $accent2; }
+QLabel[role="link"] { color: $accent_text; }
 
 /* ---------- Поверхности ---------- */
 QFrame[role="card"] { background: $surface; border: 1px solid $line; border-radius: 9px; }
@@ -231,16 +285,16 @@ QPushButton {
 }
 QPushButton:hover { background: $surface3; }
 QPushButton:pressed { background: $pressed; }
-QPushButton:checked { background: $sel; border-color: $accent; color: $accent2; }
+QPushButton:checked { background: $sel; border-color: $accent; color: $accent_text; }
 QPushButton:disabled { background: $surface; color: $faint; border-color: $line_soft; }
 QPushButton:default { border-color: $accent; }
 QPushButton:flat { background: transparent; border-color: transparent; }
 QPushButton:flat:hover { background: $surface3; }
 QPushButton[primary="true"] {
-    background: $accent; border-color: $accent; color: $on_accent; font-weight: 600;
+    background: $fill; border-color: $fill; color: $on_accent; font-weight: 600;
 }
-QPushButton[primary="true"]:hover { background: $primary_hover; border-color: $primary_hover; color: $on_primary_hover; }
-QPushButton[primary="true"]:pressed { background: $primary_pressed; border-color: $primary_pressed; color: $on_primary_pressed; }
+QPushButton[primary="true"]:hover { background: $fill_hover; border-color: $fill_hover; }
+QPushButton[primary="true"]:pressed { background: $fill_pressed; border-color: $fill_pressed; }
 QPushButton[primary="true"]:disabled { background: $primary_disabled; border-color: transparent; color: $on_primary_disabled; }
 QPushButton[compact="true"] { padding: 3px 9px; min-height: 18px; font-size: ${fs12}px; border-radius: 6px; }
 QPushButton::menu-indicator {
@@ -254,7 +308,7 @@ QToolButton {
 }
 QToolButton:hover { background: $surface3; color: $text; }
 QToolButton:pressed { background: $pressed; color: $text; }
-QToolButton:checked { background: $sel; color: $accent2; }
+QToolButton:checked { background: $sel_soft; color: $accent_text; }
 QToolButton:disabled { color: $faint; background: transparent; }
 QToolButton[popupMode="1"] { padding-right: 18px; }
 QToolButton::menu-button { border: none; width: 16px; }
@@ -274,11 +328,11 @@ QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; button-layout: 0; }
 QLineEdit, QAbstractSpinBox, QComboBox {
     background: $surface2; color: $text; border: 1px solid $line; border-radius: 7px;
     padding: 6px 9px; min-height: 20px;
-    selection-background-color: $accent; selection-color: $on_accent;
+    selection-background-color: $fill; selection-color: $on_accent;
 }
 QPlainTextEdit, QTextEdit {
     background: $surface2; color: $text; border: 1px solid $line; border-radius: 7px; padding: 4px;
-    selection-background-color: $accent; selection-color: $on_accent;
+    selection-background-color: $fill; selection-color: $on_accent;
 }
 QLineEdit:hover, QAbstractSpinBox:hover, QComboBox:hover, QPlainTextEdit:hover, QTextEdit:hover {
     border-color: $line_hover;
@@ -452,13 +506,14 @@ QGroupBox::title {
     color: $muted; font-weight: 600;
 }
 
+QSlider:horizontal { min-height: 22px; }
 QSlider::groove:horizontal { height: 4px; background: $surface3; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: $accent; border-radius: 2px; }
 QSlider::handle:horizontal {
-    width: 14px; height: 14px; margin: -6px 0; border-radius: 8px; background: $accent;
+    width: 14px; height: 14px; margin: -7px 0; border-radius: 9px; background: $accent;
     border: 2px solid $surface;
 }
-QSlider::handle:horizontal:hover { background: $primary_hover; }
+QSlider::handle:horizontal:hover { background: $fill_hover; }
 """)
 
 
@@ -467,19 +522,17 @@ def stylesheet(p: Palette, large_text: bool) -> str:
     шкала заголовков 11–25 px растёт вместе с ним."""
     base = LARGE_PX if large_text else BASE_PX
     sizes = {f"fs{px}": str(round(px * base / BASE_PX)) for px in (11, 12, 13, 14, 17, 18, 25)}
-    primary_hover = p.accent2 if p.dark else mix(p.accent, "#ffffff", 0.12)
-    primary_pressed = mix(p.accent, p.surface, 0.25)
     primary_disabled = mix(p.accent, p.surface, 0.6)
     values = {
         **{name: getattr(p, name) for name in (
             "bg", "surface", "surface2", "surface3", "line", "text", "muted", "faint", "accent",
             "accent2", "good", "warn", "bad", "queue")},
         **sizes,
-        "on_accent": on_color(p.accent),
-        "primary_hover": primary_hover,
-        "on_primary_hover": on_color(primary_hover),
-        "primary_pressed": primary_pressed,
-        "on_primary_pressed": on_color(primary_pressed),
+        "on_accent": accent_ink(p),
+        "fill": accent_fill(p),
+        "fill_hover": accent_fill(p, "hover"),
+        "fill_pressed": accent_fill(p, "pressed"),
+        "accent_text": accent_text(p),
         "primary_disabled": primary_disabled,
         "on_primary_disabled": mix(on_color(primary_disabled), primary_disabled, 0.35),
         "pressed": mix(p.surface3, p.line, 0.5),
@@ -488,6 +541,7 @@ def stylesheet(p: Palette, large_text: bool) -> str:
         "indicator_border": mix(p.line, p.muted, 0.45),
         "hover": rgba(p.text, 0.05),
         "sel": rgba(p.accent, 0.16),
+        "sel_soft": rgba(p.accent, 0.08),
         "sel_inactive": rgba(p.accent, 0.09),
         "scroll": mix(p.line, p.surface, 0.1) if p.dark else p.line,
         "scroll_hover": p.faint,
@@ -502,7 +556,7 @@ def stylesheet(p: Palette, large_text: bool) -> str:
         "dot_on_accent": _dot_asset(on_color(p.accent)),
         "dot_accent": _dot_asset(p.accent),
     }
-    return _QSS.substitute(values)
+    return _NO_IMAGE.sub("", _QSS.substitute(values))
 
 
 # --- Применение ---
@@ -521,12 +575,18 @@ class ThemeManager(QObject):
     def __init__(self, app: QApplication) -> None:
         super().__init__(app)
         global _current
+        previous = _current if _current is not None and _current._app is app else None
         self._app = app
         self._settings = Settings()
         self._palette = palette_for(self._settings, self._system_dark())
         self._applied = False
         self._applying = False
-        self._forced_scheme = False
+        self._disposed = False
+        # Закрепление цветовой схемы переходит от прежнего менеджера: иначе «Как в Windows»
+        # его не снимет.
+        self._forced_scheme = previous._forced_scheme if previous else False
+        if previous:
+            previous.dispose()
         app.styleHints().colorSchemeChanged.connect(self._on_color_scheme)
         _current = self
 
@@ -555,8 +615,13 @@ class ThemeManager(QObject):
         self.changed.emit()
 
     def dispose(self) -> None:
-        """Отключает менеджер от приложения (нужно тестам)."""
+        """Отключает менеджер от приложения; новый ThemeManager делает это с прежним сам.
+        Повторный вызов ничего не делает."""
         global _current
+        if self._disposed:
+            return
+        self._disposed = True
+        self._applied = False
         self._app.removeEventFilter(self)
         try:
             self._app.styleHints().colorSchemeChanged.disconnect(self._on_color_scheme)
@@ -564,6 +629,7 @@ class ThemeManager(QObject):
             pass
         if _current is self:
             _current = None
+        self.deleteLater()
 
     # Явная тема закрепляется и для Qt: тогда Qt сам не перекрасит заголовки окон, когда
     # Windows сменит тему. «Как в Windows» снимает закрепление.

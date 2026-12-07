@@ -105,3 +105,35 @@ def wait_until(pred, *engines, timeout=30, events=None):
         if time.monotonic() > deadline:
             raise AssertionError(f"условие не выполнено за {timeout} с; события: {events}")
         time.sleep(0.05)
+
+
+@pytest.fixture
+def clean_app(qapp):
+    """QApplication, к которому можно применять тему: после теста стиль, QSS, палитра, шрифт и
+    цветовая схема возвращаются, а все созданные ThemeManager отключаются."""
+    from PySide6.QtGui import QFont, QPalette
+
+    from torrentclient.ui import theme
+
+    style = qapp.style().name()
+    sheet, palette, font = qapp.styleSheet(), QPalette(qapp.palette()), QFont(qapp.font())
+    managers: list = []
+    real_init = theme.ThemeManager.__init__
+
+    def tracking_init(self, app):
+        real_init(self, app)
+        managers.append(self)
+
+    theme.ThemeManager.__init__ = tracking_init
+    try:
+        yield qapp
+    finally:
+        theme.ThemeManager.__init__ = real_init
+        for m in managers:
+            m.dispose()
+        qapp.styleHints().unsetColorScheme()
+        qapp.setStyleSheet(sheet)
+        if style:
+            qapp.setStyle(style)
+        qapp.setPalette(palette)
+        qapp.setFont(font)
