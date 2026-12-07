@@ -258,6 +258,18 @@ def test_every_icon_renders(qapp, name):
     assert sum(QColor.fromRgba(img.pixel(x, y)).alpha() > 0 for x in range(24) for y in range(24)) > 10
 
 
+def test_gear_icon_is_symmetric(qapp):
+    """Шестерёнка симметрична: отступы до зубцов слева и справа, сверху и снизу одинаковые
+    (раньше зубцы были на 0,7 выше оси, и значок выглядел кривым)."""
+    size = 96
+    img = icons.pixmap("gear", "#ffffff", size, 1.0).toImage()
+    ink = [(x, y) for x in range(size) for y in range(size)
+           if QColor.fromRgba(img.pixel(x, y)).alpha() > 128]
+    xs, ys = [x for x, _ in ink], [y for _, y in ink]
+    assert abs(min(xs) - (size - 1 - max(xs))) <= 1
+    assert abs(min(ys) - (size - 1 - max(ys))) <= 1
+
+
 def test_pixmap_is_cached(qapp):
     assert icons.pixmap("gear", "#123456", 16, 2.0).cacheKey() == \
         icons.pixmap("gear", "#123456", 16, 2.0).cacheKey()

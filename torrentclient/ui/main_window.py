@@ -512,6 +512,10 @@ class MainWindow(QMainWindow):
             button.setIconSize(QSize(side, side))
         height = self.magnet_button.sizeHint().height()
         self.gear_button.setFixedSize(height, height)
+        # Значок по центру квадратной кнопки встаёт ровно, только если их размеры одной
+        # чётности: иначе остаётся лишний пиксель, и значок съезжает влево и вверх.
+        gear_side = side + (height - side) % 2
+        self.gear_button.setIconSize(QSize(gear_side, gear_side))
         self.search_edit.setMinimumWidth(round(SearchEdit.MIN_WIDTH * k))
         self._apply_icons()
 

@@ -1432,3 +1432,22 @@ def test_toolbar_buttons_become_icons_when_narrow(qtbot, window):
 
 def test_search_has_clear_button(window):
     assert window.search_edit.isClearButtonEnabled()
+
+
+@pytest.mark.parametrize("large", [False, True])
+def test_gear_icon_is_centred(qtbot, clean_app, engine, tmp_path, large):
+    """Значок шестерёнки ровно по центру квадратной кнопки: отступы слева и справа, сверху и
+    снизу одинаковые (нечётный значок в чётной кнопке съезжал на пиксель влево и вверх)."""
+    from torrentclient.ui.theme import ThemeManager
+
+    settings = Settings(download_dir=str(tmp_path / "Загрузки"), large_text=large)
+    theme = ThemeManager(QApplication.instance())
+    theme.apply(settings)
+    w = MainWindow(engine, Storage(tmp_path / "data"), settings, theme=theme)
+    qtbot.addWidget(w)
+    w.timer.stop()
+    b = w.gear_button
+    r = b.icon_rect()
+    assert b.width() == b.height()
+    assert r.left() == b.width() - 1 - r.right()
+    assert r.top() == b.height() - 1 - r.bottom()
