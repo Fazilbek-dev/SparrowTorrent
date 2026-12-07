@@ -115,14 +115,23 @@ def test_magnet_single_file_subfolder_applied_on_metadata(make_engine, tmp_path)
     assert [_slash(f.path) for f in leech.files(tid)] == ["Movie.2001/Movie.2001.mkv"]
 
 
-def test_magnet_subfolder_applied_after_restart(make_engine, tmp_path, payload):
-    dl = tmp_path / "dl"
+def _magnet_without_metadata(make_engine, tmp_path, payload, dl):
+    """Magnet-ссылка с выключенной отдельной папкой добавлена, сведений нет, программа закрыта."""
     first = make_engine("leech")
     tid = first.add_magnet(_magnet(payload.torrent), str(dl), subfolder=False)
     assert first.files(tid) == []  # сведений ещё нет
     first.shutdown()
+    return tid
+
+
+def test_magnet_subfolder_applied_after_restart(make_engine, tmp_path, payload):
+    dl = tmp_path / "dl"
+    tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
     assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
                                                            "subfolder_applied": False}
+    # Корневая папка торрента, будто в неё успели записаться куски до переименования.
+    old = dl / "Сериал S01"
+    (old / "пустая").mkdir(parents=True)
 
     seed = make_engine("seed")
     seed.add_torrent_file(payload.torrent, str(payload.parent))
@@ -131,13 +140,51 @@ def test_magnet_subfolder_applied_after_restart(make_engine, tmp_path, payload):
     assert MetadataReceived(tid) in events
     assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
     assert [f.path for f in leech.files(tid)] == ["серия 1.bin", "серия 2.bin"]
-    # Кусок мог быть записан до переименования; тогда в старой папке остаётся пустая папка.
-    old = dl / "Сериал S01"
-    assert not old.exists() or not any(old.rglob("*"))
+    # После переименования всех файлов пустая прежняя корневая папка убрана.
+    wait_until(lambda: not old.exists(), leech)
     assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
                                                            "subfolder_applied": True}
-    leech.remove([tid])
+
+    # Перезапуск со сведениями: правило уже применено и больше не применяется.
+    leech.shutdown()
+    again = make_engine("leech")
+    assert again._renaming == {}  # rename_file не вызывался
+    assert [f.path for f in again.files(tid)] == ["серия 1.bin", "серия 2.bin"]
+    assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
+                                                           "subfolder_applied": True}
+    again.remove([tid])
     assert tid not in Storage(tmp_path / "leech").load_meta()
+
+
+def test_former_root_with_foreign_file_is_kept(make_engine, tmp_path, payload):
+    dl = tmp_path / "dl"
+    tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
+    old = dl / "Сериал S01"
+    old.mkdir(parents=True)
+    (old / "чужой.txt").write_text("x")
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    leech = make_engine("leech")
+    _download(seed, leech, tid)
+    wait_until(lambda: leech._renaming == {}, leech)
+    assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
+    assert (old / "чужой.txt").read_text() == "x"
+
+
+def test_subfolder_reapplied_when_metadata_was_not_saved(make_engine, tmp_path, payload):
+    # Выбор отмечен применённым, но сведения не попали в данные возобновления (программа
+    # закрылась сразу после их прихода): при новом приходе сведений правило применяется снова.
+    dl = tmp_path / "dl"
+    tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
+    Storage(tmp_path / "leech").save_meta({tid: {"subfolder": False, "subfolder_applied": True}})
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    leech = make_engine("leech")
+    assert Storage(tmp_path / "leech").load_meta()[tid]["subfolder_applied"] is False
+    _download(seed, leech, tid)
+    assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
+    assert [f.path for f in leech.files(tid)] == ["серия 1.bin", "серия 2.bin"]
+    assert Storage(tmp_path / "leech").load_meta()[tid]["subfolder_applied"] is True
 
 
 def test_renames_survive_restart(make_engine, tmp_path, payload):

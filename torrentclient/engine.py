@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import random
 import time
 from dataclasses import dataclass
@@ -341,6 +342,23 @@ def _top_level_paths(save_path: str, paths: list[str]) -> list[str]:
     return [str(Path(save_path) / top) for top in dict.fromkeys(tops)]
 
 
+def _remove_empty_dirs(d: Path) -> None:
+    """Удаляет папку `d` и папки внутри неё снизу вверх, только пустые: os.rmdir не удаляет
+    непустую папку, чужие файлы остаются. В ссылки и точки соединения не заходит и не удаляет их."""
+    if not d.is_dir() or d.is_symlink() or d.is_junction():
+        return
+    try:
+        children = list(d.iterdir())
+    except OSError:
+        return
+    for c in children:
+        _remove_empty_dirs(c)
+    try:
+        os.rmdir(d)
+    except OSError:
+        pass
+
+
 @dataclass(frozen=True)
 class TorrentMeta:
     name: str  # имя торрента (корневая папка многофайлового, имя одиночного файла)
@@ -415,6 +433,9 @@ class Engine:
         self._last_save = time.monotonic()
         # Данные по торрентам из meta.json: {tid: {...}}; меняются через _meta_update/_meta_drop.
         self._meta: dict[str, dict] = storage.load_meta()
+        # Magnet-ссылки, чьи файлы переименовываются (отдельная папка выключена): номера файлов,
+        # для которых ещё не пришёл ответ, и прежняя корневая папка на диске.
+        self._renaming: dict[str, tuple[set[int], Path]] = {}
         self._restore()
 
     def _session_params(self, s: Settings):
@@ -463,9 +484,14 @@ class Engine:
                 time.sleep(0.01)
         for tid in restored:
             self._views[tid] = _view(tid, self._handles[tid].status())
-            # Сведения пришли, а выбор «отдельная папка» не применён (программа закрылась сразу
-            # после их прихода): применяется сейчас. Правило считается от исходных путей торрента,
-            # поэтому повторное применение ничего не портит.
+            m = self._meta.get(tid)
+            if (m is not None and "subfolder" in m and m.get("subfolder_applied")
+                    and self._handles[tid].torrent_file() is None):
+                # Выбор отмечен применённым, а сведений в данных возобновления нет (программа
+                # закрылась, не успев их сохранить): применить ещё раз, когда сведения придут.
+                self._meta_update(tid, subfolder_applied=False)
+            # Сведения есть, а выбор не применён (закрылась сразу после их прихода): применяется
+            # сейчас. Правило считается от исходных путей торрента, повтор ничего не портит.
             self._apply_subfolder(tid)
 
     def _ensure_port(self, s: Settings) -> None:
@@ -580,7 +606,8 @@ class Engine:
                 self._resume_alert(a)
             elif isinstance(a, (lt.state_changed_alert, lt.torrent_finished_alert,
                                 lt.cache_flushed_alert, lt.metadata_received_alert,
-                                lt.torrent_error_alert)):
+                                lt.torrent_error_alert, lt.file_renamed_alert,
+                                lt.file_rename_failed_alert)):
                 tid = self._tid_of(a.handle)
                 if tid is not None:
                     events += self._torrent_alert(tid, a)
@@ -604,6 +631,8 @@ class Engine:
         elif isinstance(a, lt.metadata_received_alert):
             self._apply_subfolder(tid)
             return [MetadataReceived(tid)]
+        elif isinstance(a, (lt.file_renamed_alert, lt.file_rename_failed_alert)):
+            self._renamed(tid, a.index)
         elif isinstance(a, lt.torrent_error_alert):
             if tid not in self._errored:
                 self._errored.add(tid)
@@ -638,10 +667,29 @@ class Engine:
         ti = h.torrent_file()
         if ti is None:
             return
+        layout = ti.layout()
+        renames = _subfolder_renames(layout, bool(m["subfolder"]))
+        if renames and not m["subfolder"]:
+            # Куски, записанные до переименования, лежали в корневой папке торрента: когда все
+            # файлы перенесены, она убирается, если пуста (см. _renamed).
+            root = Path(layout.file_path(next(iter(renames)))).parts[0]
+            self._renaming[tid] = (set(renames), Path(h.status().save_path) / root)
         # Асинхронно: уже записанные куски libtorrent переносит сам.
-        for i, new_path in _subfolder_renames(ti.layout(), bool(m["subfolder"])).items():
+        for i, new_path in renames.items():
             h.rename_file(i, new_path)
         self._meta_update(tid, subfolder_applied=True)
+
+    def _renamed(self, tid: str, index: int) -> None:
+        """Ответ на rename_file (успешный или нет). После последнего — убирает прежнюю
+        корневую папку торрента вместе с пустыми папками внутри; непустые остаются."""
+        pending = self._renaming.get(tid)
+        if pending is None:
+            return
+        left, root = pending
+        left.discard(index)
+        if not left:
+            del self._renaming[tid]
+            _remove_empty_dirs(root)
 
     # --- данные возобновления ---
 
@@ -688,6 +736,7 @@ class Engine:
         self._downloading.discard(tid)
         self._flushing.discard(tid)
         self._pending_prio.pop(tid, None)
+        self._renaming.pop(tid, None)
         self._errored.discard(tid)
         self._saving.pop(tid, None)
 
