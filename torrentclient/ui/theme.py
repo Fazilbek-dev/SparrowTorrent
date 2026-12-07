@@ -33,6 +33,9 @@ class Palette:
     line: str
     text: str
     muted: str
+    # `faint` макета не дотягивает до AA (4,5:1) на поверхностях: им рисуются только недоступные
+    # элементы (WCAG их не требует) и значки-украшения. Текст, который нужно прочесть, — цветом
+    # `faint_text()`.
     faint: str
     accent: str
     accent2: str
@@ -76,9 +79,12 @@ AA_TEXT = 4.5
 # контраста с текстом.
 _HOVER_STEP = 0.14
 _PRESSED_STEP = 0.28
-# Заливка выбранного раздела настроек (`#2fb8b014` на `--surface-2`, как выбранный фильтр):
-# `accent_text` рассчитан на такой фон.
+# Акцентные подложки: выбранный раздел настроек (`#2fb8b014` на `--surface-2`, как выбранный
+# фильтр), выбранная строка и нажатая кнопка-переключатель (16 %). `accent_text` рассчитан на
+# каждую из них.
 NAV_TINT = 0x14 / 255
+SOFT_TINT = 0.08
+SEL_TINT = 0.16
 
 
 # --- Цвета ---
@@ -146,12 +152,33 @@ def accent_fill(p: Palette, state: str = "normal") -> str:
     return mix(base, toward, shift)
 
 
+def accent_tints(p: Palette) -> list[str]:
+    """Акцентные подложки (8 и 16 % акцента) поверх фона и поверхностей, на которых бывает
+    акцентный текст: выбранный фильтр, раздел настроек, нажатая кнопка-переключатель."""
+    return [mix(b, p.accent, t) for b in (p.bg, p.surface, p.surface2)
+            for t in (NAV_TINT, SOFT_TINT, SEL_TINT)]
+
+
+def text_backgrounds(p: Palette) -> tuple[str, ...]:
+    """Фон и поверхности, на которых лежит текст."""
+    return p.bg, p.surface, p.surface2
+
+
 def accent_text(p: Palette) -> str:
     """Акцентный цвет для текста на фоне и поверхностях (ссылки, выбранный фильтр): accent2,
-    при нужде сдвинутый до контраста AA со всеми поверхностями."""
-    backgrounds = (p.bg, p.surface, p.surface2, p.surface3, mix(p.surface2, p.accent, 0.08))
+    при нужде сдвинутый до контраста AA со всеми поверхностями и акцентными подложками."""
+    backgrounds = (*text_backgrounds(p), p.surface3, *accent_tints(p))
     toward = "#ffffff" if p.dark else "#000000"
     return _step_until(p.accent2, toward,
+                       lambda c: min(contrast(c, b) for b in backgrounds) >= AA_TEXT)
+
+
+def faint_text(p: Palette) -> str:
+    """Самый бледный цвет для текста, который нужно прочесть (подписи разделов, заполнитель
+    поля, файлы «Не скачивать»): `faint`, при нужде сдвинутый к `text` до контраста AA на фоне
+    и поверхностях."""
+    backgrounds = text_backgrounds(p)
+    return _step_until(p.faint, p.text,
                        lambda c: min(contrast(c, b) for b in backgrounds) >= AA_TEXT)
 
 
@@ -173,7 +200,7 @@ def qpalette(p: Palette) -> QPalette:
     R, G = QPalette.ColorRole, QPalette.ColorGroup
     roles = {
         R.Window: p.surface, R.WindowText: p.text, R.Base: p.surface, R.AlternateBase: p.surface2,
-        R.ToolTipBase: p.surface3, R.ToolTipText: p.text, R.PlaceholderText: p.faint,
+        R.ToolTipBase: p.surface3, R.ToolTipText: p.text, R.PlaceholderText: faint_text(p),
         R.Text: p.text, R.Button: p.surface2, R.ButtonText: p.text, R.BrightText: "#ffffff",
         R.Light: p.surface3, R.Midlight: mix(p.surface3, p.line, 0.5), R.Mid: p.line,
         R.Dark: mix(p.line, p.bg, 0.5), R.Shadow: "#000000",
@@ -255,12 +282,12 @@ QMainWindow, QDialog, QMessageBox { background-color: $surface; }
 QMainWindow::separator { background: $line; width: 1px; height: 1px; }
 QLabel { background: transparent; }
 QLabel[role="display"] { font-size: ${fs25}px; font-weight: 600; }
-QLabel[role="title"] { font-size: ${fs18}px; font-weight: 600; }
-QLabel[role="section"] { font-size: ${fs17}px; font-weight: 600; }
+QLabel[role="title"] { font-size: ${fs18}px; font-weight: 700; }
+QLabel[role="section"] { font-size: ${fs17}px; font-weight: 700; }
 QLabel[role="strong"] { font-size: ${fs14}px; font-weight: 600; }
 QLabel[role="muted"] { color: $muted; }
 QLabel[role="small"] { color: $muted; font-size: ${fs12}px; }
-QLabel[role="caption"] { color: $faint; font-size: ${fs11}px; font-weight: 600; }
+QLabel[role="caption"] { color: $faint_text; font-size: ${fs11}px; font-weight: 600; }
 QLabel[role="hint"] { color: $muted; font-size: ${fs11}px; }
 QLabel[role="hint-good"] { color: $good; font-size: ${fs11}px; }
 QLabel[role="hint-bad"] { color: $bad; font-size: ${fs11}px; }
@@ -338,7 +365,9 @@ QToolBar QToolButton {
 QToolBar QToolButton:hover { background: $surface3; }
 QToolBar QToolButton:pressed { background: $pressed; }
 QToolBar QToolButton:disabled { background: $surface; color: $faint; border-color: $line_soft; }
-QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; button-layout: 0; }
+/* Порядок кнопок как в макете: «Отмена» слева, главная кнопка справа (MacLayout); и в
+   QMessageBox, и в QInputDialog. */
+QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; button-layout: 1; }
 
 /* ---------- Поля ввода ---------- */
 QLineEdit, QAbstractSpinBox, QComboBox {
@@ -425,7 +454,7 @@ QMenu {
     background: $surface; border: 1px solid $line; padding: 5px; font-size: ${fs12}px;
 }
 QMenu::item {
-    background: transparent; color: $text; padding: 7px 28px 7px 10px; border-radius: 5px;
+    background: transparent; color: $text; padding: 6px 28px 6px 10px; border-radius: 5px;
     border: 1px solid transparent;
 }
 QMenu::item:selected { background: $surface3; }
@@ -504,6 +533,9 @@ QScrollBar::add-page, QScrollBar::sub-page { background: none; }
 
 /* ---------- Прочее ---------- */
 QSplitter::handle { background: transparent; }
+/* Список карточек и подробности: щель разделителя — цвета фона списка, а не светлой
+   поверхности (заметно, когда подробности свёрнуты). */
+QSplitter[role="cards"] { background: $bg; }
 QSplitter::handle:hover { background: $sel; }
 QSplitter::handle:horizontal { width: 6px; }
 QSplitter::handle:vertical { height: 6px; }
@@ -559,6 +591,7 @@ def stylesheet(p: Palette, large_text: bool) -> str:
         "fill_hover": accent_fill(p, "hover"),
         "fill_pressed": accent_fill(p, "pressed"),
         "accent_text": accent_text(p),
+        "faint_text": faint_text(p),
         "primary_disabled": primary_disabled,
         "on_primary_disabled": mix(on_color(primary_disabled), primary_disabled, 0.35),
         "pressed": mix(p.surface3, p.line, 0.5),
@@ -566,8 +599,8 @@ def stylesheet(p: Palette, large_text: bool) -> str:
         "line_hover": mix(p.line, p.muted, 0.35),
         "indicator_border": mix(p.line, p.muted, 0.45),
         "hover": rgba(p.text, 0.05),
-        "sel": rgba(p.accent, 0.16),
-        "sel_soft": rgba(p.accent, 0.08),
+        "sel": rgba(p.accent, SEL_TINT),
+        "sel_soft": rgba(p.accent, SOFT_TINT),
         "sel_inactive": rgba(p.accent, 0.09),
         "nav_sel": mix(p.surface2, p.accent, NAV_TINT),
         "scroll": mix(p.line, p.surface, 0.1) if p.dark else p.line,

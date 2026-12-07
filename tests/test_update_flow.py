@@ -513,3 +513,17 @@ def test_launch_installer_switches(monkeypatch):
     env = kw.pop("env")
     assert env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert kw == {"creationflags": flags, "close_fds": True}
+
+
+def test_update_dialog_later_left_primary_right(qtbot, clean_app):
+    # Порядок кнопок программы (как в макете): «Позже» слева, главная справа.
+    from torrentclient.ui.theme import ThemeManager
+
+    ThemeManager(clean_app).apply(Settings())
+    d = UpdateDialog(UPDATE, "0.1.0")
+    qtbot.addWidget(d)
+    d.show()
+    qtbot.waitExposed(d)
+    assert d.update_button.property("primary") is True
+    assert not d.later_button.property("primary")
+    assert d.later_button.x() < d.update_button.x()

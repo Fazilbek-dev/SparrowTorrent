@@ -109,6 +109,19 @@ class SearchEdit(QLineEdit):
             self.updateGeometry()
 
 
+def magnet_dialog(parent: QWidget, text: str) -> QInputDialog:
+    """Окно «Добавить magnet-ссылку»: кнопки по-русски, а не стандартные «OK» / «Cancel»."""
+    dlg = QInputDialog(parent)
+    dlg.setWindowTitle("Добавить magnet-ссылку")
+    dlg.setLabelText("Magnet-ссылка:")
+    dlg.setTextEchoMode(QLineEdit.EchoMode.Normal)
+    dlg.setTextValue(text)
+    dlg.setOkButtonText("Добавить")
+    dlg.setCancelButtonText("Отмена")
+    dlg.resize(max(dlg.sizeHint().width(), 480), dlg.sizeHint().height())
+    return dlg
+
+
 def _appearance(s: Settings) -> tuple:
     """Настройки, от которых зависит тема."""
     return s.theme, s.accent, s.large_text
@@ -156,6 +169,7 @@ class MainWindow(QMainWindow):
         body.addWidget(self.sidebar)
         self.details = DetailsPanel(engine, open_folder=self.torrent_actions.open_folder)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter.setProperty("role", "cards")
         self.splitter.addWidget(self._create_cards_page())
         self.details_frame = self._wrap_details()
         self.splitter.addWidget(self.details_frame)
@@ -408,8 +422,14 @@ class MainWindow(QMainWindow):
             self.select_tid(tid)
             tids = [tid]
         menu = self.context_menu(tids)
-        # Не за правым краем окна: у «⋯» меню ложится на карточку, как в макете.
+        # Не за правым краем карточки (и окна): у «⋯» меню ложится на карточку, как в макете.
         right = self.mapToGlobal(QPoint(self.width(), 0)).x()
+        row = self.model.row_of(tid)
+        index = self.proxy.mapFromSource(self.model.index(row, 0)) if row is not None else None
+        if index is not None and index.isValid():
+            view = self.torrent_list
+            card = view.visualRect(index)
+            right = min(right, view.viewport().mapToGlobal(card.topRight()).x() + 1)
         x = max(self.mapToGlobal(QPoint(0, 0)).x(),
                 min(pos.x(), right - menu.sizeHint().width()))
         menu.popup(QPoint(x, pos.y()))
@@ -785,10 +805,10 @@ class MainWindow(QMainWindow):
 
     def _add_magnet(self) -> None:
         clip = self._clipboard_text().strip()
-        text, ok = QInputDialog.getText(self, "Добавить magnet-ссылку", "Magnet-ссылка:",
-                                        QLineEdit.EchoMode.Normal,
-                                        clip if clip.lower().startswith("magnet:?") else "")
-        text = text.strip()
+        dlg = magnet_dialog(self, clip if clip.lower().startswith("magnet:?") else "")
+        ok = dlg.exec() == QDialog.DialogCode.Accepted
+        text = dlg.textValue().strip()
+        dlg.deleteLater()
         if ok and text:
             self.handle_requests([AddRequest("magnet", text)])
 

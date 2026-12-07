@@ -492,3 +492,18 @@ def test_foreign_folder_at_a_torrent_file_path_survives_permanent_branch(parent,
     _deliver_removed(engine, flow, tid)
     assert (a / "моё.txt").exists()
     assert not (folder / "CD2" / "sub" / "b.bin").exists()
+
+
+def test_question_box_cancel_left_delete_right(qtbot, parent, clean_app):
+    # Порядок кнопок программы (как в макете): «Отмена» слева, действие справа.
+    from torrentclient.settings import Settings
+    from torrentclient.ui.theme import ThemeManager
+
+    ThemeManager(clean_app).apply(Settings())
+    for safe in (False, True):
+        box, yes = remove_flow.question_box(parent, FIRST_TEXT, safe_default=safe)
+        box.show()
+        qtbot.waitExposed(box)
+        no = next(b for b in box.buttons() if b.text() == "Отмена")
+        assert no.x() < yes.x()
+        box.close()

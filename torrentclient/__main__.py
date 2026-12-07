@@ -6,6 +6,7 @@ import logging
 import sys
 import traceback
 
+from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from torrentclient import APP_NAME, INTERNAL_NAME, __version__
@@ -54,6 +55,19 @@ def _install_excepthook() -> None:
     sys.excepthook = hook
 
 
+def install_qt_translations(app: QApplication) -> QTranslator | None:
+    """Стандартные надписи Qt — по-русски: кнопки «ОК» / «Отмена» в окнах сообщений, меню
+    полей ввода («Копировать», «Вставить»). Нет файла переводов — надписи остаются
+    английскими, программа работает."""
+    translator = QTranslator(app)
+    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    if translator.load(QLocale(QLocale.Language.Russian), "qtbase", "_", folder):
+        app.installTranslator(translator)
+        return translator
+    translator.deleteLater()
+    return None
+
+
 def connect_shutdown(app, window, engine) -> None:
     """Закрытие сессии и по aboutToQuit: при выходе из Windows процесс могут убить, не дав
     main() дойти до finally. Engine.shutdown повторно ничего не делает.
@@ -79,6 +93,7 @@ def main() -> int:
     app.setApplicationDisplayName(APP_NAME)
     # Крестик окна сворачивает в трей; выход — через QApplication.quit() (меню трея и окна).
     app.setQuitOnLastWindowClosed(False)
+    install_qt_translations(app)
     # Тема применяется, как только известны настройки, — до создания окна.
     theme = ThemeManager(app)
     reqs = parse_args(sys.argv)

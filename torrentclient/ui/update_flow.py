@@ -89,9 +89,12 @@ class UpdateDialog(QDialog):
         self.notes = QPlainTextEdit()
         self.notes.setReadOnly(True)
         self.notes.setPlainText(update.notes)
+        # Порядок — по теме: «Позже» слева, главная «Обновить сейчас» справа.
         buttons = QDialogButtonBox()
-        buttons.addButton("Обновить сейчас", QDialogButtonBox.ButtonRole.AcceptRole)
-        buttons.addButton("Позже", QDialogButtonBox.ButtonRole.RejectRole)
+        self.update_button = buttons.addButton("Обновить сейчас",
+                                               QDialogButtonBox.ButtonRole.AcceptRole)
+        self.update_button.setProperty("primary", True)
+        self.later_button = buttons.addButton("Позже", QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)

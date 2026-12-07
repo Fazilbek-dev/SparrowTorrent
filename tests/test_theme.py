@@ -17,7 +17,9 @@ from torrentclient.ui.theme import (
     accent_fill,
     accent_ink,
     accent_text,
+    accent_tints,
     contrast,
+    faint_text,
     on_color,
     palette_for,
     stylesheet,
@@ -85,6 +87,38 @@ def test_accent_as_text_is_readable():
         color = accent_text(p)
         for bg in (p.bg, p.surface, p.surface2, p.surface3):
             assert contrast(color, bg) >= 4.5, (name, p.dark, bg)
+
+
+def test_text_contrast_aa():
+    """WCAG AA (4,5:1 для обычного текста) в обеих темах: основной, приглушённый и самый бледный
+    читаемый текст на фоне и поверхностях; акцентный текст — ещё и на акцентных подложках
+    (8 % — выбранный фильтр и раздел настроек, 16 % — нажатая кнопка-переключатель)."""
+    for name, p in _all_palettes():
+        surfaces = {"bg": p.bg, "surface": p.surface, "surface2": p.surface2}
+        colors = {"text": p.text, "muted": p.muted, "faint_text": faint_text(p)}
+        for fg_name, fg in colors.items():
+            for bg_name, bg in surfaces.items():
+                assert contrast(fg, bg) >= 4.5, (name, p.dark, fg_name, bg_name)
+        tints = {f"{b}+{t:.3f}": theme.mix(c, p.accent, t)
+                 for b, c in surfaces.items() for t in (theme.NAV_TINT, 0.08, 0.16)}
+        assert set(tints.values()) <= set(accent_tints(p))
+        for bg_name, bg in {**surfaces, "surface3": p.surface3, **tints}.items():
+            assert contrast(accent_text(p), bg) >= 4.5, (name, p.dark, bg_name)
+    # Бледный цвет макета сам до AA не дотягивает — читаемый текст рисуется faint_text.
+    assert contrast(LIGHT.faint, LIGHT.surface) < 4.5
+    assert faint_text(DARK) != DARK.faint and faint_text(LIGHT) != LIGHT.faint
+
+
+def test_readable_faint_is_used_for_text():
+    for p in (DARK, LIGHT):
+        qss = stylesheet(p, large_text=False)
+        assert f'QLabel[role="caption"] {{ color: {faint_text(p)};' in qss
+        # Недоступные элементы остаются бледным цветом макета.
+        assert f"QWidget:disabled {{ color: {p.faint}; }}" in qss
+        pal = theme.qpalette(p)
+        assert pal.color(QPalette.ColorRole.PlaceholderText).name() == faint_text(p)
+        # Нажатая кнопка-переключатель — 16 % акцента, под неё рассчитан accent_text.
+        assert f"QPushButton:checked {{ background: {theme.rgba(p.accent, 0.16)};" in qss
 
 
 def test_stylesheet_uses_readable_accent_colors():

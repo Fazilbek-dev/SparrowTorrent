@@ -596,11 +596,11 @@ def test_add_magnet_action_prefills_magnet_from_clipboard(window, monkeypatch):
     monkeypatch.setattr(window, "_clipboard_text", lambda: "  " + magnet + "\n")
     prompts = []
 
-    def get_text(parent, title, label, echo, text):
-        prompts.append(text)
-        return text, True
+    def fake_exec(dlg):
+        prompts.append(dlg.textValue())
+        return QDialog.DialogCode.Accepted
 
-    monkeypatch.setattr(main_window.QInputDialog, "getText", get_text)
+    monkeypatch.setattr(main_window.QInputDialog, "exec", fake_exec)
     handled = Recorder()
     monkeypatch.setattr(window, "handle_requests", handled)
     window.magnet_button.click()
@@ -611,6 +611,14 @@ def test_add_magnet_action_prefills_magnet_from_clipboard(window, monkeypatch):
     monkeypatch.setattr(window, "_clipboard_text", lambda: "просто текст")
     window.act_add_magnet.trigger()
     assert prompts[-1] == ""
+
+
+def test_magnet_dialog_buttons_are_russian(qtbot, window):
+    dlg = main_window.magnet_dialog(window, "magnet:?xt=urn:btih:" + "12" * 20)
+    qtbot.addWidget(dlg)
+    assert dlg.windowTitle() == "Добавить magnet-ссылку"
+    assert (dlg.okButtonText(), dlg.cancelButtonText()) == ("Добавить", "Отмена")
+    assert dlg.textValue().startswith("magnet:?")
 
 
 def test_remove_action_and_removed_event_go_to_remove_flow(qtbot, window, engine, payload,
@@ -779,6 +787,24 @@ def test_more_button_menu_on_unselected_card_selects_it(qtbot, window, engine, t
     menu, pos = shown[-1]
     assert pos.y() == inside.y()
     assert pos.x() + menu.sizeHint().width() <= right
+
+
+def test_more_menu_stays_on_the_card(qtbot, window, engine, payload, tmp_path, monkeypatch):
+    # Как в макете: меню «⋯» не выходит за правый край карточки (и на полосу прокрутки).
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    shown = []
+    monkeypatch.setattr(main_window.QMenu, "popup",
+                        lambda self, pos, *a: shown.append((self, pos)))
+    view = window.torrent_list
+    index = view.model().index(0, 0)
+    card = view.visualRect(index)
+    more = view.itemDelegate().button_rects(card, index.data(VIEW_ROLE), True)["more"]
+    window.torrent_list.menu_requested.emit(tid, view.viewport().mapToGlobal(more.bottomLeft()))
+    menu, pos = shown[-1]
+    card_right = view.viewport().mapToGlobal(card.topRight()).x() + 1
+    assert pos.x() + menu.sizeHint().width() == card_right
+    assert pos.y() == view.viewport().mapToGlobal(more.bottomLeft()).y()
 
 
 def _card_button(window, row: int, key: str) -> QPoint:

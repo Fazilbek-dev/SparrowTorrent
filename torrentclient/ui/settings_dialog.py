@@ -377,6 +377,7 @@ class SettingsDialog(QDialog):
         row.setContentsMargins(20, 16, 20, 16)
         row.addWidget(_label(SETTINGS_TITLE, "title"))
         row.addStretch(1)
+        row.addWidget(_label(APP_NAME, "small"))  # как в макете: имя программы справа
         return head
 
     @staticmethod
@@ -553,15 +554,15 @@ class SettingsDialog(QDialog):
             button.toggled.connect(self._on_look_toggled)
         sizes.addStretch(1)
         col.addLayout(sizes)
-        col.addStretch(1)
 
-        # Пояснение внизу, над чертой (`.settings-note` макета).
+        # Пояснение сразу под выбором, над чертой (`.settings-note` макета).
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         col.addSpacing(18)
         col.addWidget(line)
         col.addSpacing(12)
         col.addWidget(_hint(SETTINGS_APPEARANCE_HINT))
+        col.addStretch(1)
         self._mark_text_size()
         return page
 

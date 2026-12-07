@@ -294,3 +294,19 @@ def test_add_dialog_texts():
     assert files_summary(10, 21) == f"10{NBSP}Б (21 файл)"
     size = int(5.7 * 1024 ** 3)
     assert selected_text(size, size) == f"Выбрано 5,7{NBSP}ГБ из 5,7{NBSP}ГБ"
+
+
+def test_qt_standard_texts_are_russian(qapp):
+    # Стандартные кнопки и меню полей ввода Qt — по-русски (переводы Qt из PySide6).
+    from PySide6.QtCore import QCoreApplication
+
+    from torrentclient.__main__ import install_qt_translations
+
+    translator = install_qt_translations(qapp)
+    try:
+        assert translator is not None
+        assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Отмена"
+        assert QCoreApplication.translate("QWidgetTextControl", "&Copy") == "&Копировать"
+    finally:
+        if translator is not None:
+            qapp.removeTranslator(translator)

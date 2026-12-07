@@ -58,6 +58,8 @@ def test_format_size_pair():
     assert format_size_pair(3_865_470_566, 6_120_328_396) == f"3,6 из 5,7{nb}ГБ"
     assert format_size_pair(100 * 1024**2, 200 * 1024**2) == f"100 из 200{nb}МБ"
     assert format_size_pair(0, 500) == f"0 из 500{nb}Б"
+    assert format_size_pair(0, round(1.4 * 1024**3)) == f"0 из 1,4{nb}ГБ"
+    assert format_size_pair(1, round(1.4 * 1024**3)) == f"0,0 из 1,4{nb}ГБ"
 
 
 def test_format_rate_shows_zero():

@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
 from torrentclient.engine import FILE_PRIORITIES, Engine, FileView, TorrentView
 from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_percent, format_size, format_speed
-from torrentclient.ui.theme import Palette, theme_manager
+from torrentclient.ui.theme import Palette, faint_text, theme_manager
 from torrentclient.ui.widgets import pixel_size, text_scale
 from torrentclient.ui.wording import (
     ACTION_LABEL,
@@ -112,7 +112,7 @@ class _FileDelegate(QStyledItemDelegate):
             option.text = ""  # их рисует paint()
         elif index.siblingAtColumn(COL_PRIORITY).data(PRIORITY_ROLE) == 0:
             option.palette.setColor(option.palette.ColorRole.Text,
-                                    _qcolor(theme_manager().palette().faint))
+                                    _qcolor(faint_text(theme_manager().palette())))
 
     def paint(self, painter: QPainter, option, index) -> None:
         super().paint(painter, option, index)

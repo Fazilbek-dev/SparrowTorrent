@@ -23,11 +23,12 @@ def format_size(n: int) -> str:
 
 
 def format_size_pair(done: int, total: int) -> str:
-    """«3,6 из 5,7 ГБ»: скачанное — в той же единице, что и общий размер."""
+    """«3,6 из 5,7 ГБ»: скачанное — в той же единице, что и общий размер; ничего не скачано —
+    «0 из 1,4 ГБ», как в макете."""
     total_text = format_size(total)
     unit = total_text.rsplit(NBSP, 1)[1]
     index = _UNITS.index(unit)
-    done_text = str(int(done)) if index == 0 else _number(done / 1024**index)
+    done_text = str(int(done)) if index == 0 or done <= 0 else _number(done / 1024**index)
     return f"{done_text} из {total_text}"
 
 
