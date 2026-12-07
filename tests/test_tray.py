@@ -85,7 +85,7 @@ def test_notify_finished_uses_show_message(qtbot, make_window, monkeypatch):
     shown = []
     monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
     w.tray.notify_finished("Сериал S01")
-    assert shown == [("Воробей", "Скачано: Сериал S01")]
+    assert shown == [("Sparrow Torrent", "Скачано: Сериал S01")]
 
 
 def test_notify_finished_without_tray_does_nothing(qtbot, make_window, monkeypatch):
@@ -101,10 +101,10 @@ def test_tray_menu_and_tooltip(qtbot, make_window, engine):
     texts = [a.text() for a in w.tray.menu.actions() if not a.isSeparator()]
     assert texts == ["Открыть", "Приостановить всё", "Продолжить всё", "Выход"]
     w.tray.update_tooltip(4_000_000, 0)
-    assert w.tray.icon.toolTip() == "Воробей\n↓ 3,8\u00a0МБ/с  ↑ 0\u00a0Б/с"
+    assert w.tray.icon.toolTip() == "Sparrow Torrent\n↓ 3,8\u00a0МБ/с  ↑ 0\u00a0Б/с"
     w._tick()
     tip = w.tray.icon.toolTip()
-    assert tip.startswith("Воробей\n↓ ") and "↑" in tip
+    assert tip.startswith("Sparrow Torrent\n↓ ") and "↑" in tip
 
 
 def test_tray_menu_pause_resume_all(qtbot, make_window, engine, monkeypatch):
@@ -247,7 +247,7 @@ def test_notify_update_uses_show_message(qtbot, make_window, monkeypatch):
     shown = []
     monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
     w.tray.notify_update("0.2.0")
-    assert shown == [("Доступно обновление", "Воробей 0.2.0. Нажмите, чтобы обновить.")]
+    assert shown == [("Доступно обновление", "Sparrow Torrent 0.2.0. Нажмите, чтобы обновить.")]
 
 
 def test_notify_update_without_tray_does_nothing(qtbot, make_window, monkeypatch):

@@ -1,13 +1,14 @@
-"""Видимое имя — «Воробей», внутренние имена — прежние «TorrentClient»; значок программы."""
+"""Видимое имя — «Sparrow Torrent», внутренние имена — прежние «TorrentClient»; значок программы."""
 
 import ast
+import re
 import struct
 from pathlib import Path
 
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon, QImage
 
-from torrentclient import update_check
+from torrentclient import APP_NAME, update_check
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "torrentclient"
@@ -55,6 +56,42 @@ def _offending_strings(package: Path = PACKAGE) -> list[str]:
 
 def test_visible_strings_use_app_name():
     assert _offending_strings() == []
+
+
+OLD_NAME = re.compile(r"Вороб|Vorobe?y", re.IGNORECASE)
+
+
+def test_app_name_is_sparrow_torrent():
+    assert APP_NAME == "Sparrow Torrent"
+
+
+def _old_name_strings(package: Path = PACKAGE) -> list[str]:
+    """Строки со старым именем «Воробей» вне словарей (`i18n/`) и докстрингов."""
+    found = []
+    for path in sorted(package.rglob("*.py")):
+        if "i18n" in path.relative_to(package).parts:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstrings = _docstring_ids(tree)
+        found += [f"{path.relative_to(package).as_posix()}:{node.lineno}: {node.value!r}"
+                  for node in ast.walk(tree)
+                  if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                  and id(node) not in docstrings and OLD_NAME.search(node.value)]
+    return found
+
+
+def test_no_old_name_in_program():
+    assert _old_name_strings() == []
+
+
+def test_old_name_scan_sees_string_constants(tmp_path):
+    (tmp_path / "x.py").write_text(
+        '"""«Воробей» в докстринге можно."""\n'
+        'A = "Воробей"\n'
+        'B = "vorobey.log"\n', encoding="utf-8")
+    (tmp_path / "i18n").mkdir()
+    (tmp_path / "i18n" / "ru.py").write_text('X = "Воробей"\n', encoding="utf-8")
+    assert _old_name_strings(tmp_path) == ["x.py:2: 'Воробей'", "x.py:3: 'vorobey.log'"]
 
 
 def test_branding_scan_sees_string_constants(tmp_path):

@@ -89,7 +89,7 @@ def _need_screen(width: int, height: int) -> None:
 # --- окно, список, строка состояния ---
 
 def test_title_and_first_run_geometry(window):
-    assert window.windowTitle() == APP_NAME == "Воробей"
+    assert window.windowTitle() == APP_NAME == "Sparrow Torrent"
     avail = _avail()
     geo = window.geometry()
     if avail.width() >= 1180 + 40 and avail.height() >= 720 + 80:
@@ -1164,7 +1164,7 @@ def test_about_shows_version_and_source(window, monkeypatch):
     window.act_about.trigger()
     [(parent, title, text)] = shown
     assert parent is window
-    assert f"Воробей {__version__}" in text and title == "О программе"
+    assert f"Sparrow Torrent {__version__}" in text and title == "О программе"
     assert "Исходный код: https://github.com/Fazilbek-dev/TorrentClient" in text
 
 

@@ -5,7 +5,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = ["libtorrent==2.1.3", "PySide6==6.12.1"]
 
 [tool.setuptools]
-packages = ["torrentclient", "torrentclient.ui"]
+packages = ["torrentclient", "torrentclient.i18n", "torrentclient.ui"]
 
 [tool.setuptools.dynamic]
 version = {attr = "torrentclient.__version__"}

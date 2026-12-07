@@ -3,6 +3,8 @@
 Без BOM Windows PowerShell 5.1 и Inno Setup 6 читают их как ANSI и портят кириллицу.
 """
 
+import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -72,38 +74,102 @@ def _section_of(lines, rule):
     return next(l for l in reversed(lines[:lines.index(rule)]) if l.startswith("["))
 
 
-def test_installer_shows_vorobey_but_keeps_internal_names():
+def test_installer_shows_sparrow_torrent_but_keeps_internal_names():
     lines = _iss_lines()
-    assert "AppName=Воробей" in lines
-    # Обновление с 0.2.1 находит установленную программу по AppId, мьютексу и папке.
+    assert "AppName=Sparrow Torrent" in lines
+    # Обновление с 0.2.1 и 0.3.x находит установленную программу по AppId, мьютексу и папке.
     assert "AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}" in lines
     assert "AppMutex=TorrentClientRunning" in lines
     assert "DefaultDirName={autopf}\\TorrentClient" in lines
     assert "OutputBaseFilename=TorrentClient-Setup-{#AppVersion}" in lines
+    assert "UninstallDisplayIcon={app}\\TorrentClient.exe" in lines
     icons = [l for l in lines if l.startswith('Name: "{auto')]
-    assert any(l.startswith('Name: "{autoprograms}\\Воробей"; ') for l in icons)
-    assert any(l.startswith('Name: "{autodesktop}\\Воробей"; ') for l in icons)
+    assert any(l.startswith('Name: "{autoprograms}\\Sparrow Torrent"; ') for l in icons)
+    assert any(l.startswith('Name: "{autodesktop}\\Sparrow Torrent"; ') for l in icons)
     assert all('TorrentClient"' not in l.split(";")[0] for l in icons)
-    assert any('Description: "Запустить «Воробей»"' in l for l in lines)
+    assert all("Воробей" not in l for l in icons)
 
 
 def test_installer_removes_old_shortcuts():
+    """Ярлыки 0.2.x («TorrentClient») и 0.3.x («Воробей») убираются, чтобы не было двух."""
     lines = _iss_lines()
-    for rule in ('Type: files; Name: "{autoprograms}\\TorrentClient.lnk"',
-                 'Type: files; Name: "{autodesktop}\\TorrentClient.lnk"'):
-        assert rule in lines
-        assert _section_of(lines, rule) == "[InstallDelete]"
+    for old in ("TorrentClient", "Воробей"):
+        for folder in ("{autoprograms}", "{autodesktop}"):
+            rule = f'Type: files; Name: "{folder}\\{old}.lnk"'
+            assert rule in lines
+            assert _section_of(lines, rule) == "[InstallDelete]"
 
 
-def test_build_script_version_info_icons_and_release_title():
-    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
-    assert "-m tools.version_info" in text
-    assert "--version-file build\\version_info.txt" in text
-    assert "'torrentclient\\ui\\icon.ico;torrentclient\\ui'" in text
-    assert "'torrentclient\\ui\\icons;torrentclient\\ui\\icons'" in text
-    assert "icon.svg" not in text
-    assert '--title "Воробей $version"' in text
-    assert text.index("-m tools.version_info") < text.index("& $pyinstaller")
+INSTALLER_LANGUAGES = {
+    "english": "compiler:Default.isl",
+    "russian": "compiler:Languages\\Russian.isl",
+    "spanish": "compiler:Languages\\Spanish.isl",
+    "brazilianportuguese": "compiler:Languages\\BrazilianPortuguese.isl",
+    "french": "compiler:Languages\\French.isl",
+    "german": "compiler:Languages\\German.isl",
+    "turkish": "compiler:Languages\\Turkish.isl",
+    "ukrainian": "compiler:Languages\\Ukrainian.isl",
+    "japanese": "compiler:Languages\\Japanese.isl",
+}
+
+
+def _section(lines, name):
+    """Строки секции `[name]` без пустых и комментариев."""
+    start = lines.index(f"[{name}]") + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("[")), len(lines))
+    return [l for l in lines[start:end] if l.strip() and not l.startswith(";")]
+
+
+def test_installer_languages_follow_windows():
+    lines = _iss_lines()
+    assert _section(lines, "Languages") == [
+        f'Name: "{name}"; MessagesFile: "{path}"' for name, path in INSTALLER_LANGUAGES.items()]
+    # Язык — по Windows, без вопроса; для языков без перевода — первый в списке (английский).
+    assert "ShowLanguageDialog=no" in lines
+
+
+def _custom_messages(lines):
+    messages: dict[str, dict[str, str]] = {}
+    for line in _section(lines, "CustomMessages"):
+        name, _, text = line.partition("=")
+        language, _, key = name.partition(".")
+        assert key and text.strip(), line
+        assert language in INSTALLER_LANGUAGES, line
+        assert language not in messages.setdefault(key, {}), f"повтор: {line}"
+        messages[key][language] = text
+    return messages
+
+
+def test_installer_custom_messages_in_all_languages():
+    messages = _custom_messages(_iss_lines())
+    assert set(messages) == {"DesktopIcon", "Associate", "LaunchApp", "RemoveSettings"}
+    for key, texts in messages.items():
+        assert set(texts) == set(INSTALLER_LANGUAGES), key
+    assert messages["LaunchApp"]["russian"] == "Запустить Sparrow Torrent"
+    assert all("Sparrow Torrent" in text for text in messages["LaunchApp"].values())
+    # Имя программы одно на всех языках; старого имени нигде нет.
+    assert not any("Вороб" in text for texts in messages.values() for text in texts.values())
+
+
+def test_installer_visible_texts_come_from_custom_messages():
+    """В [Tasks], [Run] и [Code] нет вписанного текста: только {cm:...} и CustomMessage(...)."""
+    text = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig")
+    lines = text.splitlines()
+    messages = _custom_messages(lines)
+    tasks = _section(lines, "Tasks")
+    assert any(l.startswith('Name: "desktopicon"; Description: "{cm:DesktopIcon}"') for l in tasks)
+    assert any(l.startswith('Name: "associate"; Description: "{cm:Associate}"') for l in tasks)
+    run = _section(lines, "Run")
+    assert any('Description: "{cm:LaunchApp}"' in l and "postinstall" in l for l in run)
+    code = text.split("[Code]")[1]
+    assert "MsgBox(CustomMessage('RemoveSettings')" in code
+    used = re.findall(r"\{cm:(\w+)\}", text) + re.findall(r"CustomMessage\('(\w+)'\)", text)
+    assert set(used) == set(messages)
+    for line in tasks + run:
+        for match in re.findall(r'Description: "([^"]*)"', line):
+            assert match.startswith("{cm:"), line
+    code_lines = [l for l in code.splitlines() if not l.lstrip().startswith("//")]
+    assert not any(re.search(r"[Ѐ-ӿ]", l) for l in code_lines)
 
 
 def test_version_info_render():
@@ -111,8 +177,8 @@ def test_version_info_render():
 
     text = render("0.3.0")
     assert "filevers=(0, 3, 0, 0)" in text and "prodvers=(0, 3, 0, 0)" in text
-    assert "StringStruct('ProductName', 'Воробей')" in text
-    assert "StringStruct('FileDescription', 'Воробей')" in text
+    assert "StringStruct('ProductName', 'Sparrow Torrent')" in text
+    assert "StringStruct('FileDescription', 'Sparrow Torrent')" in text
     assert "StringStruct('InternalName', 'TorrentClient')" in text
     assert "StringStruct('OriginalFilename', 'TorrentClient.exe')" in text
     assert "StringStruct('LegalCopyright', '')" in text
@@ -135,7 +201,7 @@ def test_version_info_accepts_max_part():
 
 
 def test_version_info_file_loads_in_pyinstaller(tmp_path):
-    """Файл читается так же, как его читает PyInstaller, и кириллица не портится."""
+    """Файл читается так же, как его читает PyInstaller, и имя не портится."""
     from PyInstaller.utils.win32.versioninfo import load_version_info_from_text_file
 
     from tools.version_info import main
@@ -144,4 +210,30 @@ def test_version_info_file_loads_in_pyinstaller(tmp_path):
     main(["1.2"], out)
     info = load_version_info_from_text_file(str(out))
     assert info.ffi.fileVersionMS == (1 << 16) | 2 and info.ffi.fileVersionLS == 0
-    assert "Воробей" in str(info)
+    assert "Sparrow Torrent" in str(info)
+
+
+def test_frozen_build_bundles_catalogs_and_qt_translations():
+    """Словари языков грузятся через importlib — PyInstaller сам их не найдёт; без них
+    собранная программа падает на первом t(). Переводы Qt (qtbase_*.qm) — для стандартных
+    кнопок и меню полей ввода."""
+    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
+    # Каждый модуль torrentclient\i18n\*.py — через --hidden-import (список — из папки).
+    assert "Get-ChildItem 'torrentclient\\i18n\\*.py'" in text
+    assert "ForEach-Object { '--hidden-import'; $_ }" in text
+    call = text[text.index("& $pyinstaller"):text.index("torrentclient\\__main__.py")]
+    assert "    $hiddenImports `" in call.splitlines()
+    # --collect-submodules молча даёт пустой список: пакет не установлен в .venv.
+    assert "--collect-submodules torrentclient" not in call
+    # Проверка после сборки: словари и переводы Qt на месте, иначе сборка — с ошибкой.
+    assert "PYZ-00.toc" in text and "foreach ($module in $catalogs)" in text
+    assert "PySide6\\translations\\qtbase_ru.qm" in text
+
+
+def test_pyproject_lists_all_packages():
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    packages = data["tool"]["setuptools"]["packages"]
+    found = sorted(".".join(p.parent.relative_to(ROOT).parts)
+                   for p in (ROOT / "torrentclient").rglob("__init__.py"))
+    assert sorted(packages) == found
+    assert "torrentclient.i18n" in packages

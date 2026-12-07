@@ -13,13 +13,6 @@ ROOT = Path(__file__).resolve().parent.parent / "torrentclient"
 CYRILLIC = re.compile(r"[Ѐ-ӿ]")
 LOGGERS = {"log", "logging"}
 
-# Временные исключения: файл → разрешённые строки (None — весь файл).
-TEMPORARY: dict[str, frozenset[str] | None] = {
-    # Имя программы: `APP_NAME` переименовывается в «Sparrow Torrent» в задаче 7 (до неё — как
-    # было). Task 7 removes this.
-    "__init__.py": frozenset({"Воробей"}),
-}
-
 
 def _allowed_nodes(tree: ast.AST) -> set[int]:
     """id узлов, где кириллица разрешена: докстринги и всё внутри аргументов `log.*(...)`."""
@@ -41,14 +34,10 @@ def _offenders(path: Path, root: Path = ROOT) -> list[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     allowed = _allowed_nodes(tree)
     rel = path.relative_to(root).as_posix()
-    exempt = TEMPORARY.get(rel, frozenset())
-    if exempt is None:
-        return []
     return [f"torrentclient/{rel}:{node.lineno}: {node.value[:60]!r}"
             for node in ast.walk(tree)
             if isinstance(node, ast.Constant) and isinstance(node.value, str)
-            and CYRILLIC.search(node.value) and id(node) not in allowed
-            and node.value not in exempt]
+            and CYRILLIC.search(node.value) and id(node) not in allowed]
 
 
 def _sources() -> list[Path]:
@@ -76,8 +65,3 @@ def test_checker_sees_texts(tmp_path):
         '    return f"Ещё {x}"\n', encoding="utf-8")
     lines = _offenders(src / "m.py", src)
     assert [line.split(":")[1] for line in lines] == ["8", "9"]
-
-
-def test_temporary_exceptions_exist():
-    """Исключения указывают на настоящие файлы (опечатка не должна тихо отключать проверку)."""
-    assert all((ROOT / rel).is_file() for rel in TEMPORARY)

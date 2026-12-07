@@ -1,4 +1,4 @@
-﻿; Установщик «Воробья» (внутреннее имя TorrentClient). Версия передаётся ключом: ISCC /DAppVersion=0.1.0
+﻿; Установщик Sparrow Torrent (внутреннее имя TorrentClient). Версия передаётся ключом: ISCC /DAppVersion=0.1.0
 #ifndef AppVersion
   #error Передайте версию: ISCC /DAppVersion=<версия> installer\TorrentClient.iss
 #endif
@@ -7,7 +7,7 @@
 ; AppId сгенерирован один раз и НИКОГДА не меняется: по нему установка поверх старой
 ; распознаёт уже установленную программу. Другой GUID сломает обновление.
 AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}
-AppName=Воробей
+AppName=Sparrow Torrent
 AppVersion={#AppVersion}
 PrivilegesRequired=lowest
 ; При PrivilegesRequired=lowest {autopf} — %LOCALAPPDATA%\Programs.
@@ -25,31 +25,84 @@ UninstallDisplayIcon={app}\TorrentClient.exe
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
+; Язык установщика — язык Windows, без вопроса. Если такого языка нет в списке ниже
+; (узбекский, китайский и другие), берётся первый — английский.
+ShowLanguageDialog=no
 
 [Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
+Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
+Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
+
+[CustomMessages]
+; Тексты — как в словарях программы (torrentclient/i18n), имя программы одно на всех языках.
+english.DesktopIcon=Create a desktop shortcut
+russian.DesktopIcon=Создать ярлык на рабочем столе
+spanish.DesktopIcon=Crear un acceso directo en el escritorio
+brazilianportuguese.DesktopIcon=Criar um atalho na área de trabalho
+french.DesktopIcon=Créer un raccourci sur le bureau
+german.DesktopIcon=Verknüpfung auf dem Desktop erstellen
+turkish.DesktopIcon=Masaüstünde kısayol oluştur
+ukrainian.DesktopIcon=Створити ярлик на робочому столі
+japanese.DesktopIcon=デスクトップにショートカットを作成する
+english.Associate=Open .torrent files and magnet links with this app
+russian.Associate=Открывать .torrent и magnet-ссылки этой программой
+spanish.Associate=Abrir archivos .torrent y enlaces magnet con este programa
+brazilianportuguese.Associate=Abrir arquivos .torrent e links magnet com este programa
+french.Associate=Ouvrir les fichiers .torrent et les liens magnet avec cette application
+german.Associate=.torrent-Dateien und Magnet-Links mit diesem Programm öffnen
+turkish.Associate=.torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç
+ukrainian.Associate=Відкривати .torrent і magnet-посилання цією програмою
+japanese.Associate=.torrent ファイルとマグネットリンクをこのアプリで開く
+english.LaunchApp=Launch Sparrow Torrent
+russian.LaunchApp=Запустить Sparrow Torrent
+spanish.LaunchApp=Iniciar Sparrow Torrent
+brazilianportuguese.LaunchApp=Abrir o Sparrow Torrent
+french.LaunchApp=Lancer Sparrow Torrent
+german.LaunchApp=Sparrow Torrent starten
+turkish.LaunchApp=Sparrow Torrent’ı başlat
+ukrainian.LaunchApp=Запустити Sparrow Torrent
+japanese.LaunchApp=Sparrow Torrent を起動する
+english.RemoveSettings=Delete the settings and the list of downloads? Downloaded files will stay where they are.
+russian.RemoveSettings=Удалить настройки и список загрузок? Скачанные файлы останутся на месте.
+spanish.RemoveSettings=¿Eliminar la configuración y la lista de descargas? Los archivos descargados se quedarán donde están.
+brazilianportuguese.RemoveSettings=Excluir as configurações e a lista de downloads? Os arquivos baixados continuarão onde estão.
+french.RemoveSettings=Supprimer les paramètres et la liste des téléchargements ? Les fichiers téléchargés resteront à leur place.
+german.RemoveSettings=Einstellungen und die Liste der Downloads löschen? Heruntergeladene Dateien bleiben, wo sie sind.
+turkish.RemoveSettings=Ayarlar ve indirme listesi silinsin mi? İndirilen dosyalar yerinde kalır.
+ukrainian.RemoveSettings=Видалити параметри і список завантажень? Завантажені файли залишаться на місці.
+japanese.RemoveSettings=設定とダウンロードの一覧を削除しますか？ダウンロードしたファイルはそのまま残ります。
 
 [Tasks]
-Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; Flags: unchecked
-Name: "associate"; Description: "Открывать .torrent и magnet-ссылки этой программой"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
+Name: "associate"; Description: "{cm:Associate}"
 
 [InstallDelete]
 ; Файлы прежней версии PyInstaller, которых нет в новой, иначе копились бы от обновления к обновлению.
 Type: filesandordirs; Name: "{app}\_internal"
-; Ярлыки 0.2.x назывались «TorrentClient»; новые — «Воробей». Старые убираем, чтобы не было двух.
+; Ярлыки 0.2.x назывались «TorrentClient», 0.3.x — «Воробей»; новые — «Sparrow Torrent».
+; Старые убираем, чтобы не было двух.
 Type: files; Name: "{autoprograms}\TorrentClient.lnk"
 Type: files; Name: "{autodesktop}\TorrentClient.lnk"
+Type: files; Name: "{autoprograms}\Воробей.lnk"
+Type: files; Name: "{autodesktop}\Воробей.lnk"
 
 [Files]
 Source: "..\dist\TorrentClient\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Воробей"; Filename: "{app}\TorrentClient.exe"
-Name: "{autodesktop}\Воробей"; Filename: "{app}\TorrentClient.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Sparrow Torrent"; Filename: "{app}\TorrentClient.exe"
+Name: "{autodesktop}\Sparrow Torrent"; Filename: "{app}\TorrentClient.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\TorrentClient.exe"; Parameters: "--register-associations"; Tasks: associate; Flags: runhidden waituntilterminated
-Filename: "{app}\TorrentClient.exe"; Description: "Запустить «Воробей»"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\TorrentClient.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 ; Режим обновления (/UPDATE): после тихой установки запускаем новую версию сами.
 Filename: "{app}\TorrentClient.exe"; Flags: nowait; Check: IsUpdate
 
@@ -95,11 +148,12 @@ begin
 end;
 
 // Скачанные файлы не удаляются ни при каком ответе. Только настройки и список загрузок.
+// Вопрос — на языке, выбранном при установке.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    if MsgBox('Удалить настройки и список загрузок? Скачанные файлы останутся на месте.',
+    if MsgBox(CustomMessage('RemoveSettings'),
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(ExpandConstant('{userappdata}\TorrentClient'), True, True, True);
   end;

@@ -1,4 +1,5 @@
-"""Свойства TorrentClient.exe для PyInstaller (--version-file): описание и продукт «Воробей».
+"""Свойства TorrentClient.exe для PyInstaller (--version-file): описание и продукт
+«Sparrow Torrent».
 
 Запуск из корня репозитория: .venv\\Scripts\\python.exe -m tools.version_info [версия]
 Пишет build\\version_info.txt; без версии берёт __version__ из torrentclient/__init__.py.

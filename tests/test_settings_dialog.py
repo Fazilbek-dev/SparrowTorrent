@@ -336,7 +336,7 @@ def test_associations_button_registers_then_explains_then_opens_settings(qtbot):
     assert [c[0] for c in calls] == ["register", "is_default", "info", "open"]
     assert calls[0] == ("register", "CMD") and calls[1] == ("is_default", "CMD")
     assert f"выберите «{APP_NAME}»." in calls[2][1]
-    assert APP_NAME == "Воробей"
+    assert APP_NAME == "Sparrow Torrent"
 
 
 def test_associations_button_does_not_open_settings_when_already_default(qtbot):
@@ -351,7 +351,7 @@ def test_associations_button_does_not_open_settings_when_already_default(qtbot):
     )
     dialog.assoc_button.click()
     assert [c[0] for c in calls] == ["register", "info"]
-    assert "выберите" not in calls[1][1] and "«Воробей»" in calls[1][1]
+    assert "выберите" not in calls[1][1] and "«Sparrow Torrent»" in calls[1][1]
     assert "TorrentClient" not in calls[1][1]
 
 

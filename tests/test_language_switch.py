@@ -220,8 +220,7 @@ def _all_widget_texts(window) -> list[str]:
 
 
 def _cyrillic(texts: list[str]) -> list[str]:
-    # Имя программы — одно на всех языках (переименование — в задаче 7).
-    return [s for s in texts if CYRILLIC.search(s.replace(APP_NAME, ""))]
+    return [s for s in texts if CYRILLIC.search(s)]
 
 
 def _prepare(qtbot, window, engine, payload, tmp_path):
@@ -289,7 +288,7 @@ def _russian_left(code: str, texts: list[str]) -> list[str]:
         ru, uk = (importlib.import_module(f"{i18n.__name__}.{c}") for c in ("ru", "uk"))
         russian = set(ru.TEXTS.values()) - set(uk.TEXTS.values())
         return [s for s in texts
-                if RUSSIAN_ONLY.search(s.replace(APP_NAME, "")) or s in russian]
+                if RUSSIAN_ONLY.search(s) or s in russian]
     return _cyrillic(texts)
 
 
