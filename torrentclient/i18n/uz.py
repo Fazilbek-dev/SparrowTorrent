@@ -38,7 +38,7 @@ TEXTS: dict[str, str] = {
 
     # Состояния торрента (метка на карточке).
     "state.metadata": "Ma’lumot",
-    "state.checking": "Tekshiruv",
+    "state.checking": "Tekshirilmoqda",
     "state.downloading": "Yuklanmoqda",
     "state.seeding": "Tayyor",
     "state.paused": "Pauzada",
@@ -84,7 +84,7 @@ TEXTS: dict[str, str] = {
     "action.more": "Yana",
 
     # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
-    "menu.move_top": "Birinchi yuklab olish",
+    "menu.move_top": "Birinchi bo‘lib yuklab olish",
     "menu.priority": "Ustuvorlik",
     "menu.copy_magnet": "Magnet havolani nusxalash",
     "menu.recheck": "Fayllarni tekshirish",
@@ -111,7 +111,7 @@ TEXTS: dict[str, str] = {
     "filter.error": "Xatolar",
     "sidebar.title": "Torrentlar",
     "sidebar.speed_now": "Hozirgi tezlik",
-    "sidebar.speed_in": "qabul",
+    "sidebar.speed_in": "yuklab olish",
     "sidebar.speed_out": "uzatish",
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
@@ -204,11 +204,11 @@ TEXTS: dict[str, str] = {
     "add.save_to": "Saqlash joyi",
     "add.subfolder": "Alohida jildga joylash",
     "add.subfolder_named": "“{name}” alohida jildiga joylash",
-    "add.subfolder_hint": "O‘chirilsa, fayllar to‘g‘ridan-to‘g‘ri tanlangan jildga tushadi",
+    "add.subfolder_hint": "Belgilanmasa, fayllar to‘g‘ridan-to‘g‘ri tanlangan jildga tushadi",
     "add.select_all": "Hammasini belgilash",
     "add.clear_all": "Belgilarni olib tashlash",
     "add.start": "Darhol boshlash",
-    "add.first": "Birinchi yuklab olish",
+    "add.first": "Birinchi bo‘lib yuklab olish",
     "add.button": "Qo‘shish",
     "add.no_files_yet": "Torrent haqida ma’lumot olingach, fayllar ro‘yxati paydo bo‘ladi",
     "add.selected": "{total} tadan {selected} tasi tanlandi",

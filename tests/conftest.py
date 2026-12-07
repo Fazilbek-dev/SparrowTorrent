@@ -59,7 +59,7 @@ def pytest_configure(config):
 
 # Китайский и японский шрифты Windows — сборники .ttc, а offscreen из QT_QPA_FONTDIR читает только
 # .ttf/.otf: без них часть иероглифов — квадратики, и ширина подписей не настоящая.
-_CJK_FONTS = ("msyh.ttc", "YuGothR.ttc")
+_CJK_FONTS = ("msyh.ttc", "msyhbd.ttc", "YuGothR.ttc", "YuGothB.ttc")  # обычный и жирный
 
 
 def _add_cjk_fonts() -> None:

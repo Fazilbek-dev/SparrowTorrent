@@ -32,7 +32,7 @@ TEXTS: dict[str, str] = {
     "button.browse": "浏览…",
 
     # Состояния торрента (метка на карточке).
-    "state.metadata": "获取信息",
+    "state.metadata": "获取信息中",
     "state.checking": "检查中",
     "state.downloading": "下载中",
     "state.seeding": "已完成",
@@ -43,7 +43,7 @@ TEXTS: dict[str, str] = {
     # Строка состояния карточки (`wording.status_line`).
     "status.metadata": "正在获取种子信息…",
     "status.checking": "正在检查已下载的文件…",
-    "status.searching": "正在寻找可以从中下载的用户…",
+    "status.searching": "正在寻找下载来源…",
     "status.stalled": "正在等待用户…",
     "status.downloading": "正在下载",
     "status.seeding": "正在分享给他人",
@@ -230,7 +230,7 @@ TEXTS: dict[str, str] = {
     "settings.queue": "同时运行的种子数",
     "settings.max_down": "同时下载",
     "settings.max_seed": "同时分享",
-    "settings.max_total": "总共活动",
+    "settings.max_total": "同时运行总数",
     "settings.queue_hint": "其余的显示为“排队中”，有空位时会自动开始",
     # «Внешний вид».
     "settings.language": "语言",
@@ -280,7 +280,7 @@ TEXTS: dict[str, str] = {
     "remove.button": "移除",
     # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
     "remove.delete_permanently": "永久删除",
-    "remove.more": "… 还有 {n} 个",
+    "remove.more": "…还有 {n} 个",
     "remove.recycle_failed": "无法移到回收站",
     "remove.delete_failed": "无法删除",
     "remove.shared": "列表中的其他种子需要这些文件，因此保留了它们：",

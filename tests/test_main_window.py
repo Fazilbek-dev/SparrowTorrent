@@ -1405,7 +1405,8 @@ def test_every_language_fits_800_px(code, themed, qtbot, engine, tmp_path, clean
         qtbot.addWidget(dialog)
         texts = (i18n.t("main.add_button"), i18n.t("settings.section.appearance"),
                  i18n.t("status.seeding"))
-        assert [t for t in texts if _missing_glyphs(t, w.font())] == []
+        missing = [t for t in texts if _missing_glyphs(t, w.font())]
+        assert missing == [], "нет шрифта для этих букв: см. _CJK_FONTS в tests/conftest.py"
         assert w.minimumSizeHint().width() <= 800
         assert dialog.minimumSizeHint().width() <= 800
     finally:

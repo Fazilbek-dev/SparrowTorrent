@@ -98,13 +98,13 @@ def test_catalogs_found():
     files = {p.stem for p in folder.glob("*.py")} - {"__init__", "plurals", "translit"}
     assert files == set(CODES)
     assert CODES == list(i18n.LANGUAGES)  # словарь есть у каждого языка
+    assert not hasattr(i18n, "_NAMES")  # подписи — только `NAME` словарей
 
 
 @pytest.mark.parametrize("code", CODES)
 def test_native_name_is_catalog_name(code):
     """Подпись в списке настроек — `NAME` словаря (другой таблицы подписей нет)."""
     assert i18n.native_name(code) == _cat(code).NAME == NAMES[code]
-    assert not hasattr(i18n, "_NAMES")
 
 
 @pytest.mark.parametrize("code", CODES)
@@ -188,7 +188,6 @@ FRENCH_NBSP_BEFORE = re.compile(r"(?<! )[:;?!»]")
 FRENCH_NBSP_AFTER = re.compile(r"«(?! )")
 
 
-@pytest.mark.skipif("fr" not in CODES, reason="французского словаря ещё нет")
 def test_french_typography():
     cat = _cat("fr")
     strings = {k: _literal(v) for k, v in cat.TEXTS.items()}
@@ -211,7 +210,6 @@ UZBEK_OTHER_APOSTROPHES = re.compile("['`ʻʼ]")
 UZBEK_TURNED_COMMA = re.compile("(?<![oOgG])‘")
 
 
-@pytest.mark.skipif("uz" not in CODES, reason="узбекского словаря ещё нет")
 def test_uzbek_apostrophes_consistent():
     strings = [s.replace(APP_NAME, "") for s in _all_strings(_cat("uz"))]
     assert [s for s in strings if UZBEK_OTHER_APOSTROPHES.search(s)] == []
@@ -291,7 +289,6 @@ def test_main_texts_have_no_forbidden_words(code, lang):
             if _jargon(t, words, code)} == {}
 
 
-@pytest.mark.skipif("tr" not in CODES, reason="турецкого словаря ещё нет")
 def test_turkish_capital_dotted_i_is_caught(lang):
     """`casefold` даёт из «İ» «i» и отдельную точку (U+0307): без её удаления «İZLEYİCİLER»
     не совпало бы с «izleyici»."""
@@ -303,7 +300,6 @@ def test_turkish_capital_dotted_i_is_caught(lang):
     assert wording.forbidden_words("EŞLER") == ["eşler"]
 
 
-@pytest.mark.skipif("zh" not in CODES, reason="китайского словаря ещё нет")
 def test_chinese_forbidden_words_found_inside_text(lang):
     """В китайском и японском слова не разделены пробелами: запрещённое слово ищется в любом
     месте текста, а не только в начале слова."""
@@ -316,12 +312,18 @@ def test_chinese_forbidden_words_found_inside_text(lang):
     assert _jargon("正在做种", ("做种",), "ru") == []  # с границей слова — не нашлось бы
 
 
+def test_japanese_forbidden_words_found_inside_text(lang):
+    lang("ja")
+    assert wording.forbidden_words("シード中") == ["シード"]
+    assert wording.forbidden_words("接続中のピア数") == ["ピア"]
+    assert wording.forbidden_words("コピー、スピード") == []  # «ピー» — не «ピア»
+
+
 # Подписи, которые Qt рисует прописными (`QFont.Capitalization.AllUppercase` в
 # `sidebar._caption`). Qt переводит «i» в «I» без учёта языка, а по-турецки нужна «İ».
 UPPERCASE_KEYS = ("sidebar.title", "sidebar.speed_now")
 
 
-@pytest.mark.skipif("tr" not in CODES, reason="турецкого словаря ещё нет")
 def test_turkish_uppercase_captions_have_no_dotted_i():
     texts = {k: _cat("tr").TEXTS[k] for k in UPPERCASE_KEYS}
     assert {k: v for k, v in texts.items() if "i" in v} == {}
