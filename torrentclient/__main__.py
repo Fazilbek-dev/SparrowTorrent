@@ -14,6 +14,7 @@ from torrentclient.engine import Engine
 from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
 from torrentclient.storage import Storage, default_root
 from torrentclient.ui.main_window import MainWindow
+from torrentclient.ui.theme import ThemeManager
 from torrentclient.winshell import (
     launch_command,
     register_associations,
@@ -76,6 +77,8 @@ def main() -> int:
     app.setApplicationName("TorrentClient")
     # Крестик окна сворачивает в трей; выход — через QApplication.quit() (меню трея и окна).
     app.setQuitOnLastWindowClosed(False)
+    # Тема применяется, как только известны настройки, — до создания окна.
+    theme = ThemeManager(app)
     reqs = parse_args(sys.argv)
 
     # Основной экземпляр держит RUNNING_MUTEX до выхода: по нему установщик и программа
@@ -95,6 +98,7 @@ def main() -> int:
     _install_excepthook()
     log.info("Запуск TorrentClient")
     settings = storage.load_settings()
+    theme.apply(settings)
     engine = Engine(storage, settings)
     try:
         window = MainWindow(engine, storage, settings)

@@ -280,3 +280,42 @@ def is_default_torrent_handler(exe_command: str) -> bool:
 
 def open_default_apps_settings() -> None:
     os.startfile("ms-settings:defaultapps")
+
+
+# --- Оформление окон (DWM) ---
+
+_DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+_DWMWA_WINDOW_CORNER_PREFERENCE = 33
+_DWMWA_BORDER_COLOR = 34
+_DWMWCP_ROUND = 2
+
+
+def _dwm_set(hwnd: int, attribute: int, value: int) -> bool:
+    """DwmSetWindowAttribute с 4-байтовым значением. Ошибки (нет окна, старая Windows, нет
+    dwmapi) игнорируются: оформление окна не стоит падения программы."""
+    if not hwnd:
+        return False
+    try:
+        dwm = ctypes.WinDLL("dwmapi")
+        dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p,
+                                              wintypes.DWORD]
+        dwm.DwmSetWindowAttribute.restype = ctypes.c_long
+        data = wintypes.DWORD(value)
+        return dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(data),
+                                         ctypes.sizeof(data)) == 0
+    except (OSError, AttributeError, ctypes.ArgumentError):
+        return False
+
+
+def set_dark_title_bar(hwnd: int, dark: bool) -> bool:
+    """Тёмный или светлый заголовок окна (Windows 10 20H1+ и 11). True, если Windows приняла."""
+    return _dwm_set(hwnd, _DWMWA_USE_IMMERSIVE_DARK_MODE, 1 if dark else 0)
+
+
+def set_popup_frame(hwnd: int, border: str) -> bool:
+    """Всплывающее окно (меню, список, подсказка): скруглённые углы и рамка цвета `border`
+    (`#rrggbb`). Работает в Windows 11; в Windows 10 ничего не меняет."""
+    r, g, b = int(border[1:3], 16), int(border[3:5], 16), int(border[5:7], 16)
+    rounded = _dwm_set(hwnd, _DWMWA_WINDOW_CORNER_PREFERENCE, _DWMWCP_ROUND)
+    colored = _dwm_set(hwnd, _DWMWA_BORDER_COLOR, r | (g << 8) | (b << 16))
+    return rounded and colored

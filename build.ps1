@@ -60,6 +60,7 @@ if (-not (Test-Path $pyinstaller)) {
     --icon torrentclient\ui\icon.ico `
     --collect-binaries libtorrent `
     --add-data 'torrentclient\ui\icon.svg;torrentclient\ui' `
+    --add-data 'torrentclient\ui\icons;torrentclient\ui\icons' `
     torrentclient\__main__.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller завершился с ошибкой (код $LASTEXITCODE)." }
 
