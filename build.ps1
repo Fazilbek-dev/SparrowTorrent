@@ -48,6 +48,10 @@ if ($Release) {
     if ($changelogText -notmatch "(?m)^## $([regex]::Escape($relVersion))\s*$") {
         throw "В CHANGELOG.md нет раздела «## $relVersion». Допишите его и закоммитьте."
     }
+    # Описание изменений нужно на всех языках программы (docs\changelog\CHANGELOG.<код>.md):
+    # каких языков не хватает, tools.release пишет выше.
+    & $python -m tools.release notes --version $relVersion --check
+    if ($LASTEXITCODE -ne 0) { throw "Раздела «## $relVersion» нет в журнале изменений на некоторых языках (список выше). Допишите разделы и закоммитьте." }
 }
 
 # --- Программа ---
@@ -133,9 +137,13 @@ if (-not (Test-Path $setup)) { throw "Не найден $setup." }
 & $python -m tools.release manifest --setup $setup --version $version --out dist
 if ($LASTEXITCODE -ne 0) { throw "Не удалось создать манифест обновления (код $LASTEXITCODE)." }
 
-& $python -m tools.release notes --version $version --changelog CHANGELOG.md --out dist\release-notes.md
-if ($LASTEXITCODE -ne 0) { throw "Не удалось получить заметки о выпуске (код $LASTEXITCODE)." }
-Write-Host "Заметки о выпуске: dist\release-notes.md"
+# Описание изменений на всех языках: release-notes.md (русский, его читают 0.3.x),
+# release-notes.<код>.md (программа берёт файл своего языка) и release-body.md (страница выпуска).
+& $python -m tools.release notes --version $version --root . --out-dir dist
+if ($LASTEXITCODE -ne 0) { throw "Не удалось получить описание изменений (код $LASTEXITCODE)." }
+$notesCount = @(Resolve-Path 'dist\release-notes.*.md').Count
+if ($notesCount -ne "$codes".Trim().Split(' ').Count) { throw "В dist лишние или не все файлы release-notes.<код>.md ($notesCount). Удалите лишние и повторите выпуск." }
+Write-Host "Описание изменений: dist\release-notes*.md, страница выпуска: dist\release-body.md"
 
 $answer = Read-Host "Опубликовать выпуск v$version на GitHub? (y/n)"
 if ($answer -ne 'y') {
@@ -143,6 +151,7 @@ if ($answer -ne 'y') {
     return
 }
 
-gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig dist\release-notes.md --title "Sparrow Torrent $version" --notes-file dist\release-notes.md
+# PowerShell не раскрывает * для внешних программ: файлы языков перечисляет Resolve-Path.
+gh release create "v$version" --target $headSha $setup dist\update.json dist\update.json.sig dist\release-notes.md (Resolve-Path 'dist\release-notes.*.md' -Relative) --title "Sparrow Torrent $version" --notes-file dist\release-body.md
 if ($LASTEXITCODE -ne 0) { throw "gh release create завершился с ошибкой (код $LASTEXITCODE)." }
 Write-Host "Выпуск v$version опубликован."

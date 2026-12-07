@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, __version__, updater
+from torrentclient import APP_NAME, __version__, i18n, updater
 from torrentclient.i18n import t
 from torrentclient.settings import Settings
 from torrentclient.update_check import (
@@ -197,7 +197,10 @@ class UpdateController(QObject):
         if self._busy:
             return
         self._set_busy(True)
-        self._run(lambda: self._check(__version__), self._checked, manual)
+        # Язык описания изменений берётся здесь, в потоке GUI: фоновый поток не читает
+        # текущий язык, пока его могут переключать.
+        language = i18n.current()
+        self._run(lambda: self._check(__version__, language=language), self._checked, manual)
 
     @Slot(bool, object)
     @_resets_busy_on_error

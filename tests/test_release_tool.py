@@ -1,8 +1,10 @@
 import hashlib
+from pathlib import Path
 
 import pytest
 
 from torrentclient import ed25519
+from torrentclient.i18n import LANGUAGES, native_name
 from torrentclient.update_check import verify_manifest
 from tools.release import changelog_section, keygen, make_manifest
 
@@ -37,16 +39,108 @@ def test_changelog_section():
         changelog_section(text, "0.3.0")
 
 
-def test_notes_out_writes_utf8_cyrillic(tmp_path):
+OTHERS = [c for c in LANGUAGES if c != "ru"]
+
+
+def _changelogs(root, version="0.4.0", *, without=()):
+    """CHANGELOG.md (русский) и docs/changelog/CHANGELOG.<код>.md с разделами двух версий;
+    у языков из without раздела version нет."""
+    def text(code):
+        head = f"## {version}\n\n- {code}: новое\n\n" if code not in without else ""
+        return f"# Changelog\n\n{head}## 0.1.0\n\n- {code}: old\n"
+
+    (root / "CHANGELOG.md").write_text(text("ru").replace("ru: новое", "Обновление программы"),
+                                       encoding="utf-8")
+    folder = root / "docs" / "changelog"
+    folder.mkdir(parents=True)
+    for code in OTHERS:
+        (folder / f"CHANGELOG.{code}.md").write_text(text(code), encoding="utf-8")
+
+
+def _notes(root, out, *extra):
     from tools.release import main
 
-    log = tmp_path / "CHANGELOG.md"
-    log.write_text("## 0.2.0\n- Обновление программы\n\n## 0.1.0\n- x\n", encoding="utf-8")
-    out = tmp_path / "notes.md"
-    assert main(["notes", "--version", "0.2.0", "--changelog", str(log), "--out", str(out)]) == 0
-    raw = out.read_bytes()
-    assert not raw.startswith(b"\xef\xbb\xbf")
-    assert raw.decode("utf-8") == "- Обновление программы"
+    return main(["notes", "--version", "0.4.0", "--root", str(root), "--out-dir", str(out),
+                 *extra])
+
+
+def test_release_notes_command_writes_all_languages(tmp_path):
+    _changelogs(tmp_path)
+    out = tmp_path / "dist"
+    assert _notes(tmp_path, out) == 0
+    names = sorted(p.name for p in out.iterdir())
+    assert names == sorted([f"release-notes.{c}.md" for c in LANGUAGES]
+                           + ["release-notes.md", "release-body.md"])
+    for path in out.iterdir():
+        assert not path.read_bytes().startswith(b"\xef\xbb\xbf"), path.name  # UTF-8 без BOM
+    # release-notes.md — русский, его читают уже установленные 0.3.x.
+    russian = "- Обновление программы"
+    assert (out / "release-notes.md").read_bytes().decode("utf-8") == russian
+    assert (out / "release-notes.ru.md").read_bytes().decode("utf-8") == russian
+    for code in OTHERS:
+        assert (out / f"release-notes.{code}.md").read_text(encoding="utf-8") == f"- {code}: новое"
+
+
+def test_release_body_english_and_russian_open_others_folded(tmp_path):
+    _changelogs(tmp_path)
+    out = tmp_path / "dist"
+    assert _notes(tmp_path, out) == 0
+    body = (out / "release-body.md").read_bytes().decode("utf-8")
+    assert body.startswith("## English\n\n- en: новое\n\n## Русский\n\n- Обновление программы\n")
+    blocks = body.split("<details>")[1:]
+    assert len(blocks) == 9
+    for block, code in zip(blocks, [c for c in OTHERS if c != "en"]):
+        # Пустые строки вокруг текста: без них GitHub не разбирает Markdown внутри <details>.
+        assert block.startswith(f"<summary>{native_name(code)}</summary>\n\n- {code}: новое\n\n")
+        assert block.rstrip().endswith("</details>")
+    assert "0.1.0" not in body and ": old" not in body
+
+
+@pytest.mark.parametrize("missing", [("ja",), ("de", "uk"), ("ru",)])
+def test_release_refuses_missing_translation(tmp_path, capsys, missing):
+    _changelogs(tmp_path, without=missing)
+    out = tmp_path / "dist"
+    assert _notes(tmp_path, out) == 1
+    err = capsys.readouterr().err
+    assert "0.4.0" in err
+    for code in missing:
+        assert code in err
+    assert not out.exists()  # ничего не записано
+
+
+def test_release_refuses_missing_translation_file(tmp_path, capsys):
+    _changelogs(tmp_path)
+    (tmp_path / "docs" / "changelog" / "CHANGELOG.tr.md").unlink()
+    assert _notes(tmp_path, tmp_path / "dist") == 1
+    assert "tr" in capsys.readouterr().err
+
+
+def test_release_refuses_empty_section(tmp_path, capsys):
+    _changelogs(tmp_path)
+    (tmp_path / "docs" / "changelog" / "CHANGELOG.fr.md").write_text(
+        "## 0.4.0\n\n## 0.1.0\n- old\n", encoding="utf-8")
+    assert _notes(tmp_path, tmp_path / "dist") == 1
+    assert "fr" in capsys.readouterr().err
+
+
+def test_release_notes_check_only_writes_nothing(tmp_path, capsys):
+    from tools.release import main
+
+    _changelogs(tmp_path)
+    assert main(["notes", "--version", "0.4.0", "--root", str(tmp_path), "--check"]) == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["CHANGELOG.md", "docs"]
+    other = tmp_path / "other"
+    other.mkdir()
+    _changelogs(other, without=("zh",))
+    assert main(["notes", "--version", "0.4.0", "--root", str(other), "--check"]) == 1
+    assert "zh" in capsys.readouterr().err
+
+
+def test_repository_changelogs_have_every_language():
+    """Каждый язык программы, кроме русского, — свой журнал в docs/changelog."""
+    root = Path(__file__).resolve().parent.parent
+    found = sorted(p.name for p in (root / "docs" / "changelog").glob("CHANGELOG.*.md"))
+    assert found == sorted(f"CHANGELOG.{c}.md" for c in OTHERS)
 
 
 def _setup_exe(tmp_path, version="0.2.0"):

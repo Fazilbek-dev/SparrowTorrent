@@ -1,6 +1,7 @@
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtWidgets import (
@@ -58,6 +59,7 @@ class Harness:
         self.asked = []
         self.answer = answer
         self.checks = []
+        self.languages = []
         self._check = check or (lambda current: None)
         self.ctl = UpdateController(
             self.window,
@@ -72,8 +74,9 @@ class Harness:
         )
         self.qtbot = qtbot
 
-    def _count_check(self, current):
+    def _count_check(self, current, *, language):
         self.checks.append(current)
+        self.languages.append(language)
         return self._check(current)
 
     def _save(self, s):
@@ -470,6 +473,34 @@ def test_busy_ignores_second_check(qtbot):
     h.wait_idle()
     assert len(threads) == 1
     assert h.messages == [i18n.t("update.up_to_date", version=__version__)]
+
+
+@pytest.mark.parametrize("manual", [True, False])
+def test_check_gets_language_taken_when_check_starts(qtbot, monkeypatch, manual):
+    """Язык описания изменений — текущий язык программы. Берётся в потоке GUI в момент
+    запуска проверки, а не в фоновом потоке: смена языка в это время его не путает."""
+    targets = []
+
+    class DeferredThread:  # поток «запускается» вручную, после смены языка
+        def __init__(self, target, name, daemon):
+            targets.append(target)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(update_flow, "threading",
+                        SimpleNamespace(Thread=DeferredThread, Event=threading.Event))
+    monkeypatch.setattr(i18n, "_current", "de")
+    h = Harness(qtbot, Settings(auto_check_updates=True))
+    if manual:
+        h.ctl.check_now()
+    else:
+        h.ctl.auto_check_if_due()
+    [target] = targets
+    monkeypatch.setattr(i18n, "_current", "ja")
+    target()
+    h.wait_idle()
+    assert h.languages == ["de"]
 
 
 # --- окно «Доступно обновление» ---

@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from torrentclient import INTERNAL_NAME, update_key
+from torrentclient.i18n import LANGUAGES
 from torrentclient.update_check import (
     IntegrityError, Manifest, NetworkError, UpdateCancelled, is_newer,
     manifest_version, verify_manifest,
@@ -30,7 +31,8 @@ _MANIFEST_MAX = 64 * 1024
 _SIGNATURE_MAX = 1024
 _NOTES_MAX = 64 * 1024
 _SIGNATURE_NAME = "update.json.sig"
-_NOTES_NAME = "release-notes.md"
+_NOTES_NAME = "release-notes.md"  # русский; его читают и 0.3.x
+_NOTES_FALLBACK = "en"
 _HOSTS = {"github.com"}
 _HOST_SUFFIX = ".githubusercontent.com"
 # Сетевые сбои, которые не являются OSError (HTTPException, UnicodeError от неверного IDNA-хоста).
@@ -156,18 +158,32 @@ def _release_file_url(version: str, name: str) -> str:
     return f"{RELEASES_URL}/download/v{version}/{name}"
 
 
-def _notes(http: Http, version: str) -> str:
-    """Список изменений — только для показа; его нет или сбой сети — пустой текст."""
-    try:
-        raw = http.get(_release_file_url(version, _NOTES_NAME), max_bytes=_NOTES_MAX)
-    except (FileNotFoundError, NetworkError, IntegrityError):
-        return ""
-    return raw.decode("utf-8", errors="replace")
+def _notes_names(language: str) -> list[str]:
+    """Файлы описания изменений по порядку: язык пользователя, английский, русский
+    (`release-notes.md` — его же читают 0.3.x). Код языка попадает в адрес, поэтому
+    берётся только из списка языков программы."""
+    names = [f"release-notes.{language}.md"] if language in LANGUAGES else []
+    names += [f"release-notes.{_NOTES_FALLBACK}.md", _NOTES_NAME]
+    return list(dict.fromkeys(names))
+
+
+def _notes(http: Http, version: str, language: str) -> str:
+    """Список изменений — только для показа. Файла нет или сбой сети — берётся следующий;
+    не вышло ни с одним — пустой текст."""
+    for name in _notes_names(language):
+        try:
+            raw = http.get(_release_file_url(version, name), max_bytes=_NOTES_MAX)
+        except (FileNotFoundError, NetworkError, IntegrityError):
+            continue
+        return raw.decode("utf-8", errors="replace")
+    return ""
 
 
 def check_for_update(current: str, *, http: Http | None = None,
-                     public_key: bytes = update_key.PUBLIC_KEY) -> Update | None:
-    """Возвращает проверенное обновление или None, если новее ничего нет."""
+                     public_key: bytes = update_key.PUBLIC_KEY,
+                     language: str = "ru") -> Update | None:
+    """Возвращает проверенное обновление или None, если новее ничего нет. language — код
+    языка программы: на нём (если есть) приходит описание изменений."""
     http = http or Http()
     try:
         manifest_bytes = http.get(LATEST_MANIFEST_URL, max_bytes=_MANIFEST_MAX)
@@ -184,7 +200,7 @@ def check_for_update(current: str, *, http: Http | None = None,
     except FileNotFoundError as e:
         raise IntegrityError("The release has no update signature") from e
     manifest = verify_manifest(manifest_bytes, signature, public_key)
-    return Update(manifest.version, _notes(http, manifest.version), manifest,
+    return Update(manifest.version, _notes(http, manifest.version, language), manifest,
                   _release_file_url(manifest.version, manifest.file))
 
 

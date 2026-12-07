@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from torrentclient.i18n import LANGUAGES
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -52,9 +54,26 @@ def test_release_switch_and_commands_in_build_script():
     assert "param(" in text and "[switch]$Release" in text
     assert "gh release create" in text
     assert "tools.release manifest" in text
-    # Программа берёт список изменений из файла выпуска, а не из API GitHub.
+    # Программа берёт список изменений из файла выпуска, а не из API GitHub:
+    # release-notes.md (русский, для 0.3.x) и release-notes.<код>.md на всех языках.
     create = next(line for line in text.splitlines() if line.startswith("gh release create"))
     assert "dist\\update.json.sig dist\\release-notes.md " in create
+    # PowerShell не раскрывает * для внешних программ: список файлов — через Resolve-Path.
+    assert "(Resolve-Path 'dist\\release-notes.*.md' -Relative)" in create
+    assert '--title "Sparrow Torrent $version"' in create
+    assert "--notes-file dist\\release-body.md" in create
+    notes = "tools.release notes --version $version --root . --out-dir dist"
+    assert notes in text and text.index(notes) < text.index("gh release create")
+
+
+def test_release_refuses_without_changelog_in_every_language():
+    """До сборки: для версии есть раздел в CHANGELOG.md и во всех переводах."""
+    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
+    check = "tools.release notes --version $relVersion --check"
+    assert check in text
+    assert text.index(check) < text.index("& $pyinstaller")
+    after = text[text.index(check):].splitlines()[1]
+    assert after.lstrip().startswith("if ($LASTEXITCODE -ne 0) { throw ")
 
 
 def test_changelog_has_current_version_section():
@@ -63,6 +82,18 @@ def test_changelog_has_current_version_section():
 
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert f"## {__version__}" in text
+    assert changelog_section(text, __version__)
+
+
+@pytest.mark.parametrize("code", [c for c in LANGUAGES if c != "ru"])
+def test_translated_changelog_has_current_version_section(code):
+    """Перевод журнала — docs/changelog/CHANGELOG.<код>.md; без раздела версии выпуск не
+    публикуется."""
+    from tools.release import changelog_section
+    from torrentclient import __version__
+
+    text = (ROOT / "docs" / "changelog" / f"CHANGELOG.{code}.md").read_text(encoding="utf-8")
+    assert f"## {__version__}" in text.splitlines()
     assert changelog_section(text, __version__)
 
 

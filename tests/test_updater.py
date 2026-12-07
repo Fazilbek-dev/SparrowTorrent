@@ -33,7 +33,7 @@ class FakeHttp:
 
     def get(self, url, *, max_bytes):
         self.requested.append(url)
-        r = self.responses[url]
+        r = self.responses.get(url, FileNotFoundError(url))  # нет файла — как ответ 404
         if isinstance(r, Exception):
             raise r
         return r
@@ -50,7 +50,9 @@ class FakeHttp:
 LATEST = "https://github.com/Fazilbek-dev/TorrentClient/releases/latest/download/update.json"
 
 
-def make_http(ver, manifest_ver=None, with_sig=True, notes=b"notes", sign_seed=SEED):
+def make_http(ver, manifest_ver=None, with_sig=True, notes=b"notes", sign_seed=SEED,
+              notes_by_language=None):
+    """notes — release-notes.md (русский, для 0.3.x); notes_by_language — release-notes.<код>.md."""
     data = manifest_bytes(manifest_ver or ver)
     tag = f"{BASE}/v{ver}"
     responses = {
@@ -58,6 +60,8 @@ def make_http(ver, manifest_ver=None, with_sig=True, notes=b"notes", sign_seed=S
         f"{tag}/TorrentClient-Setup-{ver}.exe": INSTALLER,
         f"{tag}/release-notes.md": notes,
     }
+    for code, text in (notes_by_language or {}).items():
+        responses[f"{tag}/release-notes.{code}.md"] = text
     if with_sig:
         responses[f"{tag}/update.json.sig"] = ed25519.sign(sign_seed, data)
     else:
@@ -109,6 +113,50 @@ def test_missing_notes_are_empty():
     assert check_for_update("0.1.0", http=http, public_key=PUB).notes == ""
     http = make_http("0.2.0", notes=NetworkError("обрыв"))
     assert check_for_update("0.1.0", http=http, public_key=PUB).notes == ""
+
+
+def test_notes_in_user_language():
+    http = make_http("0.3.1", notes="Русский".encode(), notes_by_language={
+        "de": b"Deutsch", "en": b"English", "ru": "По-русски".encode()})
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language="de").notes == "Deutsch"
+    assert all(not u.endswith((".en.md", "/release-notes.md")) for u in http.requested)
+    http = make_http("0.3.1", notes_by_language={"ru": "По-русски".encode(), "en": b"English"})
+    assert check_for_update("0.3.0", http=http, public_key=PUB).notes == "По-русски"
+
+
+def test_notes_fall_back_to_english_then_russian():
+    tag = f"{BASE}/v0.3.1"
+    http = make_http("0.3.1", notes="Русский".encode(), notes_by_language={"en": b"English"})
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language="ja").notes == "English"
+    assert http.requested[-2:] == [f"{tag}/release-notes.ja.md", f"{tag}/release-notes.en.md"]
+
+    http = make_http("0.3.1", notes="Русский".encode())
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language="ja").notes == "Русский"
+    assert http.requested[-3:] == [f"{tag}/release-notes.ja.md", f"{tag}/release-notes.en.md",
+                                   f"{tag}/release-notes.md"]
+
+
+def test_notes_network_error_tries_next_file():
+    http = make_http("0.3.1", notes="Русский".encode(), notes_by_language={
+        "uz": NetworkError("обрыв"), "en": IntegrityError("большой")})
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language="uz").notes == "Русский"
+
+
+def test_notes_english_asked_once():
+    tag = f"{BASE}/v0.3.1"
+    http = make_http("0.3.1", notes=FileNotFoundError())
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language="en").notes == ""
+    notes = [u for u in http.requested if "release-notes" in u]
+    assert notes == [f"{tag}/release-notes.en.md", f"{tag}/release-notes.md"]
+
+
+@pytest.mark.parametrize("language", ["../x", "de/../../evil", "", "xx", "DE"])
+def test_notes_unknown_language_not_in_url(language):
+    tag = f"{BASE}/v0.3.1"
+    http = make_http("0.3.1", notes_by_language={"en": b"English"})
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language=language).notes == "English"
+    notes = [u for u in http.requested if "release-notes" in u]
+    assert notes == [f"{tag}/release-notes.en.md"]
 
 
 def test_missing_signature_asset():
