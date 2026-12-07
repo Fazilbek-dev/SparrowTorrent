@@ -122,7 +122,11 @@ RATIO_HINT = "Важно только на закрытых трекерах"
 ADVANCED_HINT = "хеш, трекеры, люди"
 HASH_TITLE = "Хеш"
 TRACKERS_TITLE = "Трекеры"
-EXPERT_TEXTS = (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE)
+# Раздел настроек «Для опытных» по спецификации называет DHT и трекер (пояснение в одну строку).
+SETTINGS_DHT = "DHT"
+SETTINGS_DHT_HINT = "Поиск участников без трекера"
+EXPERT_TEXTS = (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE,
+                SETTINGS_DHT, SETTINGS_DHT_HINT)
 
 
 # Окно «Добавить торрент».
@@ -142,6 +146,75 @@ ADD_NO_FILES_YET = "Список файлов появится, когда пр�
 # Подсказка о месте на диске под полем «Сохранить в».
 SPACE_ENOUGH = "{free} — хватит"
 SPACE_SHORT = "Не хватит места: нужно ещё {size}"
+
+
+# Окно «Настройки». «DHT» и его пояснение — в EXPERT_TEXTS выше.
+SETTINGS_TITLE = "Настройки"
+SETTINGS_SECTIONS = ("Основные", "Скорость", "Внешний вид", "Для опытных")
+SETTINGS_OK = "OK"
+SETTINGS_CANCEL = "Отмена"
+# «Основные».
+SETTINGS_DIR = "Папка загрузки"
+SETTINGS_BROWSE = "Обзор…"
+SETTINGS_SUBFOLDER = "Складывать каждый торрент в отдельную папку"
+SETTINGS_SUBFOLDER_HINT = "Можно поменять для каждого торрента при добавлении"
+SETTINGS_TRAY = "Крестик сворачивает в трей"
+SETTINGS_TRAY_HINT = "Закачки продолжатся; выйти можно из меню значка у часов"
+SETTINGS_ASSOC = "Открывать .torrent и magnet этой программой"
+SETTINGS_UPDATES = "Проверять обновления автоматически"
+SETTINGS_UPDATES_HINT = "Раз в день; обновление ставится только после вашего согласия"
+# «Скорость».
+SETTINGS_LIMITS = "Ограничение скорости"
+SETTINGS_LIMIT_DOWN = "Ограничить скачивание до"
+SETTINGS_LIMIT_UP = "Ограничить отдачу до"
+SETTINGS_NO_LIMIT = "без ограничения"
+SETTINGS_QUEUE = "Сколько торрентов работает одновременно"
+SETTINGS_MAX_DOWN = "Одновременно качать"
+SETTINGS_MAX_SEED = "Одновременно раздавать"
+SETTINGS_MAX_TOTAL = "Всего активных"
+SETTINGS_QUEUE_HINT = "Остальные ждут «В очереди» и начнут сами, когда освободится место"
+# «Внешний вид».
+THEME_LABEL = {"dark": "Тёмная", "light": "Светлая", "system": "Как в Windows"}
+SETTINGS_ACCENT = "Цвет акцента"
+ACCENT_LABEL = {"teal": "Бирюзовый", "blue": "Синий", "purple": "Фиолетовый",
+                "orange": "Оранжевый", "pink": "Розовый"}
+SETTINGS_TEXT_SIZE = "Размер текста"
+TEXT_SIZE_LABEL = ("Обычный", "Крупный")
+SETTINGS_APPEARANCE_HINT = "Изменения видны сразу; «Отмена» вернёт прежний вид"
+# «Для опытных».
+SETTINGS_PORT = "Порт"
+SETTINGS_PORT_PLACEHOLDER = "выберется автоматически"
+SETTINGS_PORT_HINT = "0 — выбрать автоматически"
+SETTINGS_PORT_ERROR = "Порт: 0 или число от {low} до {high}"
+SETTINGS_ENCRYPTION = "Шифрование"
+SETTINGS_ENCRYPTION_CHOICES = {"prefer": "Предпочитать", "require": "Требовать"}
+SETTINGS_ENCRYPTION_HINT = "«Требовать» — только с шифрованием, но участников меньше"
+SETTINGS_LSD = "LSD"
+SETTINGS_LSD_HINT = "Поиск участников в домашней сети"
+SETTINGS_UPNP = "UPnP и NAT-PMP"
+SETTINGS_UPNP_HINT = "Автоматически открыть порт на роутере"
+# Сообщения кнопки ассоциаций.
+ASSOC_DONE = ("Готово. Если .torrent-файлы открываются другой программой, Windows попросит "
+              "выбрать приложение — выберите «{app}».")
+ASSOC_ALREADY = ("Готово. Файлы .torrent открываются программой «{app}». При первом клике по "
+                 "magnet-ссылке браузер спросит разрешение — это нормально.")
+ASSOC_FAILED = "Не удалось зарегистрировать программу: {error}"
+ASSOC_SETTINGS_FAILED = "Не удалось открыть настройки Windows: {error}"
+
+# Все строки окна настроек, кроме EXPERT_TEXTS: в них нет жаргона.
+SETTINGS_TEXTS = (
+    SETTINGS_TITLE, *SETTINGS_SECTIONS, SETTINGS_OK, SETTINGS_CANCEL,
+    SETTINGS_DIR, SETTINGS_BROWSE, SETTINGS_SUBFOLDER, SETTINGS_SUBFOLDER_HINT, SETTINGS_TRAY,
+    SETTINGS_TRAY_HINT, SETTINGS_ASSOC, SETTINGS_UPDATES, SETTINGS_UPDATES_HINT,
+    SETTINGS_LIMITS, SETTINGS_LIMIT_DOWN, SETTINGS_LIMIT_UP, SETTINGS_NO_LIMIT, SETTINGS_QUEUE,
+    SETTINGS_MAX_DOWN, SETTINGS_MAX_SEED, SETTINGS_MAX_TOTAL, SETTINGS_QUEUE_HINT,
+    *THEME_LABEL.values(), SETTINGS_ACCENT, *ACCENT_LABEL.values(),
+    SETTINGS_TEXT_SIZE, *TEXT_SIZE_LABEL, SETTINGS_APPEARANCE_HINT,
+    SETTINGS_PORT, SETTINGS_PORT_PLACEHOLDER, SETTINGS_PORT_HINT, SETTINGS_PORT_ERROR,
+    SETTINGS_ENCRYPTION, *SETTINGS_ENCRYPTION_CHOICES.values(), SETTINGS_ENCRYPTION_HINT,
+    SETTINGS_LSD, SETTINGS_LSD_HINT, SETTINGS_UPNP, SETTINGS_UPNP_HINT,
+    ASSOC_DONE, ASSOC_ALREADY, ASSOC_FAILED, ASSOC_SETTINGS_FAILED,
+)
 
 
 def subfolder_text(folder: str) -> str:

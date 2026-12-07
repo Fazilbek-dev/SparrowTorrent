@@ -131,7 +131,7 @@ def test_settings_action_applies_and_saves(qtbot, make_window, engine, monkeypat
     monkeypatch.setattr(engine, "apply_settings", applied.append)
 
     class FakeDialog:
-        def __init__(self, s, parent=None):
+        def __init__(self, s, parent=None, *, preview=None):
             self.s = s
 
         def exec(self):

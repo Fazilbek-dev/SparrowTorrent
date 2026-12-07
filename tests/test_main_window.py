@@ -1035,6 +1035,45 @@ def test_apply_settings_reapplies_theme(qtbot, engine, tmp_path, monkeypatch):
         w.timer.stop()
 
 
+def test_settings_preview_applies_only_appearance(qtbot, engine, tmp_path, monkeypatch):
+    """Предпросмотр из настроек меняет только тему: на диск не пишет, движок не трогает."""
+    class FakeTheme:
+        def __init__(self):
+            self.applied = []
+
+        def apply(self, s):
+            self.applied.append(s)
+
+    class FakeDialog:
+        def __init__(self, s, parent, *, preview):
+            self.s = s
+            preview(replace(s, theme="light", upload_limit_kib=77))
+            preview(s)
+
+        def exec(self):
+            return QDialog.DialogCode.Rejected
+
+        def deleteLater(self):
+            pass
+
+    theme = FakeTheme()
+    storage = Storage(tmp_path / "data")
+    w = MainWindow(engine, storage, Settings(), theme=theme)
+    qtbot.addWidget(w)
+    try:
+        applied, saved = [], []
+        monkeypatch.setattr(engine, "apply_settings", applied.append)
+        monkeypatch.setattr(storage, "save_settings", saved.append)
+        monkeypatch.setattr(main_window, "SettingsDialog", FakeDialog)
+        before = w._settings
+        w.open_settings()
+        assert [s.theme for s in theme.applied] == ["light", "dark"]
+        assert applied == [] and saved == []
+        assert w._settings is before
+    finally:
+        w.timer.stop()
+
+
 # --- запоминание окна ---
 
 @pytest.fixture

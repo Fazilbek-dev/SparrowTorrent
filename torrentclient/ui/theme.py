@@ -76,6 +76,9 @@ AA_TEXT = 4.5
 # контраста с текстом.
 _HOVER_STEP = 0.14
 _PRESSED_STEP = 0.28
+# Заливка выбранного раздела настроек (`#2fb8b014` на `--surface-2`, как выбранный фильтр):
+# `accent_text` рассчитан на такой фон.
+NAV_TINT = 0x14 / 255
 
 
 # --- Цвета ---
@@ -479,6 +482,16 @@ QHeaderView::section:hover { color: $text; }
 QHeaderView::down-arrow { image: url("$chevron_down"); width: 10px; height: 10px; }
 QHeaderView::up-arrow { image: url("$chevron_up"); width: 10px; height: 10px; }
 
+/* Разделы окна настроек (`.settings-nav` макета). */
+QListWidget[role="nav"] { background: transparent; border: none; border-radius: 0; padding: 0; }
+QListWidget[role="nav"]::item {
+    color: $muted; padding: 9px; margin-bottom: 3px; border: none; border-radius: 6px;
+}
+QListWidget[role="nav"]::item:hover { background: $hover; color: $text; }
+QListWidget[role="nav"]::item:selected, QListWidget[role="nav"]::item:selected:!active {
+    background: $nav_sel; color: $accent_text;
+}
+
 /* ---------- Полосы прокрутки ---------- */
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; border: none; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; border: none; }
@@ -556,6 +569,7 @@ def stylesheet(p: Palette, large_text: bool) -> str:
         "sel": rgba(p.accent, 0.16),
         "sel_soft": rgba(p.accent, 0.08),
         "sel_inactive": rgba(p.accent, 0.09),
+        "nav_sel": mix(p.surface2, p.accent, NAV_TINT),
         "scroll": mix(p.line, p.surface, 0.1) if p.dark else p.line,
         "scroll_hover": p.faint,
         "chevron_down": _icon_asset("chevron", p.muted),

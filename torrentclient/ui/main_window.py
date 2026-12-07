@@ -540,8 +540,14 @@ class MainWindow(QMainWindow):
         self._refresh_status()
         self._refresh_free_space()
 
+    def _preview_appearance(self, candidate: Settings) -> None:
+        """Предпросмотр из окна настроек: только тема, акцент и размер текста — без записи на
+        диск и без движка. Принятые настройки потом проходят через `_apply_settings`."""
+        if self._theme is not None:
+            self._theme.apply(candidate)
+
     def open_settings(self) -> None:
-        dialog = SettingsDialog(self._settings, self)
+        dialog = SettingsDialog(self._settings, self, preview=self._preview_appearance)
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return

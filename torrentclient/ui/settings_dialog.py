@@ -1,49 +1,311 @@
-"""Диалог настроек."""
+"""Окно «Настройки» (макет, раздел 4): разделы слева — «Основные», «Скорость», «Внешний вид»,
+«Для опытных».
+
+Тема, цвет акцента и размер текста применяются сразу через `preview` (только вид: на диск и в
+движок ничего не уходит); «Отмена» возвращает прежний вид. Лимиты скорости вводятся в МБ/с
+(1 МБ = 1024 КиБ), а хранятся, как раньше, в КиБ/с.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
 
+from PySide6.QtCore import QLocale, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
+    QAbstractButton,
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFileDialog,
-    QFormLayout,
+    QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from torrentclient import winshell
+from torrentclient import APP_NAME, winshell
 from torrentclient.settings import Settings
+from torrentclient.ui.formatting import NBSP, format_bits
+from torrentclient.ui.theme import ACCENTS, mix, theme_manager
+from torrentclient.ui.widgets import BASE_PX, pixel_size, text_scale
+from torrentclient.ui.wording import (
+    ACCENT_LABEL,
+    ASSOC_ALREADY,
+    ASSOC_DONE,
+    ASSOC_FAILED,
+    ASSOC_SETTINGS_FAILED,
+    SETTINGS_ACCENT,
+    SETTINGS_APPEARANCE_HINT,
+    SETTINGS_ASSOC,
+    SETTINGS_BROWSE,
+    SETTINGS_CANCEL,
+    SETTINGS_DHT,
+    SETTINGS_DHT_HINT,
+    SETTINGS_DIR,
+    SETTINGS_ENCRYPTION,
+    SETTINGS_ENCRYPTION_CHOICES,
+    SETTINGS_ENCRYPTION_HINT,
+    SETTINGS_LIMIT_DOWN,
+    SETTINGS_LIMIT_UP,
+    SETTINGS_LIMITS,
+    SETTINGS_LSD,
+    SETTINGS_LSD_HINT,
+    SETTINGS_MAX_DOWN,
+    SETTINGS_MAX_SEED,
+    SETTINGS_MAX_TOTAL,
+    SETTINGS_NO_LIMIT,
+    SETTINGS_OK,
+    SETTINGS_PORT,
+    SETTINGS_PORT_ERROR,
+    SETTINGS_PORT_HINT,
+    SETTINGS_PORT_PLACEHOLDER,
+    SETTINGS_QUEUE,
+    SETTINGS_QUEUE_HINT,
+    SETTINGS_SECTIONS,
+    SETTINGS_SUBFOLDER,
+    SETTINGS_SUBFOLDER_HINT,
+    SETTINGS_TEXT_SIZE,
+    SETTINGS_TITLE,
+    SETTINGS_TRAY,
+    SETTINGS_TRAY_HINT,
+    SETTINGS_UPDATES,
+    SETTINGS_UPDATES_HINT,
+    SETTINGS_UPNP,
+    SETTINGS_UPNP_HINT,
+    TEXT_SIZE_LABEL,
+    THEME_LABEL,
+)
 
 PORT_MIN, PORT_MAX = 1024, 65535
-_ASSOC_DONE = ("Готово. Если .torrent-файлы открываются другой программой, Windows попросит "
-               "выбрать приложение — выберите TorrentClient.")
-_ASSOC_ALREADY = ("Готово. Файлы .torrent открываются TorrentClient. При первом клике по "
-                  "magnet-ссылке браузер спросит разрешение — это нормально.")
+WIDTH = 640  # `.dialog` макета
+NAV_WIDTH = 145  # `.settings { grid-template-columns: 145px 1fr }`
+MIN_HEIGHT = 420  # `.settings { min-height: 420px }`
+# Отступ пояснения под флажком: под текстом, а не под самим флажком (`.subhint`).
+CHECK_INDENT = 24
+LIMIT_MAX_MB = 9999.0
+LIMIT_DEFAULT_MB = 5.0  # что подставить, когда лимита ещё не было
+KIB_PER_MB = 1024
+
+# Мини-превью тем (`.preview` макета): фон, боковая панель, основная часть.
+PREVIEW_DARK = ("#12191c", "#29383b", "#202d30")
+PREVIEW_LIGHT = ("#edf2f3", "#d9e2e3", "#ffffff")
 
 
-def _limit_spin() -> QSpinBox:
-    spin = QSpinBox()
-    spin.setRange(0, 10_000_000)
-    spin.setSuffix(" КиБ/с")
-    spin.setSpecialValueText("без ограничения")
-    return spin
+def _label(text: str, role: str = "") -> QLabel:
+    label = QLabel(text)
+    if role:
+        label.setProperty("role", role)
+    return label
+
+
+def _hint(text: str, indent: int = 0) -> QLabel:
+    label = _label(text, "hint")
+    label.setContentsMargins(indent, 0, 0, 0)
+    return label
 
 
 def _count_spin() -> QSpinBox:
     spin = QSpinBox()
     spin.setRange(1, 999)
+    spin.setFixedWidth(88)
     return spin
+
+
+def _limit_spin() -> QDoubleSpinBox:
+    spin = QDoubleSpinBox()
+    spin.setLocale(QLocale(QLocale.Language.Russian, QLocale.Country.Russia))
+    spin.setDecimals(1)
+    spin.setRange(0.1, LIMIT_MAX_MB)
+    spin.setSingleStep(0.5)
+    spin.setSuffix(f"{NBSP}МБ/с")
+    spin.setFixedWidth(128)
+    return spin
+
+
+def _accent_color(key: str, dark: bool) -> str:
+    on_dark, on_light = ACCENTS[key]
+    return on_dark if dark else on_light
+
+
+class ThemeTile(QAbstractButton):
+    """Плитка темы (`.tile` макета): мини-превью окна и подпись. У «Как в Windows» превью
+    наполовину тёмное, наполовину светлое. Полоска в превью — выбранный цвет акцента."""
+
+    PAD = 8
+    PREVIEW_H = 58
+    RADIUS = 8
+
+    def __init__(self, key: str, text: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.key = key
+        self.accent = "teal"
+        self.setText(text)
+        self.setCheckable(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def set_accent(self, accent: str) -> None:
+        self.accent = accent
+        self.update()
+
+    def _label_font(self) -> QFont:
+        f = QFont(self.font())
+        f.setPixelSize(round(pixel_size(self.font()) * 11 / BASE_PX))
+        return f
+
+    def sizeHint(self) -> QSize:
+        k = text_scale(self)
+        fm = QFontMetrics(self._label_font())
+        pad = round(self.PAD * k)
+        h = 2 * pad + round(self.PREVIEW_H * k) + round(7 * k) + fm.height()
+        return QSize(round(140 * k), h)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(round(96 * text_scale(self)), self.sizeHint().height())
+
+    def _draw_preview(self, painter: QPainter, rect: QRectF, colors: tuple[str, str, str],
+                      accent: str, k: float) -> None:
+        bg, side, main = colors
+        painter.setBrush(QColor(bg))
+        painter.drawRoundedRect(rect, 5 * k - 1, 5 * k - 1)
+        inner = rect.adjusted(6 * k, 6 * k, -6 * k, -6 * k)
+        side_w = inner.width() * 0.22
+        painter.setBrush(QColor(side))
+        painter.drawRoundedRect(QRectF(inner.left(), inner.top(), side_w, inner.height()),
+                                3 * k, 3 * k)
+        main_rect = QRectF(inner.left() + side_w + 5 * k, inner.top(),
+                           inner.width() - side_w - 5 * k, inner.height())
+        painter.setBrush(QColor(main))
+        painter.drawRoundedRect(main_rect, 3 * k, 3 * k)
+        # Полоска прогресса цветом акцента.
+        bar = QRectF(main_rect.left() + 6 * k, main_rect.bottom() - 9 * k,
+                     main_rect.width() * 0.55, 3 * k)
+        painter.setBrush(QColor(accent))
+        painter.drawRoundedRect(bar, 1.5 * k, 1.5 * k)
+
+    def paintEvent(self, event) -> None:
+        p = theme_manager().palette()
+        k = text_scale(self)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect())
+        checked = self.isChecked()
+        if checked:
+            border, width = p.accent, 2.0
+        elif self.underMouse() or self.hasFocus():
+            border, width = mix(p.line, p.muted, 0.45), 1.0
+        else:
+            border, width = p.line, 1.0
+        frame = rect.adjusted(width / 2, width / 2, -width / 2, -width / 2)
+        painter.setPen(QPen(QColor(border), width))
+        painter.setBrush(QColor(p.surface2))
+        painter.drawRoundedRect(frame, self.RADIUS * k, self.RADIUS * k)
+
+        pad = self.PAD * k
+        preview = QRectF(rect.left() + pad, rect.top() + pad, rect.width() - 2 * pad,
+                         round(self.PREVIEW_H * k))
+        painter.setPen(Qt.PenStyle.NoPen)
+        # Рамка превью — подложкой на 1 px шире: светлое превью на светлой плитке не сливается
+        # с ней, а углы рамки и превью совпадают.
+        painter.setBrush(QColor(p.line))
+        painter.drawRoundedRect(preview, 5 * k, 5 * k)
+        preview = preview.adjusted(1, 1, -1, -1)
+        dark_accent = _accent_color(self.accent, True)
+        light_accent = _accent_color(self.accent, False)
+        if self.key == "system":
+            # Левая половина — тёмная тема, правая — светлая.
+            painter.save()
+            left = QPainterPath()
+            left.addRect(QRectF(preview.left(), preview.top(), preview.width() / 2,
+                                preview.height()))
+            painter.setClipPath(left)
+            self._draw_preview(painter, preview, PREVIEW_DARK, dark_accent, k)
+            painter.restore()
+            painter.save()
+            right = QPainterPath()
+            right.addRect(QRectF(preview.center().x(), preview.top(), preview.width() / 2,
+                                 preview.height()))
+            painter.setClipPath(right)
+            self._draw_preview(painter, preview, PREVIEW_LIGHT, light_accent, k)
+            painter.restore()
+        elif self.key == "light":
+            self._draw_preview(painter, preview, PREVIEW_LIGHT, light_accent, k)
+        else:
+            self._draw_preview(painter, preview, PREVIEW_DARK, dark_accent, k)
+
+        painter.setFont(self._label_font())
+        painter.setPen(QColor(p.text))
+        text_top = preview.bottom() + 1 + 7 * k
+        text_rect = QRectF(rect.left() + pad, text_top, rect.width() - 2 * pad,
+                           rect.bottom() - pad - text_top + 1)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                         self.text())
+        painter.end()
+
+
+class AccentSwatch(QAbstractButton):
+    """Кружок цвета акцента (`.swatch` макета): 22 px, у выбранного — кольцо цветом текста
+    с зазором 2 px. Цвет — вариант акцента для текущей темы."""
+
+    DIAMETER = 22
+    RING_GAP = 2
+    RING = 2
+
+    def __init__(self, key: str, tip: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.key = key
+        self.setToolTip(tip)
+        self.setAccessibleName(tip)
+        self.setCheckable(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+
+    def sizeHint(self) -> QSize:
+        side = round((self.DIAMETER + 2 * (self.RING_GAP + self.RING)) * text_scale(self))
+        return QSize(side, side)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+    def paintEvent(self, event) -> None:
+        p = theme_manager().palette()
+        k = text_scale(self)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        center = QRectF(self.rect()).center()
+        r = self.DIAMETER * k / 2
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(_accent_color(self.key, p.dark)))
+        painter.drawEllipse(center, r, r)
+        ring = None
+        if self.isChecked():
+            ring = p.text
+        elif self.underMouse() or self.hasFocus():
+            ring = mix(p.line, p.muted, 0.45)
+        if ring is not None:
+            ring_r = r + (self.RING_GAP + self.RING / 2) * k
+            painter.setPen(QPen(QColor(ring), self.RING * k))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(center, ring_r, ring_r)
+        painter.end()
 
 
 class SettingsDialog(QDialog):
@@ -53,6 +315,7 @@ class SettingsDialog(QDialog):
                  info: Callable[[str], None] | None = None,
                  launch: Callable[[], str] = winshell.launch_command,
                  is_default: Callable[[str], bool] = winshell.is_default_torrent_handler,
+                 preview: Callable[[Settings], None] | None = None,
                  ) -> None:
         super().__init__(parent)
         self._s = s
@@ -61,96 +324,420 @@ class SettingsDialog(QDialog):
         self._open_default_apps = open_default_apps
         self._info = info or self._message
         self._launch = launch
-        self.setWindowTitle("Настройки")
-        self.setMinimumWidth(480)
+        self._preview = preview or (lambda _s: None)
+        # Вид, который сейчас показан (тема, акцент, крупный текст): исходный или последний
+        # отправленный в `preview`.
+        self._shown = self._look(s)
+        self.setWindowTitle(SETTINGS_TITLE)
 
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._build_head())
+
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        self.nav = QListWidget()
+        self.nav.setProperty("role", "nav")
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.nav.addItems(list(SETTINGS_SECTIONS))
+        self._nav_frame = QFrame()
+        self._nav_frame.setProperty("role", "sidebar")
+        nav_col = QVBoxLayout(self._nav_frame)
+        nav_col.setContentsMargins(12, 12, 12, 12)
+        nav_col.addWidget(self.nav)
+        body.addWidget(self._nav_frame)
+
+        self.pages = QStackedWidget()
+        for build in (self._build_general, self._build_speed, self._build_appearance,
+                      self._build_advanced):
+            self.pages.addWidget(build())
+        body.addWidget(self.pages, 1)
+        layout.addLayout(body, 1)
+        layout.addWidget(self._build_actions())
+
+        self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.nav.setCurrentRow(0)
+
+        self.port_edit.textChanged.connect(self._validate)
+        self._validate()
+        theme_manager().changed.connect(self._on_theme)
+        self._on_theme()
+        # Наименьший размер окна задаёт его раскладка (с крупным текстом окно шире).
+        hint = self.sizeHint()
+        self.resize(max(WIDTH, hint.width()), hint.height())
+
+    # --- построение ---
+
+    def _build_head(self) -> QFrame:
+        head = QFrame()
+        head.setProperty("role", "header")
+        row = QHBoxLayout(head)
+        row.setContentsMargins(20, 16, 20, 16)
+        row.addWidget(_label(SETTINGS_TITLE, "title"))
+        row.addStretch(1)
+        return head
+
+    @staticmethod
+    def _page(title: str) -> tuple[QWidget, QVBoxLayout]:
+        page = QWidget()
+        col = QVBoxLayout(page)
+        col.setContentsMargins(20, 20, 20, 20)
+        col.setSpacing(0)
+        col.addWidget(_label(title, "section"))
+        col.addSpacing(15)
+        return page, col
+
+    @staticmethod
+    def _check_with_hint(col: QVBoxLayout, check: QCheckBox, hint: str) -> QLabel:
+        col.addWidget(check)
+        col.addSpacing(3)
+        label = _hint(hint, CHECK_INDENT)
+        col.addWidget(label)
+        return label
+
+    def _build_general(self) -> QWidget:
+        s = self._s
+        page, col = self._page(SETTINGS_SECTIONS[0])
+        col.addWidget(_label(SETTINGS_DIR, "small"))
+        col.addSpacing(5)
+        # «Обзор…» — внутри поля, как в окне «Добавить торрент».
         self.dir_edit = QLineEdit(s.download_dir)
-        browse = QPushButton("Обзор…")
-        browse.clicked.connect(self._browse)
-        dir_row = QHBoxLayout()
-        dir_row.addWidget(self.dir_edit, 1)
-        dir_row.addWidget(browse)
+        self.browse_button = QPushButton(SETTINGS_BROWSE)
+        self.browse_button.setProperty("compact", True)
+        self.browse_button.setAutoDefault(False)
+        self.browse_button.setCursor(Qt.CursorShape.ArrowCursor)
+        self.browse_button.clicked.connect(self._browse)
+        inner = QHBoxLayout(self.dir_edit)
+        inner.setContentsMargins(0, 0, 4, 0)
+        inner.addStretch(1)
+        inner.addWidget(self.browse_button)
+        self.dir_edit.setTextMargins(0, 0, self.browse_button.sizeHint().width() + 4, 0)
+        col.addWidget(self.dir_edit)
+        col.addSpacing(16)
 
-        self.down_spin = _limit_spin()
-        self.down_spin.setValue(s.download_limit_kib)
-        self.up_spin = _limit_spin()
-        self.up_spin.setValue(s.upload_limit_kib)
-
-        # Поле, а не QSpinBox: у ещё не выбранного порта (0) нет допустимого числа в диапазоне.
-        self.port_edit = QLineEdit(str(s.listen_port) if s.listen_port else "")
-        self.port_edit.setPlaceholderText("выберется автоматически")
-        self.port_edit.setMaximumWidth(220)
-        self.port_error = QLabel(f"Порт: число от {PORT_MIN} до {PORT_MAX}")
-        self.port_error.setStyleSheet("color: #c42b1c;")
-        self.port_error.hide()
-
-        self.enc_combo = QComboBox()
-        self.enc_combo.addItem("Предпочитать", "prefer")
-        self.enc_combo.addItem("Требовать", "require")
-        self.enc_combo.setCurrentIndex(self.enc_combo.findData(s.encryption))
-
-        self.dht_check = QCheckBox("DHT")
-        self.dht_check.setChecked(s.enable_dht)
-        self.lsd_check = QCheckBox("Поиск пиров в локальной сети (LSD)")
-        self.lsd_check.setChecked(s.enable_lsd)
-        self.upnp_check = QCheckBox("UPnP и NAT-PMP")
-        self.upnp_check.setChecked(s.enable_upnp)
-        self.tray_check = QCheckBox("Крестик сворачивает в трей")
+        self.subfolder_check = QCheckBox(SETTINGS_SUBFOLDER)
+        self.subfolder_check.setChecked(s.create_subfolder)
+        self._check_with_hint(col, self.subfolder_check, SETTINGS_SUBFOLDER_HINT)
+        col.addSpacing(12)
+        self.tray_check = QCheckBox(SETTINGS_TRAY)
         self.tray_check.setChecked(s.close_to_tray)
-        self.update_check = QCheckBox("Проверять обновления автоматически")
+        self._check_with_hint(col, self.tray_check, SETTINGS_TRAY_HINT)
+        col.addSpacing(12)
+        self.update_check = QCheckBox(SETTINGS_UPDATES)
         self.update_check.setChecked(s.auto_check_updates)
+        self._check_with_hint(col, self.update_check, SETTINGS_UPDATES_HINT)
+        col.addSpacing(18)
 
+        self.assoc_button = QPushButton(SETTINGS_ASSOC)
+        self.assoc_button.setAutoDefault(False)
+        self.assoc_button.clicked.connect(self._associate)
+        col.addWidget(self.assoc_button, 0, Qt.AlignmentFlag.AlignLeft)
+        col.addStretch(1)
+        return page
+
+    def _build_speed(self) -> QWidget:
+        s = self._s
+        page, col = self._page(SETTINGS_SECTIONS[1])
+        col.addWidget(_label(SETTINGS_LIMITS, "small"))
+        col.addSpacing(8)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(8)
+        self.down_check, self.down_spin, self.down_hint = self._limit_row(
+            grid, 0, SETTINGS_LIMIT_DOWN, s.download_limit_kib)
+        self.up_check, self.up_spin, self.up_hint = self._limit_row(
+            grid, 1, SETTINGS_LIMIT_UP, s.upload_limit_kib)
+        grid.setColumnStretch(3, 1)
+        col.addLayout(grid)
+        self._down_shown = self.down_spin.value()
+        self._up_shown = self.up_spin.value()
+        col.addSpacing(22)
+
+        col.addWidget(_label(SETTINGS_QUEUE, "small"))
+        col.addSpacing(8)
+        counts = QGridLayout()
+        counts.setContentsMargins(0, 0, 0, 0)
+        counts.setHorizontalSpacing(12)
+        counts.setVerticalSpacing(8)
         self.max_dl_spin = _count_spin()
         self.max_dl_spin.setValue(s.max_active_downloads)
         self.max_seed_spin = _count_spin()
         self.max_seed_spin.setValue(s.max_active_seeds)
         self.max_total_spin = _count_spin()
         self.max_total_spin.setValue(s.max_active_total)
+        for row, (text, spin) in enumerate(((SETTINGS_MAX_DOWN, self.max_dl_spin),
+                                            (SETTINGS_MAX_SEED, self.max_seed_spin),
+                                            (SETTINGS_MAX_TOTAL, self.max_total_spin))):
+            counts.addWidget(_label(text), row, 0)
+            counts.addWidget(spin, row, 1)
+        counts.setColumnStretch(2, 1)
+        col.addLayout(counts)
+        col.addSpacing(8)
+        queue_hint = _hint(SETTINGS_QUEUE_HINT)
+        queue_hint.setWordWrap(True)
+        col.addWidget(queue_hint)
+        col.addStretch(1)
+        return page
 
-        self.assoc_button = QPushButton("Открывать .torrent и magnet этой программой")
-        self.assoc_button.clicked.connect(self._associate)
+    def _limit_row(self, grid: QGridLayout, row: int, text: str,
+                   kib: int) -> tuple[QCheckBox, QDoubleSpinBox, QLabel]:
+        check = QCheckBox(text)
+        check.setChecked(kib > 0)
+        spin = _limit_spin()
+        spin.setValue(kib / KIB_PER_MB if kib > 0 else LIMIT_DEFAULT_MB)
+        hint = _label("", "muted")
+        grid.addWidget(check, row, 0)
+        grid.addWidget(spin, row, 1)
+        grid.addWidget(hint, row, 2)
+        check.toggled.connect(self._update_limits)
+        spin.valueChanged.connect(self._update_limits)
+        return check, spin, hint
 
-        form = QFormLayout()
-        form.addRow("Папка загрузки:", dir_row)
-        form.addRow("Лимит загрузки:", self.down_spin)
-        form.addRow("Лимит отдачи:", self.up_spin)
-        form.addRow("Порт:", self.port_edit)
-        form.addRow("", self.port_error)
-        form.addRow("Шифрование:", self.enc_combo)
-        form.addRow("", self.dht_check)
-        form.addRow("", self.lsd_check)
-        form.addRow("", self.upnp_check)
-        form.addRow("", self.tray_check)
-        form.addRow("", self.update_check)
-        form.addRow("Одновременных загрузок:", self.max_dl_spin)
-        form.addRow("Одновременных раздач:", self.max_seed_spin)
-        form.addRow("Всего активных:", self.max_total_spin)
+    def _build_appearance(self) -> QWidget:
+        s = self._s
+        page, col = self._page(SETTINGS_SECTIONS[2])
 
+        tiles = QHBoxLayout()
+        tiles.setContentsMargins(0, 0, 0, 0)
+        tiles.setSpacing(9)
+        self._theme_group = QButtonGroup(self)
+        self.theme_tiles: dict[str, ThemeTile] = {}
+        for key, text in THEME_LABEL.items():
+            tile = ThemeTile(key, text)
+            tile.setChecked(key == s.theme)
+            self._theme_group.addButton(tile)
+            self.theme_tiles[key] = tile
+            tiles.addWidget(tile)
+            tile.set_accent(s.accent)
+            tile.toggled.connect(self._on_look_toggled)
+        col.addLayout(tiles)
+        col.addSpacing(18)
+
+        col.addWidget(_label(SETTINGS_ACCENT, "small"))
+        col.addSpacing(9)
+        swatches = QHBoxLayout()
+        swatches.setContentsMargins(0, 0, 0, 0)
+        # Между кружками 8 px: у каждого по краям по 4 px под кольцо выбранного.
+        swatches.setSpacing(0)
+        self._accent_group = QButtonGroup(self)
+        self.accent_swatches: dict[str, AccentSwatch] = {}
+        for key, tip in ACCENT_LABEL.items():
+            swatch = AccentSwatch(key, tip)
+            swatch.setChecked(key == s.accent)
+            self._accent_group.addButton(swatch)
+            self.accent_swatches[key] = swatch
+            swatches.addWidget(swatch)
+            swatch.toggled.connect(self._on_look_toggled)
+        swatches.addStretch(1)
+        col.addLayout(swatches)
+        col.addSpacing(14)
+
+        col.addWidget(_label(SETTINGS_TEXT_SIZE, "small"))
+        col.addSpacing(8)
+        sizes = QHBoxLayout()
+        sizes.setContentsMargins(0, 0, 0, 0)
+        sizes.setSpacing(8)
+        self._size_group = QButtonGroup(self)
+        self.normal_button = QPushButton(TEXT_SIZE_LABEL[0])
+        self.large_button = QPushButton(TEXT_SIZE_LABEL[1])
+        for button, large in ((self.normal_button, False), (self.large_button, True)):
+            button.setCheckable(True)
+            button.setAutoDefault(False)
+            button.setProperty("compact", True)
+            button.setChecked(large == s.large_text)
+            self._size_group.addButton(button)
+            sizes.addWidget(button)
+            button.toggled.connect(self._on_look_toggled)
+        sizes.addStretch(1)
+        col.addLayout(sizes)
+        col.addStretch(1)
+
+        # Пояснение внизу, над чертой (`.settings-note` макета).
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        col.addSpacing(18)
+        col.addWidget(line)
+        col.addSpacing(12)
+        col.addWidget(_hint(SETTINGS_APPEARANCE_HINT))
+        self._mark_text_size()
+        return page
+
+    def _build_advanced(self) -> QWidget:
+        s = self._s
+        page, col = self._page(SETTINGS_SECTIONS[3])
+        self.expert_hints: dict[str, QLabel] = {}
+
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(0)
+        # Поле, а не QSpinBox: у ещё не выбранного порта (0) поле пустое.
+        self.port_edit = QLineEdit(str(s.listen_port) if s.listen_port else "")
+        self.port_edit.setPlaceholderText(SETTINGS_PORT_PLACEHOLDER)
+        self.port_edit.setFixedWidth(200)
+        self.port_error = _label(SETTINGS_PORT_ERROR.format(low=PORT_MIN, high=PORT_MAX),
+                                 "hint-bad")
+        self.port_error.hide()
+        self.expert_hints["port"] = _hint(SETTINGS_PORT_HINT)
+
+        self.enc_combo = QComboBox()
+        for key, text in SETTINGS_ENCRYPTION_CHOICES.items():
+            self.enc_combo.addItem(text, key)
+        self.enc_combo.setCurrentIndex(self.enc_combo.findData(s.encryption))
+        self.enc_combo.setFixedWidth(200)
+        self.expert_hints["encryption"] = _hint(SETTINGS_ENCRYPTION_HINT)
+
+        port_label = _label(SETTINGS_PORT)
+        enc_label = _label(SETTINGS_ENCRYPTION)
+        grid.addWidget(port_label, 0, 0)
+        grid.addWidget(self.port_edit, 0, 1, Qt.AlignmentFlag.AlignLeft)
+        grid.setRowMinimumHeight(1, 4)
+        grid.addWidget(self.expert_hints["port"], 2, 1)
+        grid.addWidget(self.port_error, 3, 1)
+        grid.setRowMinimumHeight(4, 14)
+        grid.addWidget(enc_label, 5, 0)
+        grid.addWidget(self.enc_combo, 5, 1, Qt.AlignmentFlag.AlignLeft)
+        grid.setRowMinimumHeight(6, 4)
+        grid.addWidget(self.expert_hints["encryption"], 7, 1)
+        grid.setColumnStretch(1, 1)
+        col.addLayout(grid)
+
+        col.addSpacing(16)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        col.addWidget(line)
+        col.addSpacing(14)
+
+        self.dht_check = QCheckBox(SETTINGS_DHT)
+        self.dht_check.setChecked(s.enable_dht)
+        self.expert_hints["dht"] = self._check_with_hint(col, self.dht_check, SETTINGS_DHT_HINT)
+        col.addSpacing(12)
+        self.lsd_check = QCheckBox(SETTINGS_LSD)
+        self.lsd_check.setChecked(s.enable_lsd)
+        self.expert_hints["lsd"] = self._check_with_hint(col, self.lsd_check, SETTINGS_LSD_HINT)
+        col.addSpacing(12)
+        self.upnp_check = QCheckBox(SETTINGS_UPNP)
+        self.upnp_check.setChecked(s.enable_upnp)
+        self.expert_hints["upnp"] = self._check_with_hint(col, self.upnp_check,
+                                                          SETTINGS_UPNP_HINT)
+        col.addStretch(1)
+        return page
+
+    def _build_actions(self) -> QFrame:
+        footer = QFrame()
+        footer.setProperty("role", "footer")
+        row = QHBoxLayout(footer)
+        row.setContentsMargins(20, 12, 20, 12)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
                                         | QDialogButtonBox.StandardButton.Cancel)
-        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setText("OK")
-        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")
+        ok = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setText(SETTINGS_OK)
+        ok.setProperty("primary", True)
+        self.buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(SETTINGS_CANCEL)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
+        row.addWidget(self.buttons)
+        return footer
 
-        layout = QVBoxLayout(self)
-        layout.addLayout(form)
-        layout.addWidget(self.assoc_button)
-        layout.addWidget(self.buttons)
+    # --- вид окна ---
 
-        self.port_edit.textChanged.connect(self._validate)
-        self._validate()
+    def _on_theme(self) -> None:
+        """Тема или размер текста сменились (в том числе предпросмотром из этого окна)."""
+        k = text_scale(self)
+        self._nav_frame.setFixedWidth(round(NAV_WIDTH * k))
+        self.pages.setMinimumHeight(round(MIN_HEIGHT * k))
+        for tile in self.theme_tiles.values():
+            tile.updateGeometry()
+            tile.update()
+        for swatch in self.accent_swatches.values():
+            swatch.updateGeometry()
+            swatch.update()
+        self._update_limits()
+
+    def _mark_text_size(self) -> None:
+        """Выбранный размер текста — главной кнопкой, как в макете."""
+        for button in (self.normal_button, self.large_button):
+            if bool(button.property("primary")) != button.isChecked():
+                button.setProperty("primary", button.isChecked())
+                button.style().unpolish(button)
+                button.style().polish(button)
+
+    # --- внешний вид: предпросмотр ---
+
+    @staticmethod
+    def _look(s: Settings) -> tuple[str, str, bool]:
+        return s.theme, s.accent, s.large_text
+
+    def _chosen(self, buttons: dict, default: str) -> str:
+        return next((key for key, b in buttons.items() if b.isChecked()), default)
+
+    def _appearance(self) -> Settings:
+        """Исходные настройки с выбранными темой, акцентом и размером текста."""
+        return replace(self._s,
+                       theme=self._chosen(self.theme_tiles, self._s.theme),
+                       accent=self._chosen(self.accent_swatches, self._s.accent),
+                       large_text=self.large_button.isChecked())
+
+    def _on_look_toggled(self, checked: bool) -> None:
+        # В группе снятие одной кнопки и выбор другой — два сигнала; хватает второго.
+        if not checked:
+            return
+        self._mark_text_size()
+        candidate = self._appearance()
+        for tile in self.theme_tiles.values():
+            tile.set_accent(candidate.accent)
+        look = self._look(candidate)
+        if look != self._shown:
+            self._shown = look
+            self._preview(candidate)
+
+    def reject(self) -> None:
+        if self._shown != self._look(self._s):
+            self._shown = self._look(self._s)
+            self._preview(self._s)
+        super().reject()
+
+    # --- скорость ---
+
+    def _limit_kib(self, check: QCheckBox, spin: QDoubleSpinBox, shown: float,
+                   original: int) -> int:
+        if not check.isChecked():
+            return 0
+        # Поле не трогали — лимит прежний до КиБ (в поле он округлён до 0,1 МБ/с).
+        if original > 0 and spin.value() == shown:
+            return original
+        return max(1, round(spin.value() * KIB_PER_MB))
+
+    def _update_limits(self) -> None:
+        if not hasattr(self, "_down_shown"):
+            return
+        rows = ((self.down_check, self.down_spin, self.down_hint, self._down_shown,
+                 self._s.download_limit_kib),
+                (self.up_check, self.up_spin, self.up_hint, self._up_shown,
+                 self._s.upload_limit_kib))
+        for check, spin, hint, shown, original in rows:
+            spin.setEnabled(check.isChecked())
+            if check.isChecked():
+                hint.setText(format_bits(self._limit_kib(check, spin, shown, original) * 1024))
+            else:
+                hint.setText(SETTINGS_NO_LIMIT)
 
     # --- порт ---
 
     def _port(self) -> int | None:
-        """Введённый порт; None — значение недопустимо."""
+        """Введённый порт; 0 — выбрать автоматически; None — значение недопустимо."""
         text = self.port_edit.text().strip()
         if not text:
             return 0 if self._s.listen_port == 0 else None
         if not text.isascii() or not text.isdigit():
             return None
         port = int(text)
+        if port == 0:
+            return 0
         return port if PORT_MIN <= port <= PORT_MAX else None
 
     def _validate(self) -> None:
@@ -161,45 +748,52 @@ class SettingsDialog(QDialog):
     # --- действия ---
 
     def _browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "Папка загрузки", self.dir_edit.text())
+        path = QFileDialog.getExistingDirectory(self, SETTINGS_DIR, self.dir_edit.text())
         if path:
             self.dir_edit.setText(path)
 
     def _message(self, text: str) -> None:
-        QMessageBox.information(self, "TorrentClient", text)
+        QMessageBox.information(self, APP_NAME, text)
 
     def _associate(self) -> None:
         command = self._launch()
         try:
             self._register(command)
         except OSError as e:
-            self._info(f"Не удалось зарегистрировать программу: {e}")
+            self._info(ASSOC_FAILED.format(error=e))
             return
         # Выбор приложений нужен, только если .torrent всё ещё открывает другая программа.
         if self._is_default(command):
-            self._info(_ASSOC_ALREADY)
+            self._info(ASSOC_ALREADY.format(app=APP_NAME))
             return
-        self._info(_ASSOC_DONE)
+        self._info(ASSOC_DONE.format(app=APP_NAME))
         try:
             self._open_default_apps()
         except OSError as e:
-            self._info(f"Не удалось открыть настройки Windows: {e}")
+            self._info(ASSOC_SETTINGS_FAILED.format(error=e))
 
     def value(self) -> Settings:
         port = self._port()
+        look = self._appearance()
         return replace(
             self._s,
             download_dir=self.dir_edit.text().strip() or self._s.download_dir,
-            download_limit_kib=self.down_spin.value(),
-            upload_limit_kib=self.up_spin.value(),
+            download_limit_kib=self._limit_kib(self.down_check, self.down_spin,
+                                               self._down_shown, self._s.download_limit_kib),
+            upload_limit_kib=self._limit_kib(self.up_check, self.up_spin, self._up_shown,
+                                             self._s.upload_limit_kib),
             listen_port=self._s.listen_port if port is None else port,
             encryption=self.enc_combo.currentData(),
             enable_dht=self.dht_check.isChecked(),
             enable_lsd=self.lsd_check.isChecked(),
             enable_upnp=self.upnp_check.isChecked(),
             close_to_tray=self.tray_check.isChecked(),
+            create_subfolder=self.subfolder_check.isChecked(),
             auto_check_updates=self.update_check.isChecked(),
             max_active_downloads=self.max_dl_spin.value(),
             max_active_seeds=self.max_seed_spin.value(),
             max_active_total=self.max_total_spin.value(),
+            theme=look.theme,
+            accent=look.accent,
+            large_text=look.large_text,
         )

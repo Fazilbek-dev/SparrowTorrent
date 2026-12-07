@@ -41,6 +41,9 @@ from torrentclient.ui.wording import (
     RELOCATE_CANCEL,
     RELOCATE_CHOOSE,
     RELOCATE_NOTE,
+    SETTINGS_DHT,
+    SETTINGS_DHT_HINT,
+    SETTINGS_TEXTS,
     SPACE_ENOUGH,
     SPACE_SHORT,
     STATE_LABEL,
@@ -212,6 +215,8 @@ def _texts():
             ADD_NO_FILES_YET, subfolder_text(""), subfolder_text("Сериал"),
             SPACE_ENOUGH.format(free="Свободно на D: 1 ГБ"), SPACE_SHORT.format(size="3,2 ГБ"),
             files_summary(1, 1), selected_text(1, 2)]
+    # Окно «Настройки», кроме «опытных» строк раздела «Для опытных».
+    out += list(SETTINGS_TEXTS)
     return out
 
 
@@ -271,9 +276,12 @@ def test_added_text_local_time():
 
 def test_expert_texts_are_kept_apart():
     """«Трекеры» и «хеш» разрешены только в «Подробнее» (подсказка про отдачу и блок «Для
-    опытных»): эти строки собраны в EXPERT_TEXTS и на главный экран не попадают."""
-    assert EXPERT_TEXTS == (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE)
+    опытных»), а «DHT» и «трекер» — в разделе настроек «Для опытных»: эти строки собраны в
+    EXPERT_TEXTS и на главный экран не попадают."""
+    assert EXPERT_TEXTS == (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE,
+                            SETTINGS_DHT, SETTINGS_DHT_HINT)
     assert all(forbidden_words(t) for t in EXPERT_TEXTS)
+    assert not set(EXPERT_TEXTS) & set(SETTINGS_TEXTS)
     assert ADVANCED_HINT == "хеш, трекеры, люди"
     assert HASH_TITLE == "Хеш" and TRACKERS_TITLE == "Трекеры"
 
