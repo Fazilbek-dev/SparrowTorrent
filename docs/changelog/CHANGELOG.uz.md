@@ -1,5 +1,16 @@
 # O‘zgarishlar jurnali
 
+## 0.4.0
+
+Dastur endi Sparrow Torrent deb ataladi (avval — “Vorobey”). Fayllar, jildlar, `TorrentClient.exe` va o‘rnatuvchi hamon `TorrentClient` deb ataladi, shuning uchun yangilash odatdagidek ishlaydi: yuklab olishlar va sozlamalar saqlanadi.
+
+- Dastur 11 tilda ishlaydi: English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Til “Sozlamalar → Ko‘rinish → Til” bo‘limida tanlanadi va “Saqlash” bosilishi bilan qayta ishga tushirishsiz darhol o‘zgaradi.
+- “Windows kabi” Windows tilini oladi, agar bu til dasturda bo‘lmasa — inglizchani. 0.3.x dan yangilangandan keyin boshqa til tanlamaguningizcha dastur ruscha qoladi.
+- Sonlar, hajmlar, tezlik va vaqt tanlangan til qoidalariga ko‘ra yoziladi: masalan, o‘zbekchada “0,12×” va “10 daq 23 s”, inglizchada “0.12×” va “10 min 23 s”.
+- Keyingi yangilanishdan boshlab “Yangilanish mavjud” oynasi o‘zgarishlar tavsifini dastur tilida ko‘rsatadi.
+- O‘rnatuvchi Windows tilida gapiradi (9 til; o‘zbek va xitoy tilidagi Windowsda — inglizcha). “Start” menyusida va ish stolida bitta “Sparrow Torrent” yorlig‘i bo‘ladi: eski yorliqlar olib tashlanadi.
+- Diskda Savat bo‘lmasa, fayllarni o‘chirish tugmasi endi aniq qilib “Butunlay o‘chirish” deydi.
+
 ## 0.3.1
 
 - Yuklab olish jildi uzilgan tarmoq diskida bo‘lsa, oyna endi qotib qolmaydi: bo‘sh joy endi fonda tekshiriladi.

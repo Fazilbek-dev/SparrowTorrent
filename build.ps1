@@ -12,7 +12,7 @@ $python = '.venv\Scripts\python.exe'
 # --- Проверки перед выпуском (до сборки) ---
 if ($Release) {
     if ($NoInstaller) { throw 'Ключи -Release и -NoInstaller несовместимы: для выпуска нужен установщик.' }
-    if (-not (Test-Path $python)) { throw 'Не найден .venv\Scripts\python.exe. Создайте окружение (см. README.md, раздел «Для разработки»).' }
+    if (-not (Test-Path $python)) { throw 'Не найден .venv\Scripts\python.exe. Создайте окружение (см. README.ru.md, раздел «Для разработки»).' }
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'Не найден gh (GitHub CLI). Установите его и выполните gh auth login.' }
 
     $dirty = git status --porcelain
@@ -57,7 +57,7 @@ if ($Release) {
 # --- Программа ---
 $pyinstaller = '.venv\Scripts\pyinstaller.exe'
 if (-not (Test-Path $pyinstaller)) {
-    throw 'PyInstaller не найден в .venv. Создайте окружение и поставьте зависимости (см. README.md, раздел «Для разработки»).'
+    throw 'PyInstaller не найден в .venv. Создайте окружение и поставьте зависимости (см. README.ru.md, раздел «Для разработки»).'
 }
 
 # Свойства exe (описание и продукт «Sparrow Torrent», версия) — из torrentclient\__init__.py.

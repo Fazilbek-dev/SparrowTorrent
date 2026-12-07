@@ -102,6 +102,66 @@ def test_translated_changelog_has_current_version_section(code):
     assert changelog_section(text, __version__)
 
 
+@pytest.mark.parametrize("path", ["CHANGELOG.md", *(f"docs/changelog/CHANGELOG.{c}.md"
+                                                    for c in LANGUAGES if c != "ru")])
+def test_changelog_starts_with_current_version(path):
+    """Новый раздел — сверху: первый заголовок версии в каждом журнале — текущая версия."""
+    from torrentclient import __version__
+
+    lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
+    assert next(l for l in lines if l.startswith("## ")) == f"## {__version__}"
+
+
+# Строка языков вверху каждого README — подписи в этом порядке (спецификация, «README»).
+README_BAR = {"en": "English", "ru": "Русский", "es": "Español", "pt": "Português",
+              "fr": "Français", "de": "Deutsch", "tr": "Türkçe", "uk": "Українська",
+              "uz": "O‘zbekcha", "zh": "简体中文", "ja": "日本語"}
+MARKDOWN_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+)\)")
+
+
+def _readme_name(code: str) -> str:
+    """`README.md` — английский (GitHub показывает его всем), остальные — `README.<код>.md`."""
+    return "README.md" if code == "en" else f"README.{code}.md"
+
+
+def _readme(code: str) -> str:
+    return (ROOT / _readme_name(code)).read_text(encoding="utf-8")
+
+
+def test_readme_for_every_language():
+    assert set(README_BAR) == set(LANGUAGES)
+    assert sorted(p.name for p in ROOT.glob("README*.md")) == sorted(map(_readme_name, LANGUAGES))
+
+
+@pytest.mark.parametrize("code", README_BAR)
+def test_readme_starts_with_language_bar(code):
+    """Первая строка — все языки; свой — жирным и без ссылки, остальные — ссылки на файлы."""
+    bar = _readme(code).splitlines()[0]
+    assert bar.split(" · ") == [f"**{name}**" if other == code else f"[{name}]({_readme_name(other)})"
+                                for other, name in README_BAR.items()]
+
+
+@pytest.mark.parametrize("code", README_BAR)
+def test_readme_links_lead_to_existing_files(code):
+    """Ссылки на файлы репозитория (строка языков, словарь, журналы) ведут на настоящие файлы."""
+    targets = [target for _, target in MARKDOWN_LINK.findall(_readme(code))
+               if not re.match(r"[a-z]+:", target) and not target.startswith("#")]
+    assert len(targets) >= len(LANGUAGES)
+    for target in targets:
+        assert (ROOT / target.split("#")[0]).is_file(), target
+
+
+@pytest.mark.parametrize("code", README_BAR)
+def test_readme_names_app_and_translation_file(code):
+    """Заголовок — новое имя; сказано, что файлы называются TorrentClient, и где словарь языка."""
+    text = _readme(code)
+    assert "\n# Sparrow Torrent\n" in text
+    assert "`TorrentClient.exe`" in text
+    catalog = f"torrentclient/i18n/{code}.py"
+    assert f"[{catalog}]({catalog})" in text
+    assert f"docs/changelog/CHANGELOG.{code}.md" in text or code == "ru"
+
+
 def _iss_lines():
     return (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig").splitlines()
 

@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.4.0
+
+Uygulamanın adı artık Sparrow Torrent (önceki adı “Vorobey”). Dosyalar, klasörler, `TorrentClient.exe` ve kurulum programı hâlâ `TorrentClient` adını taşır; bu yüzden güncelleme her zamanki gibi çalışır, indirmeleriniz ve ayarlarınız korunur.
+
+- Uygulama 11 dil konuşur: English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Dili “Ayarlar → Görünüm → Dil” bölümünden seçin; “Kaydet”e basınca hemen değişir, yeniden başlatmak gerekmez.
+- “Windows ile aynı”, Windows’un dilini, uygulamada o dil yoksa İngilizceyi kullanır. 0.3.x’ten güncellemeden sonra, siz başka bir dil seçene kadar uygulama Rusça kalır.
+- Sayılar, boyutlar, hız ve süre seçilen dilin kurallarına uyar: örneğin Türkçede “0,12×” ve “%63”, İngilizcede “0.12×” ve “63%”.
+- Bir sonraki güncellemeden itibaren “Güncelleme var” penceresi yenilikleri uygulamanın dilinde gösterir.
+- Kurulum programı Windows’un dilini konuşur (9 dil; Özbekçe veya Çince Windows’ta İngilizce açılır). Başlat menüsünde ve masaüstünde tek bir “Sparrow Torrent” kısayolu olur; eski kısayollar kaldırılır.
+- Sürücüde Geri Dönüşüm Kutusu yoksa, dosyaları silme düğmesi artık açıkça “Kalıcı olarak sil” der.
+
 ## 0.3.1
 
 - İndirme klasörü bağlantısı kesilmiş bir ağ sürücüsündeyse pencere artık donmuyor: boş alan artık arka planda denetleniyor.

@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.4.0
+
+El programa ahora se llama Sparrow Torrent (antes, “Vorobey”). Los archivos, las carpetas, `TorrentClient.exe` y el instalador se siguen llamando `TorrentClient`, así que la actualización funciona como siempre y se conservan tus descargas y tu configuración.
+
+- El programa habla 11 idiomas: English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Elige uno en “Configuración → Apariencia → Idioma”; cambia al pulsar “Guardar”, sin reiniciar.
+- “Igual que Windows” usa el idioma de Windows o, si el programa no lo tiene, el inglés. Después de actualizar desde la 0.3.x, el programa sigue en ruso hasta que elijas otro idioma.
+- Los números, los tamaños, la velocidad y el tiempo siguen las reglas del idioma elegido: por ejemplo, “0,12×” en español y “0.12×” en inglés.
+- A partir de la próxima actualización, la ventana “Actualización disponible” muestra las novedades en el idioma del programa.
+- El instalador habla el idioma de Windows (9 idiomas; con Windows en uzbeko o chino aparece en inglés). En el menú Inicio y en el escritorio queda un solo acceso directo “Sparrow Torrent”: los antiguos se quitan.
+- Si la unidad no tiene Papelera de reciclaje, el botón para borrar archivos ahora dice claramente “Eliminar definitivamente”.
+
 ## 0.3.1
 
 - La ventana ya no se queda colgada si la carpeta de descargas está en una unidad de red desconectada: el espacio libre ahora se comprueba en segundo plano.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+The app is now called Sparrow Torrent (formerly “Vorobey”). Files, folders, `TorrentClient.exe` and the installer are still named `TorrentClient`, so updating works as usual and your downloads and settings are kept.
+
+- The app speaks 11 languages: English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Choose one in “Settings → Appearance → Language”; it changes right after “Save”, no restart needed.
+- “Same as Windows” uses the language of Windows, or English if the app doesn't have it. After updating from 0.3.x the app stays in Russian until you choose another language.
+- Numbers, sizes, speed and time follow the chosen language: for example, “0.12×” in English and “0,12×” in Russian.
+- From the next update on, the “Update available” window shows what's new in the app's language.
+- The installer speaks the language of Windows (9 languages; on Uzbek and Chinese Windows it is in English). The Start menu and the desktop get one “Sparrow Torrent” shortcut; old shortcuts are removed.
+- If the drive has no Recycle Bin, the button for deleting files now plainly says “Delete permanently”.
+
 ## 0.3.1
 
 - The window no longer freezes when the download folder is on a disconnected network drive: free space is now checked in the background.

@@ -1,62 +1,88 @@
-# Воробей (TorrentClient)
+**English** · [Русский](README.ru.md) · [Español](README.es.md) · [Português](README.pt.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Türkçe](README.tr.md) · [Українська](README.uk.md) · [O‘zbekcha](README.uz.md) · [简体中文](README.zh.md) · [日本語](README.ja.md)
 
-Простой BitTorrent-клиент для Windows 10/11 (x64) на Python, libtorrent и PySide6. Интерфейс на русском. Права администратора не нужны. Программа пишет только в `%APPDATA%\TorrentClient\` и в `HKCU`.
+# Sparrow Torrent
 
-С версии 0.3.0 программа называется «Воробей». Файлы, папки, `TorrentClient.exe` и установщик по-прежнему называются `TorrentClient`: так обновление с 0.2.1 проходит без переустановки и ваши загрузки сохраняются.
+A simple BitTorrent client for Windows 10/11 (x64), built with Python, libtorrent and PySide6. The app speaks 11 languages. It doesn't need administrator rights and writes only to `%APPDATA%\TorrentClient\` and `HKCU`.
 
-## Установка
+**About the name.** Before version 0.4.0 the app was called “Vorobey” (Russian for “sparrow”). Files, folders, `TorrentClient.exe` and the installer are still named `TorrentClient`: that way updates from older versions install over the old one, and your downloads and settings are kept.
 
-1. Запустите `TorrentClient-Setup-<версия>.exe`.
-2. Если появится «Система Windows защитила ваш компьютер», нажмите «Подробнее», затем «Выполнить в любом случае». Так бывает, потому что установщик не подписан цифровой подписью.
-3. Программа ставится в `%LOCALAPPDATA%\Programs\TorrentClient`. В мастере можно оставить флажок «Открывать .torrent и magnet-ссылки этой программой» и добавить ярлык на рабочий стол.
+What changed in each version: [CHANGELOG](docs/changelog/CHANGELOG.en.md).
 
-**Удаление.** «Параметры» → «Приложения» → «Воробей» (TorrentClient) → «Удалить». Если программа работает, её предложат закрыть. Установщик спросит, удалять ли настройки и список загрузок. Скачанные файлы не удаляются ни при каком ответе.
+## Installing
 
-## Обновление
+1. Download `TorrentClient-Setup-<version>.exe` from the [Releases](https://github.com/Fazilbek-dev/TorrentClient/releases/latest) page and run it.
+2. If Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. This happens because the installer has no digital signature.
+3. The app is installed into `%LOCALAPPDATA%\Programs\TorrentClient`. In the wizard you can keep the “Open .torrent files and magnet links with this app” box checked and add a desktop shortcut.
 
-- В программе: шестерёнка → «Проверить обновления». Если есть новая версия, программа покажет окно с описанием. Кнопка «Обновить сейчас» скачивает установщик, проверяет подпись выпуска и контрольную сумму установщика, тихо ставит новую версию и сама запускается снова. Загрузки и настройки сохраняются.
-- Автоматическая проверка включается галочкой «Проверять обновления автоматически» в настройках. По умолчанию она выключена. Если включить, первая проверка идёт через минуту после запуска, потом раз в сутки.
-- Программа обращается к GitHub (`github.com` и `*.githubusercontent.com` — туда перенаправляются загрузки; API GitHub не используется) только по этой кнопке или при включённой галочке. Перед вопросом скачиваются лишь манифест, подпись и список изменений из файлов выпуска (несколько КБ); установщик не скачивается и не ставится без вашего согласия.
-- Версия 0.1.0 обновляться сама не умеет: один раз поставьте 0.2.0 вручную, запустив новый установщик поверх старой версии (если программа работает, установщик предложит её закрыть). Дальше обновления идут из программы.
-- При первой установке Windows может показать «Система Windows защитила ваш компьютер» (SmartScreen): установщик не подписан сертификатом издателя. Нажмите «Подробнее», затем «Выполнить в любом случае». Обновления из программы проверяются отдельной подписью выпуска; файл, который программа скачала сама, не помечается Windows как «из интернета», поэтому это окно при обновлении обычно не появляется.
+The installer speaks the language of Windows: English, Russian, Spanish, Brazilian Portuguese, French, German, Turkish, Ukrainian or Japanese. On other Windows languages it is in English.
 
-## Как пользоваться
+**Uninstalling.** Windows Settings → “Apps” → “Sparrow Torrent” → “Uninstall”. If the app is running, you'll be asked to close it. The uninstaller asks whether to delete the settings and the list of downloads. Downloaded files are never deleted, whatever you answer.
 
-**Состояния.** Каждая карточка торрента говорит простыми словами, что происходит: качается, раздаётся, ждёт в очереди, на паузе, проверяется, ошибка. Если торрент остановился, в карточке написано почему и что делать.
+## Updating
 
-**Скорость и время.** Скорость показана в МБ/с (байты) и рядом примерно в Мбит/с (биты): провайдеры обычно считают в битах. Оставшееся время показывается с секундами.
+- In the app: gear button → “Check for updates…”. If there is a new version, the app shows a window with what's new. “Update now” downloads the installer, checks the release signature and the installer's checksum, quietly installs the new version and starts the app again. Downloads and settings are kept.
+- To check automatically, turn on “Check for updates automatically” in “Settings → General”. It is off by default. When it's on, the first check runs a minute after the app starts, then once a day.
+- The app contacts GitHub (`github.com` and `*.githubusercontent.com`, where downloads are redirected; the GitHub API is not used) only when you press that button or when the checkbox is on. Before asking you, it downloads only the manifest, the signature and the list of changes from the release files (a few KB). The installer is not downloaded or installed without your consent.
+- “What's new” is shown in the app's language (from 0.4.0 on; version 0.3.x shows it in Russian).
+- Version 0.1.0 can't update itself: once, run the new installer over the old version by hand (if the app is running, the installer offers to close it). After that, updates come from the app.
+- The first time you install, Windows may show “Windows protected your PC” (SmartScreen) because the installer isn't signed with a publisher certificate. Click “More info”, then “Run anyway”. Updates from the app are checked with a separate release signature; a file the app downloaded itself isn't marked by Windows as “from the internet”, so this window usually doesn't appear when updating.
 
-**Приоритет торрента.** Приоритет ничего не ускоряет, а решает, кто качается сейчас. Торрент с приоритетом «Высокий» сразу занимает место в загрузке. Самый нижний из качающихся уходит в состояние «В очереди» и показывает «Продолжит после „…“». Торренты на паузе приоритет не трогает.
+## Language
 
-**Приоритет файлов.** На вкладке «Файлы» у каждого файла: «Высокий», «Обычный», «Низкий» или «Не скачивать». Снятая галочка означает «Не скачивать».
+Gear button → “Settings…” → “Appearance” → “Language”. There are 11 languages, each written in its own language, and “Same as Windows”: the app takes the language of Windows, or English if it doesn't have that one. The new language applies after “Save”, without a restart.
 
-**Отдано: 0,12×.** Это сколько вы отдали по отношению к скачанному: 0,12× значит, что отдано 12% от скачанного объёма. Это важно только на закрытых (частных) трекерах, где требуют держать отдачу выше нужной. На открытых раздачах число ни на что не влияет.
+A new install starts with “Same as Windows”. If you updated from 0.3.x, the app stays in Russian until you choose another language.
 
-**Отдельная папка.** По умолчанию каждый торрент кладётся в свою папку внутри выбранной, даже если в нём один файл. Выключить это можно галочкой «Сложить в отдельную папку» в окне добавления (выбор запоминается) или в «Настройки → Основные».
+Numbers, sizes and time follow the language: “0.12×” in English, “0,12×” in German, “Mo/s” in French, “10分23秒” in Chinese and Japanese.
 
-**Свободное место** показывается в окне добавления и в строке состояния.
+## How to use
 
-**Ошибка папки.** В карточке ошибки кнопка «Выбрать другую папку» ничего не переносит: торрент начинает смотреть в новую папку и проверяет файлы заново.
+**States.** Each torrent card says in plain words what is happening: downloading, sharing with others, queued, paused, checking, error. If a torrent has stopped, the card says why and what to do.
 
-**Внешний вид.** Шестерёнка → «Настройки»: тема «Тёмная», «Светлая» или «Как в Windows», пять цветов акцента, размер текста «Обычный» или «Крупный». Окно помнит размер, положение и монитор. В шестерёнке также «Проверить обновления», «О программе» и «Выход».
+**Speed and time.** Speed is shown in MB/s (bytes) and, next to it, roughly in Mbit/s (bits): internet providers usually count in bits. Time left includes seconds.
 
-## Перенос загрузок из другого клиента
+**Torrent priority.** Priority doesn't make anything faster; it decides which torrents download now. A torrent with “High” priority takes a download slot right away. The lowest of the downloading torrents moves to “Queued” and shows “Will continue after “…””. Paused torrents are not affected.
 
-1. Добавьте тот же `.torrent` файл или magnet-ссылку в TorrentClient.
-2. В диалоге добавления укажите папку, где уже лежат скачанные файлы.
-3. Программа сама проверит эти файлы (состояние «Проверка») и докачает только недостающее. Для magnet-ссылки проверка начнётся, когда будут получены метаданные.
+**File priority.** On the “Files” tab every file has “High”, “Normal”, “Low” or “Don't download”. An unchecked box means “Don't download”.
 
-«Проверить файлы» в меню торрента нужно, только если файлы положили в папку уже после добавления торрента.
+**Uploaded: 0.12× of downloaded.** This is how much you have given to others compared to what you downloaded: 0.12× means you uploaded 12% of the downloaded amount. It only matters on private trackers that require you to keep this number high enough. On public torrents it doesn't affect anything.
 
-## Как убедиться, что программа не ходит в сеть сверх нужного
+**Separate folder.** By default every torrent goes into its own folder inside the chosen one, even if it has a single file. To turn this off, uncheck “Put in a separate folder” in the add window (the choice is remembered) or “Put each torrent in its own folder” in “Settings → General”.
 
-- Тест `tests/test_no_network.py` проверяет, что в коде нет запрещённых сетевых импортов (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` и других). Единственное исключение — `torrentclient/updater.py`: ему разрешены `urllib`, `ssl` и `http`, и тест проверяет, что все адреса в нём ведут только на `https://github.com/Fazilbek-dev/TorrentClient/`.
-- Модуль `libtorrent` импортируется только в `torrentclient/engine.py`.
-- В «Мониторе ресурсов» Windows на вкладке «Сеть» должны быть видны только соединения с пирами, трекерами, DHT и роутером. Проверка обновлений появляется там только после нажатия «Проверить обновления» или при включённой галочке автоматической проверки, и только к GitHub. Статистики нет.
+**Free space** is shown in the add window and in the status bar.
 
-## Для разработки
+**Folder error.** On an error card, the “Choose another folder” button doesn't move anything: the torrent starts looking in the new folder and checks the files again.
 
-Нужен Python 3.13: под 3.14 у libtorrent нет сборок.
+**Appearance.** Gear button → “Settings…” → “Appearance”: the “Dark”, “Light” or “Same as Windows” theme, five accent colors, “Normal” or “Large” text, and the language. The window remembers its size, position and monitor. The gear menu also has “Check for updates…”, “About” and “Exit”.
+
+**Deleting files.** When you remove a torrent, you can also delete its downloaded files: they go to the Recycle Bin. If the drive has no Recycle Bin, the app asks again, and the button says “Delete permanently”.
+
+## Moving downloads from another client
+
+1. Add the same `.torrent` file or magnet link to Sparrow Torrent.
+2. In the add window, choose the folder where the downloaded files already are.
+3. The app checks those files by itself (the “Checking” state) and downloads only what's missing. For a magnet link, the check starts once the torrent info has arrived.
+
+“Check files” in the torrent menu is only needed if you put the files in the folder after adding the torrent.
+
+## How to make sure the app doesn't use the network more than it should
+
+- The test `tests/test_no_network.py` checks that the code has no forbidden network imports (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` and others). The only exception is `torrentclient/updater.py`: it may use `urllib`, `ssl` and `http`, and the test checks that all addresses in it lead only to `https://github.com/Fazilbek-dev/TorrentClient/`.
+- The `libtorrent` module is imported only in `torrentclient/engine.py`.
+- In Windows “Resource Monitor”, on the “Network” tab, you should see only connections to peers, trackers, DHT and your router. The update check shows up there only after you press “Check for updates…” or with automatic checking on, and only to GitHub. There are no statistics.
+
+## Fixing a translation
+
+All texts of one language live in one file, `torrentclient/i18n/<code>.py`. The English texts are in [torrentclient/i18n/en.py](torrentclient/i18n/en.py).
+
+1. Find the text in `TEXTS` (forms that depend on a number are in `PLURALS`) and change it. Keep `{name}`-style placeholders and `{{ }}` as they are.
+2. Run the tests: `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. They catch a missing key, a broken placeholder or technical jargon on the main screen.
+
+If you don't want to touch code, open an issue on [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) with the current text, where you saw it, and your fix.
+
+## Development
+
+You need Python 3.13: libtorrent has no builds for 3.14.
 
 ```powershell
 py install 3.13
@@ -64,72 +90,72 @@ py -V:3.13 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 
-Запуск из исходников:
+Run from source:
 
 ```powershell
 .venv\Scripts\python -m torrentclient
 ```
 
-Тесты:
+Tests:
 
 ```powershell
-.venv\Scripts\python -m pytest -v
+.venv\Scripts\python -m pytest -q
 ```
 
-### Устройство интерфейса
+Tests run without windows: `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` by default. To get readable text on screenshots in this mode, set `QT_QPA_FONTDIR=C:/Windows/Fonts`. `tools/demo.py` takes screenshots of the windows.
 
-Модули в `torrentclient/ui/`:
+### Code layout
 
-- `theme.py`: темы, цвета акцента, размер текста;
-- `icons.py` и папка `icons/`: линейные значки, перекрашиваемые под тему;
-- `wording.py`: все тексты состояний и подсказок простыми словами;
-- `torrent_list.py`: модель, фильтр и отрисовка карточек;
-- `sidebar.py`: фильтры слева; `status_bar.py`: строка состояния;
-- `window_geometry.py`: запоминание размера, положения и монитора;
-- `torrent_actions.py`: действия меню торрента (приоритет, смена папки);
-- `widgets.py`: общие виджеты.
+- `torrentclient/i18n/`: translations. `__init__.py` keeps the current language and the lookup functions `t()` (text by key) and `tp()` (form by number); a key missing in a language falls back to English, then Russian. Each `<code>.py` is one language: `NAME`, `TEXTS`, `PLURALS`, `plural_index`, `NUMBERS` (decimal separator, units, time) and `FORBIDDEN` (jargon that must not appear on the main screen). `plurals.py` has the shared plural rules. The order of `LANGUAGES` is the order of the list in the settings.
+- `torrentclient/ui/`: the interface. `theme.py` (themes, accent colors, text size), `icons.py` and `icons/` (line icons recolored for the theme), `wording.py` (state and hint texts in plain words), `formatting.py` (sizes, speed and time in the current language), `qt_translations.py` (standard Qt buttons in the current language), `torrent_list.py` (model, filter and card drawing), `sidebar.py` (filters on the left), `status_bar.py`, `window_geometry.py` (size, position and monitor), `torrent_actions.py` (torrent menu actions), `widgets.py` (shared widgets).
+- Outside the interface: `torrentclient/engine.py` (libtorrent), `torrentclient/disk.py` (free space), `torrentclient/updater.py` (updates). Tools: `tools/make_icon.py` (icon), `tools/version_info.py` (exe properties), `tools/release.py` (release signature and notes).
 
-Вне интерфейса: `torrentclient/disk.py` (свободное место). Инструменты: `tools/make_icon.py` (значок), `tools/version_info.py` (свойства exe).
+### Adding a language
 
-Тесты запускаются без окон: `tests/conftest.py` по умолчанию ставит `QT_QPA_PLATFORM=offscreen`. Чтобы снимки экрана в этом режиме показывали текст, задайте `QT_QPA_FONTDIR=C:/Windows/Fonts`.
+1. Copy `torrentclient/i18n/en.py` to `torrentclient/i18n/<code>.py` and translate it: `NAME` (the language's name in itself), `TEXTS`, `PLURALS` with as many forms as the language needs, `plural_index`, `NUMBERS` and `FORBIDDEN`.
+2. Add the code to `LANGUAGES` in `torrentclient/i18n/__init__.py`. If Windows reports the language with an unusual tag, check `resolve_system()` there.
+3. Tests: add the language to `tests/numbers_table.py` (`SPEC`, `PERCENT`, `ETA`) and to `NAMES`, `PLURAL_RULES` and, for a Latin-script language, `LATIN_SCRIPT` in `tests/test_i18n_catalogs.py`. For a script without spaces between words, add it to `SUBSTRING_LANGUAGES` in `torrentclient/ui/wording.py`.
+4. If Inno Setup ships a messages file for the language (`compiler:Languages\<Name>.isl`), add it to `[Languages]` and `[CustomMessages]` in `installer/TorrentClient.iss` and to `INSTALLER_LANGUAGES` in `tests/test_build_files.py`. Otherwise the installer is in English for this language.
+5. Write `docs/changelog/CHANGELOG.<code>.md` with a section for the current version and `README.<code>.md`, and add the language to the language bar of every README (and to `README_BAR` in `tests/test_build_files.py`).
+6. Run the whole test suite. `build.ps1` bundles every catalog by itself. Standard Qt buttons are translated if PySide6 has `qtbase_<code>.qm`; otherwise they stay in English.
 
-### Сборка
+### Building
 
 ```powershell
 powershell -File build.ps1
 ```
 
-Скрипт собирает папку программы `dist\TorrentClient` через PyInstaller (режим `--onedir`), затем собирает установщик `dist\TorrentClient-Setup-<версия>.exe` через Inno Setup. Версия берётся из `torrentclient/__init__.py`.
+The script builds the app folder `dist\TorrentClient` with PyInstaller (`--onedir` mode), then the installer `dist\TorrentClient-Setup-<version>.exe` with Inno Setup. The version comes from `torrentclient/__init__.py`.
 
-Только папка программы, без установщика:
+Only the app folder, without the installer:
 
 ```powershell
 powershell -File build.ps1 -NoInstaller
 ```
 
-Для установщика нужен Inno Setup 6 (только для сборки, пользователям он не нужен). Поставьте его одним из способов:
+The installer needs Inno Setup 6 (only for building; users don't need it). Install it one of these ways:
 
-- `choco install innosetup` из PowerShell, запущенного от администратора;
-- официальный установщик с jrsoftware.org, вариант «Install for me only».
+- `choco install innosetup` from PowerShell run as administrator;
+- the official installer from jrsoftware.org, “Install for me only”.
 
-`build.ps1` ищет `ISCC.exe` в `PATH`, в `%LOCALAPPDATA%\Programs\Inno Setup 6`, в `C:\Program Files (x86)\Inno Setup 6` и в `C:\Program Files\Inno Setup 6`.
+`build.ps1` looks for `ISCC.exe` in `PATH`, in `%LOCALAPPDATA%\Programs\Inno Setup 6`, in `C:\Program Files (x86)\Inno Setup 6` and in `C:\Program Files\Inno Setup 6`.
 
-Значок `torrentclient/ui/icon.ico` собирается из `docs/superpowers/specs/assets/vorobey/icon-source.png` командой `.venv\Scripts\python.exe -m tools.make_icon` (размеры 16, 20, 24, 32, 40, 48, 64, 256). Свойства `TorrentClient.exe` (описание и продукт «Воробей») `build.ps1` берёт из `tools/version_info.py`.
+The icon `torrentclient/ui/icon.ico` is built from `docs/superpowers/specs/assets/vorobey/icon-source.png` with `.venv\Scripts\python.exe -m tools.make_icon` (sizes 16, 20, 24, 32, 40, 48, 64, 256). `build.ps1` takes the properties of `TorrentClient.exe` (description and product “Sparrow Torrent”) from `tools/version_info.py`.
 
-### Выпуск новой версии
+### Releasing a new version
 
-1. Поднимите `__version__` в `torrentclient/__init__.py`.
-2. Допишите в `CHANGELOG.md` раздел `## <версия>` с описанием изменений и такой же раздел в переводах `docs/changelog/CHANGELOG.<код>.md` (все языки программы).
-3. Закоммитьте всё: рабочая папка должна быть чистой.
-4. Отправьте коммит на GitHub: `git push`.
-5. Запустите:
+1. Raise `__version__` in `torrentclient/__init__.py`.
+2. Add a `## <version>` section with the changes to `CHANGELOG.md` (Russian) and the same section to every translation `docs/changelog/CHANGELOG.<code>.md` (all languages of the app).
+3. Commit everything: the working folder must be clean.
+4. Push the commit to GitHub: `git push`.
+5. Run:
 
 ```powershell
 powershell -File build.ps1 -Release
 ```
 
-Репозиторий на GitHub должен быть публичным: у закрытого репозитория программа получает ответ 404 и у всех показывает «У вас последняя версия». Скрипт отказывается работать, если репозиторий не публичный, если в git есть незакоммиченные изменения, если текущий коммит не отправлен на GitHub, если `gh` не авторизован, если выпуск `v<версия>` уже есть на GitHub или если в `CHANGELOG.md` или в одном из переводов `docs/changelog/CHANGELOG.<код>.md` нет раздела версии. Затем он собирает установщик, подписывает манифест `dist\update.json` (и `dist\update.json.sig`), пишет описание изменений `dist\release-notes.md` (русское, для 0.3.x) и `dist\release-notes.<код>.md` на всех языках (программа показывает файл своего языка), текст страницы выпуска `dist\release-body.md` (английский и русский целиком, остальные языки — свёрнутыми блоками) и спрашивает «Опубликовать выпуск… (y/n)». Только после `y` вызывается `gh release create`. Нужны установленный и авторизованный GitHub CLI (`gh auth login`) и ключ выпуска.
+The GitHub repository must be public: for a private one the app gets a 404 and tells everyone “You have the latest version”. The script refuses to run if the repository isn't public, if git has uncommitted changes, if the current commit isn't pushed to GitHub, if `gh` isn't signed in, if release `v<version>` already exists on GitHub, or if `CHANGELOG.md` or one of the translations `docs/changelog/CHANGELOG.<code>.md` has no section for the version. Then it builds the installer, signs the manifest `dist\update.json` (and `dist\update.json.sig`), writes the change notes `dist\release-notes.md` (Russian, for 0.3.x) and `dist\release-notes.<code>.md` in every language (the app shows the file of its language), the release page text `dist\release-body.md` (English and Russian in full, the other languages in collapsed blocks), and asks whether to publish the release (y/n). Only after `y` does it call `gh release create`. You need the GitHub CLI installed and signed in (`gh auth login`) and the release key.
 
-Первый раз ключ создаётся командой `.venv\Scripts\python -m tools.release keygen`; его открытая часть вносится в `torrentclient/update_key.py`.
+The first time, create the key with `.venv\Scripts\python -m tools.release keygen`; its public part goes into `torrentclient/update_key.py`.
 
-**Сделайте резервную копию `%USERPROFILE%\.torrentclient-release\release.key`.** Без этого файла выпустить обновление нельзя: установленные программы принимают только обновления, подписанные этим ключом. Файл нельзя коммитить и кому-либо передавать.
+**Back up `%USERPROFILE%\.torrentclient-release\release.key`.** Without this file you can't release an update: installed apps accept only updates signed with this key. Never commit this file or give it to anyone.

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.4.0
+
+L’application s’appelle désormais Sparrow Torrent (auparavant « Vorobey »). Les fichiers, les dossiers, `TorrentClient.exe` et le programme d’installation s’appellent toujours `TorrentClient` : la mise à jour fonctionne comme d’habitude, et vos téléchargements et paramètres sont conservés.
+
+- L’application parle 11 langues : English, Русский, Español, Português (Brasil), Français, Deutsch, Türkçe, Українська, O‘zbekcha, 简体中文, 日本語. Choisissez-la dans « Paramètres → Apparence → Langue » ; elle change dès que vous cliquez sur « Enregistrer », sans redémarrage.
+- « Comme Windows » prend la langue de Windows, ou l’anglais si l’application ne l’a pas. Après une mise à jour depuis la 0.3.x, l’application reste en russe jusqu’à ce que vous choisissiez une autre langue.
+- Les nombres, les tailles, la vitesse et la durée suivent les règles de la langue choisie : par exemple « 0,12× » et « Mo/s » en français, « 0.12× » et « MB/s » en anglais.
+- À partir de la prochaine mise à jour, la fenêtre « Mise à jour disponible » affiche les nouveautés dans la langue de l’application.
+- Le programme d’installation parle la langue de Windows (9 langues ; avec Windows en ouzbek ou en chinois, il est en anglais). Le menu Démarrer et le bureau n’ont plus qu’un raccourci « Sparrow Torrent » : les anciens sont supprimés.
+- Si le lecteur n’a pas de Corbeille, le bouton de suppression des fichiers indique maintenant clairement « Supprimer définitivement ».
+
 ## 0.3.1
 
 - La fenêtre ne se fige plus quand le dossier de téléchargement se trouve sur un lecteur réseau déconnecté : l’espace libre est maintenant vérifié en arrière-plan.
