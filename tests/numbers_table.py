@@ -47,6 +47,9 @@ ETA: dict[str, dict[str, str]] = {
     **{code: {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
               "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}d {{h}}{N}h"}
        for code in ("es", "pt")},
+    # «10 min 23 s», «3 j 4 h» (jours).
+    "fr": {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
+           "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}j {{h}}{N}h"},
 }
 
 
