@@ -177,7 +177,7 @@ def test_ru_numbers_match_formatting():
 
 def test_ru_forbidden_matches_wording():
     assert i18n.forbidden() == ("сид", "пир", "dht", "хеш", "рейтинг", "трекер")
-    assert i18n.forbidden() == wording.FORBIDDEN  # задача 2 может убрать эту сверку
+    assert wording.forbidden_words("Сиды") == ["сид"]  # `wording` берёт слова из словаря
 
 
 @pytest.mark.parametrize("ui,code", [

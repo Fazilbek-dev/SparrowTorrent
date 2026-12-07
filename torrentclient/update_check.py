@@ -33,7 +33,7 @@ class UpdateCancelled(UpdateError):
 
 def parse_version(s: str) -> tuple[int, ...]:
     if not isinstance(s, str) or not _VERSION_RE.fullmatch(s):
-        raise ValueError(f"Неверный формат версии: {s!r}")
+        raise ValueError(f"Bad version format: {s!r}")
     return tuple(int(part) for part in s.split("."))
 
 
@@ -54,32 +54,32 @@ def manifest_version(data: bytes) -> str:
     try:
         obj = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as e:
-        raise IntegrityError("Манифест обновления повреждён") from e
+        raise IntegrityError("Update manifest is corrupted") from e
     version = obj.get("version") if isinstance(obj, dict) else None
     if not (isinstance(version, str) and _VERSION_RE.fullmatch(version)):
-        raise IntegrityError("Неверная версия в манифесте")
+        raise IntegrityError("Bad version in the manifest")
     return version
 
 
 def verify_manifest(data: bytes, signature: bytes, public: bytes) -> Manifest:
     """Сначала подпись, потом JSON и формат каждого поля."""
     if not ed25519.verify(public, data, signature):
-        raise IntegrityError("Подпись обновления неверна")
+        raise IntegrityError("Bad update signature")
     try:
         obj = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as e:
-        raise IntegrityError("Манифест обновления повреждён") from e
+        raise IntegrityError("Update manifest is corrupted") from e
     if not isinstance(obj, dict) or set(obj) != _MANIFEST_KEYS:
-        raise IntegrityError("Неверный состав манифеста обновления")
+        raise IntegrityError("Bad set of fields in the update manifest")
     version, file, sha256, size = obj["version"], obj["file"], obj["sha256"], obj["size"]
     if not (isinstance(version, str) and _VERSION_RE.fullmatch(version)):
-        raise IntegrityError("Неверная версия в манифесте")
+        raise IntegrityError("Bad version in the manifest")
     if not (isinstance(file, str) and _FILE_RE.fullmatch(file)):
-        raise IntegrityError("Неверное имя файла в манифесте")
+        raise IntegrityError("Bad file name in the manifest")
     if not (isinstance(sha256, str) and _SHA256_RE.fullmatch(sha256)):
-        raise IntegrityError("Неверная контрольная сумма в манифесте")
+        raise IntegrityError("Bad checksum in the manifest")
     if not (isinstance(size, int) and not isinstance(size, bool) and 1 <= size <= _MAX_SIZE):
-        raise IntegrityError("Неверный размер в манифесте")
+        raise IntegrityError("Bad size in the manifest")
     return Manifest(version, file, sha256, size)
 
 

@@ -20,6 +20,18 @@ NAME = "Русский"
 
 TEXTS: dict[str, str] = {
     "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": ("{app} уже запущен, но пока не отвечает — возможно, он ещё "
+                           "загружается. Подождите немного и попробуйте снова."),
+    "app.crash": "Произошла непредвиденная ошибка:\n{error}\n\nПодробности записаны в журнал.",
+    "app.mutex_failed": "Не удалось создать мьютекс (код {code})",
+    "app.pipe_failed": "Не удалось открыть канал: {error}",
+    "app.about": "{app} {version}\n\nИсходный код: {url}",
+
+    # Общие кнопки.
+    "button.cancel": "Отмена",
+    "button.browse": "Обзор…",
+
     # Состояния торрента (метка на карточке).
     "state.metadata": "Сведения",
     "state.checking": "Проверка",
@@ -28,12 +40,289 @@ TEXTS: dict[str, str] = {
     "state.paused": "На паузе",
     "state.queued": "В очереди",
     "state.error": "Ошибка",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "Получаем сведения о торренте…",
+    "status.checking": "Проверяем скачанные файлы…",
+    "status.searching": "Ищем, у кого скачать…",
+    "status.stalled": "Ждём участников…",
+    "status.downloading": "Скачивается",
+    "status.seeding": "Раздаётся другим",
+    "status.paused": "Остановлено вручную",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "Раздача начнётся, когда освободится место",
+    "status.queued_after": "Продолжит после „{name}“",
+    "status.queued": "Начнётся, когда закончатся другие",
+    "status.remaining": "Осталось {eta}",
+
+    # Ошибка торрента.
+    "error.no_access": "Нет доступа к папке {path}",
+    "error.not_found": "Папка не найдена: {path}",
+    "error.disk_full": "На диске закончилось место",
+    "error.other": "Ошибка: {error}",
+
+    # Строка размера карточки.
+    "size.unknown": "Размер пока неизвестен",
+    "size.done": "Готово · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("Скачанное в старой папке недоступно. Выберите новую папку: если вы "
+                      "перенесли туда файлы, они найдутся, иначе скачивание начнётся заново."),
+    "relocate.button": "Выбрать другую папку",
+    "relocate.choose": "Выбрать папку…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "Пауза",
+    "action.resume": "Продолжить",
+    "action.folder": "Открыть папку",
+    "action.more": "Ещё",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "Скачивать первым",
+    "menu.priority": "Приоритет",
+    "menu.copy_magnet": "Скопировать magnet-ссылку",
+    "menu.recheck": "Проверить файлы",
+    "menu.remove": "Удалить…",
+    "menu.open_folder_failed": "Не удалось открыть папку {path}: {error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "Высокий",
+    "priority.normal": "Обычный",
+    "priority.low": "Низкий",
+    "priority.skip": "Не скачивать",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "Разный",
+    "priority.hint.high": "Высокий — начнёт качаться сразу, остальные подождут",
+    "priority.hint.normal": "Обычный — в порядке очереди",
+    "priority.hint.low": "Низкий — начнёт, когда освободится место",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "Все",
+    "filter.downloading": "Качаются",
+    "filter.seeding": "Раздаются",
+    "filter.paused": "На паузе",
+    "filter.queued": "В очереди",
+    "filter.error": "С ошибкой",
+    "sidebar.title": "Торренты",
+    "sidebar.speed_now": "Скорость сейчас",
+    "sidebar.speed_in": "вход",
+    "sidebar.speed_out": "выход",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "Добавить торрент…",
+    "main.add_magnet": "Добавить magnet-ссылку…",
+    "main.settings": "Настройки…",
+    "main.check_updates": "Проверить обновления…",
+    "main.about": "О программе",
+    "main.exit": "Выход",
+    "main.add_button": "Добавить торрент",
+    "main.magnet_button": "Magnet-ссылка",
+    "main.remove_button": "Удалить",
+    "main.search": "Поиск по названию",
+    "main.menu": "Настройки и меню",
+    "main.sort": "Сортировка:",
+    "main.settings_save_failed": "Не удалось сохранить настройки на диск.",
+    "main.open_failed": "Не удалось открыть торрент: {error}",
+    "main.already_added": "Этот торрент уже есть в списке",
+    "main.file_filter": "Торрент-файлы (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "Добавить magnet-ссылку",
+    "magnet.label": "Magnet-ссылка:",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "Сначала новые",
+    "sort.name": "По названию",
+    "sort.size": "По размеру",
+    "sort.progress": "По готовности",
+    "sort.priority": "По приоритету",
+
+    # Пустой список.
+    "empty.title": "Здесь появятся ваши загрузки",
+    "empty.hint": "или перетащите .torrent-файл в окно",
+    "empty.nothing_found": "Ничего не найдено",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "Подключаемся…",
+    "connection.online": "Подключено к сети",
+    "connection.no_incoming": "Нет входящих подключений — скачивание может быть медленнее",
+    "connection.offline": "Нет сети",
+    "connection.no_incoming_tip": ("Скорость может быть ниже. Включите UPnP на роутере или "
+                                   "пробросьте порт {port} вручную."),
+    "connection.offline_tip": "Не удаётся связаться ни с кем. Проверьте подключение к интернету.",
+    "limit.tip": "Нажмите, чтобы изменить лимит",
+    "limit.none": "Без ограничения",
+    "limit.current": "(лимит {speed})",
+    # «Свободно на D: 412 ГБ»; без буквы диска — «Свободно на диске: 412 ГБ».
+    "space.free_drive": "Свободно на {drive} {size}",
+    "space.free_place": "Свободно на {place}: {size}",
+    "space.disk": "диске",
+    "space.enough": "{free} — хватит",
+    "space.short": "Не хватит места: нужно ещё {size}",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "Файлы",
+    "details.details": "Подробнее",
+    "details.column.name": "Имя",
+    "details.column.size": "Размер",
+    "details.column.done": "Готово",
+    "details.column.priority": "Приоритет",
+    "details.location": "Где лежит",
+    "details.advanced": "Для опытных",
+    "details.copy": "Скопировать",
+    "details.peers": "Участники",
+    "details.column.address": "Адрес",
+    "details.column.state": "Состояние",
+    "details.column.client": "Программа",
+    "details.column.have": "Есть у них",
+    "details.added": "Добавлен: {date}",
+    "details.added_unknown": "Добавлен: —",
+    "details.ratio": "Отдано: {ratio} от скачанного",
+    # «Для опытных»: по спецификации («Панель выбранного торрента») во вкладке «Подробнее» можно
+    # назвать трекеры и хеш — в подсказке про отдачу и в свёрнутом блоке «Для опытных». Проверка
+    # FORBIDDEN (главный экран) их не касается; на главный экран они не попадают.
+    "details.ratio_hint": "Важно только на закрытых трекерах",
+    "details.advanced_hint": "хеш, трекеры, люди",
+    "details.hash": "Хеш",
+    "details.trackers": "Трекеры",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "Обновляется",
+    "tracker.working": "Работает",
+    "tracker.error": "Ошибка: {error}",
+    "tracker.error_code": "код {code}",
+    "tracker.not_contacted": "Не опрашивался",
+
+    # Окно «Добавить торрент».
+    "add.title": "Добавить торрент",
+    "add.magnet_title": "Magnet-ссылка",  # вместо названия, если в ссылке его нет
+    "add.save_to": "Сохранить в",
+    "add.subfolder": "Сложить в отдельную папку",
+    "add.subfolder_named": "Сложить в отдельную папку «{name}»",
+    "add.subfolder_hint": "Если выключить, файлы окажутся прямо в выбранной папке",
+    "add.select_all": "Выбрать все",
+    "add.clear_all": "Снять все",
+    "add.start": "Начать сразу",
+    "add.first": "Скачивать первым",
+    "add.button": "Добавить",
+    "add.no_files_yet": "Список файлов появится, когда программа получит сведения о торренте",
+    "add.selected": "Выбрано {selected} из {total}",
+
+    # Окно «Настройки».
+    "settings.title": "Настройки",
+    "settings.section.general": "Основные",
+    "settings.section.speed": "Скорость",
+    "settings.section.appearance": "Внешний вид",
+    "settings.section.expert": "Для опытных",
+    "settings.save": "Сохранить",
+    # «Основные».
+    "settings.dir": "Папка загрузки",
+    "settings.subfolder": "Складывать каждый торрент в отдельную папку",
+    "settings.subfolder_hint": "Можно поменять для каждого торрента при добавлении",
+    "settings.tray": "Крестик сворачивает в трей",
+    "settings.tray_hint": "Закачки продолжатся; выйти можно из меню значка у часов",
+    "settings.assoc": "Открывать .torrent и magnet этой программой",
+    "settings.updates": "Проверять обновления автоматически",
+    "settings.updates_hint": "Раз в день; обновление ставится только после вашего согласия",
+    # «Скорость».
+    "settings.limits": "Ограничение скорости",
+    "settings.limit_down": "Ограничить скачивание до",
+    "settings.limit_up": "Ограничить отдачу до",
+    "settings.no_limit": "без ограничения",
+    "settings.queue": "Сколько торрентов работает одновременно",
+    "settings.max_down": "Одновременно качать",
+    "settings.max_seed": "Одновременно раздавать",
+    "settings.max_total": "Всего активных",
+    "settings.queue_hint": "Остальные ждут «В очереди» и начнут сами, когда освободится место",
+    # «Внешний вид».
+    "theme.dark": "Тёмная",
+    "theme.light": "Светлая",
+    "theme.system": "Как в Windows",
+    "settings.accent": "Цвет акцента",
+    "accent.teal": "Бирюзовый",
+    "accent.blue": "Синий",
+    "accent.purple": "Фиолетовый",
+    "accent.orange": "Оранжевый",
+    "accent.pink": "Розовый",
+    "settings.text_size": "Размер текста",
+    "text_size.normal": "Обычный",
+    "text_size.large": "Крупный",
+    "settings.appearance_hint": "Изменения видны сразу; «Отмена» вернёт прежний вид",
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "Порт",
+    "settings.port_placeholder": "выберется автоматически",
+    "settings.port_hint": "0 — выбрать автоматически",
+    "settings.port_error": "Порт: 0 или число от {low} до {high}",
+    "settings.encryption": "Шифрование",
+    "encryption.prefer": "Предпочитать",
+    "encryption.require": "Требовать",
+    "settings.encryption_hint": "«Требовать» — только с шифрованием, но участников меньше",
+    "settings.dht": "DHT",
+    "settings.dht_hint": "Поиск участников без трекера",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "Поиск участников в домашней сети",
+    "settings.upnp": "UPnP и NAT-PMP",
+    "settings.upnp_hint": "Автоматически открыть порт на роутере",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("Готово. Если .torrent-файлы открываются другой программой, Windows попросит "
+                   "выбрать приложение — выберите «{app}»."),
+    "assoc.already": ("Готово. Файлы .torrent открываются программой «{app}». При первом клике "
+                      "по magnet-ссылке браузер спросит разрешение — это нормально."),
+    "assoc.failed": "Не удалось зарегистрировать программу: {error}",
+    "assoc.settings_failed": "Не удалось открыть настройки Windows: {error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "Торрент-файл ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "Удалить скачанные файлы (в Корзину)",
+    "remove.no_bin": "На этом диске нет Корзины, файлы будут удалены навсегда. Удалить?",
+    "remove.button": "Удалить",
+    "remove.more": "… и ещё {n}",
+    "remove.recycle_failed": "Не удалось переместить в Корзину",
+    "remove.delete_failed": "Не удалось удалить",
+    "remove.shared": "Эти файлы нужны другим торрентам из списка и оставлены на месте:",
+    "remove.left": "{failure} ({error}). Файлы остались на месте:",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "Не найден путь: {path}",
+    "recycle.no_bin": "Для {path} нет Корзины, удаление отменено",
+    "recycle.busy": "Файлы заняты, не удалось переместить в Корзину (код {code})",
+    "recycle.failed_code": "Не удалось переместить в Корзину (код {code})",
+    "recycle.aborted": "Перемещение в Корзину прервано",
+    "recycle.failed_path": "Не удалось переместить в Корзину: {path}",
+
+    # Обновление программы.
+    "update.no_network": "Не удалось проверить обновления: нет связи с GitHub. Попробуйте позже.",
+    "update.up_to_date": "У вас последняя версия ({version}).",
+    "update.not_authentic": "Обновление не прошло проверку подлинности и не будет установлено.",
+    "update.download_failed": "Не удалось скачать обновление. Попробуйте позже.",
+    "update.launch_failed": "Не удалось запустить установщик обновления.",
+    "update.available": "Доступно обновление",
+    "update.version": "Доступна версия {version} (у вас {current}).",
+    "update.now": "Обновить сейчас",
+    "update.later": "Позже",
+    "update.downloading": "Скачивание обновления…",
+
+    # Значок в трее.
+    "tray.open": "Открыть",
+    "tray.pause_all": "Приостановить всё",
+    "tray.resume_all": "Продолжить всё",
+    "tray.finished": "Скачано: {name}",
+    "tray.update": "{app} {version}. Нажмите, чтобы обновить.",
 }
 
 PLURALS: dict[str, tuple[str, ...]] = {
     # «Подключён 1 человек», «Подключено 2 человека», «Подключено 5 человек».
     "people.count": ("Подключён {n} человек", "Подключено {n} человека",
                      "Подключено {n} человек"),
+    # «5,7 ГБ (2 файла)».
+    "add.files_summary": ("{size} ({n} файл)", "{size} ({n} файла)", "{size} ({n} файлов)"),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("Удалить {n} торрент из списка?", "Удалить {n} торрента из списка?",
+                       "Удалить {n} торрентов из списка?"),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path} — {n} файл торрента (остальное в папке не трогается)",
+                        "{path} — {n} файла торрента (остальное в папке не трогается)",
+                        "{path} — {n} файлов торрента (остальное в папке не трогается)"),
 }
 
 

@@ -12,19 +12,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import __version__, updater
+from torrentclient import __version__, i18n, updater
 from torrentclient.settings import Settings
 from torrentclient.update_check import IntegrityError, Manifest, NetworkError
 from torrentclient.ui import update_flow
-from torrentclient.ui.update_flow import (
-    DOWNLOAD_FAILED,
-    LAUNCH_FAILED,
-    NO_NETWORK,
-    NOT_AUTHENTIC,
-    UP_TO_DATE,
-    UpdateController,
-    UpdateDialog,
-)
+from torrentclient.ui.update_flow import UpdateController, UpdateDialog
 from torrentclient.updater import Update
 
 UPDATE = Update("0.2.0", "Исправления <b>не HTML</b>",
@@ -109,7 +101,7 @@ def test_manual_check_up_to_date(qtbot):
     h.ctl.check_now()
     h.wait_idle()
     assert h.checks == [__version__]
-    assert h.messages == [UP_TO_DATE.format(version=__version__)]
+    assert h.messages == [i18n.t("update.up_to_date", version=__version__)]
     assert not h.asked
 
 
@@ -129,7 +121,7 @@ def test_manual_check_network_error(qtbot):
     h.ctl.check_now()
     assert h.ctl.busy
     h.wait_idle()
-    assert h.messages == [NO_NETWORK]
+    assert h.messages == [i18n.t("update.no_network")]
     assert states == [True, False]
     assert not h.ctl.busy
 
@@ -138,7 +130,7 @@ def test_manual_check_integrity_error(qtbot):
     h = Harness(qtbot, check=_raise(IntegrityError("подпись")))
     h.ctl.check_now()
     h.wait_idle()
-    assert h.messages == [NOT_AUTHENTIC]
+    assert h.messages == [i18n.t("update.not_authentic")]
     assert not h.asked
 
 
@@ -311,7 +303,7 @@ def test_launch_unexpected_error_reports_and_resets_busy(qtbot):
                 launch=_raise(ValueError("плохой аргумент")))
     h.ctl.check_now()
     h.wait_idle()
-    assert h.messages == [LAUNCH_FAILED]
+    assert h.messages == [i18n.t("update.launch_failed")]
     assert not h.log
 
 
@@ -320,7 +312,7 @@ def test_update_now_bad_download_no_launch(qtbot):
                 download=_raise(IntegrityError("хеш")), answer=True)
     h.ctl.check_now()
     h.wait_idle()
-    assert h.messages == [NOT_AUTHENTIC]
+    assert h.messages == [i18n.t("update.not_authentic")]
     assert not h.log
 
 
@@ -329,7 +321,7 @@ def test_update_now_network_failure(qtbot):
                 download=_raise(NetworkError("обрыв")), answer=True)
     h.ctl.check_now()
     h.wait_idle()
-    assert h.messages == [DOWNLOAD_FAILED]
+    assert h.messages == [i18n.t("update.download_failed")]
     assert not h.log
 
 
@@ -338,7 +330,7 @@ def test_launch_failure_does_not_quit(qtbot):
                 launch=_raise(OSError("нет файла")))
     h.ctl.check_now()
     h.wait_idle()
-    assert h.messages == [LAUNCH_FAILED]
+    assert h.messages == [i18n.t("update.launch_failed")]
     assert not any(kind == "quit" for kind, _ in h.log)
 
 
@@ -477,7 +469,7 @@ def test_busy_ignores_second_check(qtbot):
     release.set()
     h.wait_idle()
     assert len(threads) == 1
-    assert h.messages == [UP_TO_DATE.format(version=__version__)]
+    assert h.messages == [i18n.t("update.up_to_date", version=__version__)]
 
 
 # --- окно «Доступно обновление» ---

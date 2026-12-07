@@ -25,12 +25,10 @@ from PySide6.QtWidgets import QCheckBox, QMessageBox, QWidget
 
 from torrentclient import APP_NAME, winshell
 from torrentclient.engine import Engine, Event, TorrentRemoved
-from torrentclient.ui.formatting import plural
+from torrentclient.i18n import t, tp
 
 log = logging.getLogger(__name__)
 
-CHECKBOX_TEXT = "Удалить скачанные файлы (в Корзину)"
-NO_RECYCLE_BIN_TEXT = "На этом диске нет Корзины, файлы будут удалены навсегда. Удалить?"
 # Через сколько повторить, если файлы ещё заняты (libtorrent закрывает их не мгновенно), мс.
 RETRY_MS = 1000
 _MAX_LISTED = 10
@@ -58,8 +56,8 @@ def question_box(parent: QWidget | None, text: str, details: str = "",
     box = QMessageBox(icon, APP_NAME, text, QMessageBox.StandardButton.NoButton, parent)
     if details:
         box.setInformativeText(details)
-    yes = box.addButton("Удалить", QMessageBox.ButtonRole.AcceptRole)
-    no = box.addButton("Отмена", QMessageBox.ButtonRole.RejectRole)
+    yes = box.addButton(t("remove.button"), QMessageBox.ButtonRole.AcceptRole)
+    no = box.addButton(t("button.cancel"), QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(no if safe_default else yes)
     box.setEscapeButton(no)
     if checkbox is not None:
@@ -94,7 +92,7 @@ def _listing(paths: list[str]) -> str:
     shown = paths[:_MAX_LISTED]
     text = "\n".join(shown)
     if len(paths) > len(shown):
-        text += f"\n… и ещё {len(paths) - len(shown)}"
+        text += "\n" + t("remove.more", n=len(paths) - len(shown))
     return text
 
 
@@ -187,9 +185,7 @@ def _describe(top: str, own: dict[str, str]) -> str | None:
         return top
     if not targets:
         return None
-    k = len(targets)
-    return (f"{top} — {k} {plural(k, 'файл', 'файла', 'файлов')} торрента "
-            f"(остальное в папке не трогается)")
+    return tp("remove.files_of", len(targets), path=top)
 
 
 def _deletable(p: str) -> bool:
@@ -226,9 +222,7 @@ class RemoveFlow:
         if not tids:
             return
         n = len(tids)
-        ok, with_files = self._ask(
-            f"Удалить {n} {plural(n, 'торрент', 'торрента', 'торрентов')} из списка?",
-            checkbox=CHECKBOX_TEXT)
+        ok, with_files = self._ask(tp("remove.confirm", n), checkbox=t("remove.checkbox"))
         if not ok:
             return
         # До remove(): после него движок о файлах торрента уже не знает.
@@ -262,7 +256,7 @@ class RemoveFlow:
                         no_bin.append((tid, p))
                         lines.append(line)
         if no_bin:
-            confirmed, _ = self._ask(NO_RECYCLE_BIN_TEXT, details=_listing(lines),
+            confirmed, _ = self._ask(t("remove.no_bin"), details=_listing(lines),
                                      safe_default=True)
             if confirmed:
                 for tid, p in no_bin:
@@ -291,8 +285,8 @@ class RemoveFlow:
         if self._readded(tid):
             return
         for tops, action, failure in (
-                (job.recycle, self._move_to_recycle_bin, "Не удалось переместить в Корзину"),
-                (job.permanent, self._delete_permanently, "Не удалось удалить")):
+                (job.recycle, self._move_to_recycle_bin, t("remove.recycle_failed")),
+                (job.permanent, self._delete_permanently, t("remove.delete_failed"))):
             # Решение «целиком или по файлам» — в момент удаления, по тому, что лежит на диске.
             paths: list[str] = []
             narrowed: list[str] = []
@@ -321,8 +315,7 @@ class RemoveFlow:
         shared = self._shared(paths)
         if shared:
             log.warning("Файлы нужны другим торрентам, не удаляются: %s", shared)
-            self._warn("Эти файлы нужны другим торрентам из списка и оставлены на месте:\n"
-                       + _listing(shared))
+            self._warn(t("remove.shared") + "\n" + _listing(shared))
             paths = [p for p in paths if p not in shared]
         if not paths:
             return
@@ -355,4 +348,4 @@ class RemoveFlow:
         log.warning("%s: %s (%s)", failure, paths, error)
         left = [p for p in paths if os.path.lexists(p)]
         if left:
-            self._warn(f"{failure} ({error}). Файлы остались на месте:\n{_listing(left)}")
+            self._warn(t("remove.left", failure=failure, error=error) + "\n" + _listing(left))

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from torrentclient import APP_NAME
 from torrentclient.engine import Engine
+from torrentclient.i18n import t
 from torrentclient.ui.formatting import format_rate
 
 ICON_PATH = Path(__file__).with_name("icon.ico")
@@ -29,12 +30,12 @@ class Tray(QObject):
         self.available = QSystemTrayIcon.isSystemTrayAvailable()
         self.icon = QSystemTrayIcon(app_icon(), self)
         self.menu = QMenu(window)
-        self.open_action = self.menu.addAction("Открыть")
+        self.open_action = self.menu.addAction(t("tray.open"))
         self.menu.addSeparator()
-        self.pause_action = self.menu.addAction("Приостановить всё")
-        self.resume_action = self.menu.addAction("Продолжить всё")
+        self.pause_action = self.menu.addAction(t("tray.pause_all"))
+        self.resume_action = self.menu.addAction(t("tray.resume_all"))
         self.menu.addSeparator()
-        self.exit_action: QAction = self.menu.addAction("Выход")
+        self.exit_action: QAction = self.menu.addAction(t("main.exit"))
         self.open_action.triggered.connect(window.bring_to_front)
         self.pause_action.triggered.connect(lambda: self._engine.pause_all())
         self.resume_action.triggered.connect(lambda: self._engine.resume_all())
@@ -63,13 +64,13 @@ class Tray(QObject):
     def notify_finished(self, name: str) -> None:
         if self.available:
             self._update_message = False
-            self.icon.showMessage(APP_NAME, f"Скачано: {name}")
+            self.icon.showMessage(APP_NAME, t("tray.finished", name=name))
 
     def notify_update(self, version: str) -> None:
         if self.available:
             self._update_message = True
-            self.icon.showMessage("Доступно обновление",
-                                  f"{APP_NAME} {version}. Нажмите, чтобы обновить.")
+            self.icon.showMessage(t("update.available"),
+                                  t("tray.update", app=APP_NAME, version=version))
 
     def hide(self) -> None:
         self.icon.hide()

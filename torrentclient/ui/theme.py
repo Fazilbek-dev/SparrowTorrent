@@ -274,8 +274,10 @@ def _dash_asset(color: str) -> str:
 
 # --- QSS ---
 
+# Комментарии внутри QSS — по-английски: это строка программы, а кириллица в строках есть только
+# в словарях (`tests/test_i18n_coverage.py`).
 _QSS = Template("""
-/* ---------- База ---------- */
+/* ---------- Base ---------- */
 QWidget { color: $text; font-size: ${fs13}px; }
 QWidget:disabled { color: $faint; }
 QMainWindow, QDialog, QMessageBox { background-color: $surface; }
@@ -296,7 +298,7 @@ QLabel[role="warn"] { color: $warn; }
 QLabel[role="bad"] { color: $bad; }
 QLabel[role="link"] { color: $accent_text; }
 
-/* ---------- Поверхности ---------- */
+/* ---------- Surfaces ---------- */
 QFrame[role="card"] { background: $surface; border: 1px solid $line; border-radius: 9px; }
 QFrame[role="sidebar"] { background: $surface2; border: none; border-right: 1px solid $line; }
 QFrame[role="inset"] { background: $surface2; border: 1px solid $line; border-radius: 8px; }
@@ -313,7 +315,7 @@ QScrollArea { background: transparent; border: none; }
 QScrollArea > QWidget > QWidget { background: transparent; }
 QAbstractScrollArea::corner { background: transparent; border: none; }
 
-/* ---------- Кнопки ---------- */
+/* ---------- Buttons ---------- */
 QPushButton {
     background: $surface2; color: $text; border: 1px solid $line; border-radius: 7px;
     padding: 6px 14px; min-height: 20px;
@@ -365,11 +367,11 @@ QToolBar QToolButton {
 QToolBar QToolButton:hover { background: $surface3; }
 QToolBar QToolButton:pressed { background: $pressed; }
 QToolBar QToolButton:disabled { background: $surface; color: $faint; border-color: $line_soft; }
-/* Порядок кнопок как в макете: «Отмена» слева, главная кнопка справа (MacLayout); и в
-   QMessageBox, и в QInputDialog. */
+/* Button order as in the mockup: Cancel on the left, the main button on the right
+   (MacLayout); both in QMessageBox and in QInputDialog. */
 QDialogButtonBox { dialogbuttonbox-buttons-have-icons: 0; button-layout: 1; }
 
-/* ---------- Поля ввода ---------- */
+/* ---------- Input fields ---------- */
 QLineEdit, QAbstractSpinBox, QComboBox {
     background: $surface2; color: $text; border: 1px solid $line; border-radius: 7px;
     padding: 6px 9px; min-height: 20px;
@@ -423,7 +425,7 @@ QAbstractSpinBox::down-arrow { image: url("$chevron_down"); width: 10px; height:
 QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off { image: url("$chevron_up_off"); }
 QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off { image: url("$chevron_down_off"); }
 
-/* ---------- Флажки и переключатели ---------- */
+/* ---------- Check boxes and radio buttons ---------- */
 QCheckBox, QRadioButton { spacing: 8px; background: transparent; }
 QCheckBox::indicator, QRadioButton::indicator, QAbstractItemView::indicator, QGroupBox::indicator {
     width: 16px; height: 16px; border: 1px solid $indicator_border; background: $surface2;
@@ -446,7 +448,7 @@ QCheckBox::indicator:disabled, QRadioButton::indicator:disabled, QAbstractItemVi
 QCheckBox::indicator:checked:disabled, QRadioButton::indicator:checked:disabled,
 QAbstractItemView::indicator:checked:disabled { background: $primary_disabled; border-color: transparent; }
 
-/* ---------- Меню ---------- */
+/* ---------- Menus ---------- */
 QMenuBar { background: $surface; border-bottom: 1px solid $line; padding: 2px 4px; }
 QMenuBar::item { background: transparent; padding: 6px 10px; border-radius: 5px; }
 QMenuBar::item:selected, QMenuBar::item:pressed { background: $surface3; }
@@ -471,7 +473,7 @@ QToolTip {
     font-size: ${fs12}px;
 }
 
-/* ---------- Вкладки ---------- */
+/* ---------- Tabs ---------- */
 QTabWidget::pane { border: none; border-top: 1px solid $line; background: transparent; top: -1px; }
 QTabWidget::tab-bar { left: 14px; }
 QTabBar { qproperty-drawBase: 0; background: transparent; }
@@ -485,7 +487,7 @@ QTabBar::tab:disabled { color: $faint; }
 QTabBar::close-button { subcontrol-position: right; }
 QTabBar QToolButton { background: $surface; border: 1px solid $line; }
 
-/* ---------- Списки, деревья, таблицы ---------- */
+/* ---------- Lists, trees, tables ---------- */
 QAbstractItemView {
     background: $surface; alternate-background-color: $surface2; color: $text;
     border: 1px solid $line; border-radius: 8px; outline: 0;
@@ -511,7 +513,7 @@ QHeaderView::section:hover { color: $text; }
 QHeaderView::down-arrow { image: url("$chevron_down"); width: 10px; height: 10px; }
 QHeaderView::up-arrow { image: url("$chevron_up"); width: 10px; height: 10px; }
 
-/* Разделы окна настроек (`.settings-nav` макета). */
+/* Settings window sections (`.settings-nav` in the mockup). */
 QListWidget[role="nav"] { background: transparent; border: none; border-radius: 0; padding: 0; }
 QListWidget[role="nav"]::item {
     color: $muted; padding: 9px; margin-bottom: 3px; border: none; border-radius: 6px;
@@ -521,7 +523,7 @@ QListWidget[role="nav"]::item:selected, QListWidget[role="nav"]::item:selected:!
     background: $nav_sel; color: $accent_text;
 }
 
-/* ---------- Полосы прокрутки ---------- */
+/* ---------- Scroll bars ---------- */
 QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; border: none; }
 QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; border: none; }
 QScrollBar::handle { background: $scroll; border-radius: 3px; }
@@ -531,10 +533,10 @@ QScrollBar::handle:hover, QScrollBar::handle:pressed { background: $scroll_hover
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: none; background: none; }
 QScrollBar::add-page, QScrollBar::sub-page { background: none; }
 
-/* ---------- Прочее ---------- */
+/* ---------- Other ---------- */
 QSplitter::handle { background: transparent; }
-/* Список карточек и подробности: щель разделителя — цвета фона списка, а не светлой
-   поверхности (заметно, когда подробности свёрнуты). */
+/* Card list and details: the splitter gap has the list background colour, not the
+   lighter surface (visible when the details are collapsed). */
 QSplitter[role="cards"] { background: $bg; }
 QSplitter::handle:hover { background: $sel; }
 QSplitter::handle:horizontal { width: 6px; }
@@ -729,7 +731,7 @@ def theme_manager() -> ThemeManager:
     менеджер с настройками по умолчанию — без применения к приложению."""
     app = QApplication.instance()
     if app is None:
-        raise RuntimeError("theme_manager() требует QApplication")
+        raise RuntimeError("theme_manager() requires a QApplication")
     if _current is None or _current._app is not app:
         ThemeManager(app)
     assert _current is not None

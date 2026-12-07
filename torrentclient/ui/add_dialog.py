@@ -29,26 +29,15 @@ from PySide6.QtWidgets import (
 from torrentclient import disk
 from torrentclient.args import AddRequest
 from torrentclient.engine import FileView, TorrentMeta, single_file_folder
+from torrentclient.i18n import t
 from torrentclient.ui import icons
 from torrentclient.ui.details import COL_PRIORITY, COL_SIZE, NORMAL, ROW_HEIGHT, FileTree
 from torrentclient.ui.theme import theme_manager
 from torrentclient.ui.widgets import text_scale
 from torrentclient.ui.wording import (
-    ADD_BROWSE,
-    ADD_BUTTON,
-    ADD_CANCEL,
-    ADD_CLEAR_ALL,
-    ADD_FIRST,
-    ADD_MAGNET_TITLE,
-    ADD_NO_FILES_YET,
-    ADD_SAVE_TO,
-    ADD_SELECT_ALL,
-    ADD_START,
-    ADD_SUBFOLDER_HINT,
-    ADD_TITLE,
-    PRIORITY_HINT,
     files_summary,
     free_space_text,
+    priority_hint,
     selected_text,
     subfolder_text,
 )
@@ -119,7 +108,7 @@ class AddTorrentDialog(QDialog):
     def __init__(self, request: AddRequest, default_dir: str, meta: TorrentMeta | None,
                  subfolder: bool, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle(ADD_TITLE)
+        self.setWindowTitle(t("add.title"))
         folder, files = dialog_files(meta) if meta is not None else ("", [])
         self._sizes = [f.size for f in files]
         self._list_grows = False  # список длиннее MAX_ROWS строк растёт вместе с окном
@@ -138,7 +127,10 @@ class AddTorrentDialog(QDialog):
         # Название и размер.
         name_row = QHBoxLayout()
         name_row.setSpacing(16)
-        name = meta.name if meta is not None else (magnet_name(request.value) or ADD_MAGNET_TITLE)
+        if meta is not None:
+            name = meta.name
+        else:
+            name = magnet_name(request.value) or t("add.magnet_title")
         self.name_label = _label(name, "strong")
         self.name_label.setWordWrap(True)
         self.name_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -152,11 +144,11 @@ class AddTorrentDialog(QDialog):
         col.addSpacing(14)
 
         # «Сохранить в» с «Обзор…» внутри поля, под ним — свободное место.
-        self.save_label = _label(ADD_SAVE_TO, "small")
+        self.save_label = _label(t("add.save_to"), "small")
         col.addWidget(self.save_label)
         col.addSpacing(5)
         self.dir_edit = QLineEdit(default_dir)
-        self.browse_button = QPushButton(ADD_BROWSE)
+        self.browse_button = QPushButton(t("button.browse"))
         self.browse_button.setProperty("compact", True)
         self.browse_button.setAutoDefault(False)
         self.browse_button.setCursor(Qt.CursorShape.ArrowCursor)
@@ -185,7 +177,7 @@ class AddTorrentDialog(QDialog):
         self.subfolder_check.setChecked(subfolder)
         col.addWidget(self.subfolder_check)
         col.addSpacing(3)
-        self.subfolder_hint = _label(ADD_SUBFOLDER_HINT, "hint")
+        self.subfolder_hint = _label(t("add.subfolder_hint"), "hint")
         self.subfolder_hint.setContentsMargins(24, 0, 0, 0)  # под текстом, а не под галочкой
         col.addWidget(self.subfolder_hint)
         col.addSpacing(14)
@@ -207,7 +199,7 @@ class AddTorrentDialog(QDialog):
             box_col.addLayout(self._build_totals())
             col.addWidget(box, 1 if self._list_grows else 0)
         else:
-            self.placeholder = _label(ADD_NO_FILES_YET, "muted")
+            self.placeholder = _label(t("add.no_files_yet"), "muted")
             self.placeholder.setWordWrap(True)
             self.placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.placeholder.setContentsMargins(12, 18, 12, 18)
@@ -218,10 +210,10 @@ class AddTorrentDialog(QDialog):
         col.addSpacing(13)
         options = QHBoxLayout()
         options.setSpacing(24)
-        self.start_check = QCheckBox(ADD_START)
+        self.start_check = QCheckBox(t("add.start"))
         self.start_check.setChecked(True)
-        self.first_check = QCheckBox(ADD_FIRST)
-        self.first_check.setToolTip(PRIORITY_HINT["high"])
+        self.first_check = QCheckBox(t("add.first"))
+        self.first_check.setToolTip(priority_hint("high"))
         options.addWidget(self.start_check)
         options.addWidget(self.first_check)
         options.addStretch(1)
@@ -258,9 +250,9 @@ class AddTorrentDialog(QDialog):
         row = QHBoxLayout(head)
         row.setContentsMargins(20, 16, 20, 16)
         row.setSpacing(16)
-        row.addWidget(_label(ADD_TITLE, "title"))
+        row.addWidget(_label(t("add.title"), "title"))
         row.addStretch(1)
-        source = ADD_MAGNET_TITLE if request.kind == "magnet" else Path(request.value).name
+        source = t("add.magnet_title") if request.kind == "magnet" else Path(request.value).name
         self.source_label = _label("", "small")
         self.source_label.setText(self.source_label.fontMetrics().elidedText(
             source, Qt.TextElideMode.ElideMiddle, SOURCE_WIDTH))
@@ -301,8 +293,8 @@ class AddTorrentDialog(QDialog):
     def _build_totals(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(4)
-        self.select_all_button = QPushButton(ADD_SELECT_ALL)
-        self.clear_all_button = QPushButton(ADD_CLEAR_ALL)
+        self.select_all_button = QPushButton(t("add.select_all"))
+        self.clear_all_button = QPushButton(t("add.clear_all"))
         for button in (self.select_all_button, self.clear_all_button):
             button.setProperty("role", "link")
             button.setAutoDefault(False)
@@ -321,10 +313,10 @@ class AddTorrentDialog(QDialog):
         row.setContentsMargins(20, 12, 20, 12)
         row.setSpacing(8)
         row.addStretch(1)
-        self.cancel_button = QPushButton(ADD_CANCEL)
+        self.cancel_button = QPushButton(t("button.cancel"))
         self.cancel_button.setAutoDefault(False)
         self.cancel_button.clicked.connect(self.reject)
-        self.add_button = QPushButton(ADD_BUTTON)
+        self.add_button = QPushButton(t("add.button"))
         self.add_button.setProperty("primary", True)
         self.add_button.setDefault(True)
         self.add_button.clicked.connect(self.accept)
@@ -359,7 +351,7 @@ class AddTorrentDialog(QDialog):
     # --- папка, место, «Добавить» ---
 
     def _browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, ADD_SAVE_TO, self.dir_edit.text())
+        path = QFileDialog.getExistingDirectory(self, t("add.save_to"), self.dir_edit.text())
         if path:
             self.dir_edit.setText(os.path.normpath(path))
 

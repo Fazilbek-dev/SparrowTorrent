@@ -53,17 +53,17 @@ def check_url(url: str) -> None:
         host = parts.hostname
         port = parts.port
     except ValueError as e:
-        raise NetworkError(f"Неверный адрес: {url!r}") from e
+        raise NetworkError(f"Bad URL: {url!r}") from e
     if any(c in parts.netloc for c in ("@", "\\", "%")):
-        raise NetworkError(f"Недопустимый адрес: {url!r}")
+        raise NetworkError(f"URL not allowed: {url!r}")
     if parts.scheme != "https" or not host:
-        raise NetworkError(f"Разрешён только https: {url!r}")
+        raise NetworkError(f"Only https is allowed: {url!r}")
     if port not in (None, 443):
-        raise NetworkError(f"Недопустимый порт: {url!r}")
+        raise NetworkError(f"Port not allowed: {url!r}")
     if ".." in host:
-        raise NetworkError(f"Недопустимый хост: {host!r}")
+        raise NetworkError(f"Host not allowed: {host!r}")
     if host not in _HOSTS and not host.endswith(_HOST_SUFFIX):
-        raise NetworkError(f"Недопустимый хост: {host!r}")
+        raise NetworkError(f"Host not allowed: {host!r}")
 
 
 class _CheckedRedirect(urllib.request.HTTPRedirectHandler):
@@ -91,9 +91,9 @@ class Http:
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 raise FileNotFoundError(url) from e
-            raise NetworkError(f"Сервер ответил кодом {e.code}") from e
+            raise NetworkError(f"Server responded with code {e.code}") from e
         except _NET_ERRORS as e:
-            raise NetworkError("Нет связи с сервером") from e
+            raise NetworkError("No connection to the server") from e
 
     def get(self, url: str, *, max_bytes: int) -> bytes:
         with self._open(url) as resp:
@@ -101,11 +101,11 @@ class Http:
             try:
                 data = resp.read(max_bytes + 1)
             except _NET_ERRORS as e:
-                raise NetworkError("Обрыв связи") from e
+                raise NetworkError("Connection lost") from e
         if len(data) > max_bytes:
-            raise IntegrityError("Ответ сервера слишком большой")
+            raise IntegrityError("Server response is too large")
         if total and len(data) != total:
-            raise NetworkError("Соединение оборвано до конца ответа")
+            raise NetworkError("Connection closed before the end of the response")
         return data
 
     def download(self, url: str, dest: Path, *, max_bytes: int,
@@ -121,18 +121,18 @@ class Http:
                         try:
                             block = resp.read(CHUNK)
                         except _NET_ERRORS as e:
-                            raise NetworkError("Обрыв связи") from e
+                            raise NetworkError("Connection lost") from e
                         if not block:
                             break
                         done += len(block)
                         if done > max_bytes:
-                            raise IntegrityError("Файл больше заявленного размера")
+                            raise IntegrityError("File is larger than its declared size")
                         f.write(block)
                         progress(done, total)
                         if cancelled():
-                            raise UpdateCancelled("Обновление отменено")
+                            raise UpdateCancelled("Update cancelled")
                 if total and done != total:
-                    raise NetworkError("Соединение оборвано до конца файла")
+                    raise NetworkError("Connection closed before the end of the file")
             os.replace(part, dest)
         except BaseException:
             part.unlink(missing_ok=True)
@@ -182,7 +182,7 @@ def check_for_update(current: str, *, http: Http | None = None,
         signature = http.get(_release_file_url(version, _SIGNATURE_NAME),
                              max_bytes=_SIGNATURE_MAX)
     except FileNotFoundError as e:
-        raise IntegrityError("В выпуске нет подписи обновления") from e
+        raise IntegrityError("The release has no update signature") from e
     manifest = verify_manifest(manifest_bytes, signature, public_key)
     return Update(manifest.version, _notes(http, manifest.version), manifest,
                   _release_file_url(manifest.version, manifest.file))
@@ -200,12 +200,12 @@ def download_update(update: Update, dest_dir: Path, *, http: Http | None = None,
         http.download(update.url, dest, max_bytes=update.manifest.size,
                       progress=progress, cancelled=cancelled)
     except FileNotFoundError as e:
-        raise NetworkError("Установщик не найден на сервере") from e
+        raise NetworkError("Installer not found on the server") from e
     digest = hashlib.sha256()
     with open(dest, "rb") as f:
         for block in iter(lambda: f.read(CHUNK), b""):
             digest.update(block)
     if dest.stat().st_size != update.manifest.size or digest.hexdigest() != update.manifest.sha256:
         dest.unlink(missing_ok=True)
-        raise IntegrityError("Скачанный файл не прошёл проверку")
+        raise IntegrityError("Downloaded file failed verification")
     return dest

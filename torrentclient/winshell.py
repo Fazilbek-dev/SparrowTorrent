@@ -7,6 +7,7 @@ import winreg
 from ctypes import wintypes
 
 from torrentclient import APP_NAME
+from torrentclient.i18n import t
 
 _PROGID = "TorrentClient.torrent"
 _DRIVE_REMOTE = 4
@@ -148,9 +149,9 @@ def move_to_recycle_bin(paths: list[str]) -> None:
     full = [os.path.abspath(p) for p in paths]
     for p in full:
         if not os.path.lexists(p):
-            raise FileNotFoundError(f"Не найден путь: {p}")
+            raise FileNotFoundError(t("recycle.not_found", path=p))
         if not has_recycle_bin(p):
-            raise OSError(f"Для {p} нет Корзины, удаление отменено")
+            raise OSError(t("recycle.no_bin", path=p))
     op = _SHFILEOPSTRUCTW()
     op.wFunc = _FO_DELETE
     op.pFrom = "\0".join(full) + "\0\0"
@@ -160,14 +161,14 @@ def move_to_recycle_bin(paths: list[str]) -> None:
     sh.SHFileOperationW.restype = ctypes.c_int
     rc = sh.SHFileOperationW(ctypes.byref(op))
     if rc in _BUSY_CODES:
-        raise PermissionError(f"Файлы заняты, не удалось переместить в Корзину (код 0x{rc:X})")
+        raise PermissionError(t("recycle.busy", code=f"0x{rc:X}"))
     if rc != 0:
-        raise OSError(f"Не удалось переместить в Корзину (код 0x{rc:X})")
+        raise OSError(t("recycle.failed_code", code=f"0x{rc:X}"))
     if op.fAnyOperationsAborted:
-        raise OSError("Перемещение в Корзину прервано")
+        raise OSError(t("recycle.aborted"))
     for p in full:
         if os.path.lexists(p):
-            raise OSError(f"Не удалось переместить в Корзину: {p}")
+            raise OSError(t("recycle.failed_path", path=p))
 
 
 def launch_command() -> str:
@@ -232,7 +233,7 @@ def register_associations(exe_command: str, classes_key: str = r"Software\Classe
     «Приложениях по умолчанию»; выбор там, UserChoice, всё равно главнее этого значения)."""
     hkcu = winreg.HKEY_CURRENT_USER
     c = classes_key
-    _set(hkcu, _p(c, _PROGID), "", f"Торрент-файл ({APP_NAME})")
+    _set(hkcu, _p(c, _PROGID), "", t("assoc.file_type", app=APP_NAME))
     _set(hkcu, _p(c, _PROGID, "shell", "open", "command"), "", exe_command)
     _set(hkcu, _p(c, ".torrent", "OpenWithProgids"), _PROGID, "", winreg.REG_SZ)
     if _get(hkcu, _p(c, ".torrent")) in (None, "", _PROGID):

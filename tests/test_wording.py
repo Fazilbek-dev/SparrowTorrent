@@ -1,68 +1,41 @@
 """Тексты состояний торрентов (простые слова, без жаргона)."""
+import types
 from dataclasses import replace
 from datetime import datetime
 
 import pytest
 
+from torrentclient import i18n
 from torrentclient.engine import TorrentView
+from torrentclient.i18n import forbidden, t
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.wording import (
-    ACTION_LABEL,
-    ADD_BROWSE,
-    ADD_BUTTON,
-    ADD_CANCEL,
-    ADD_CLEAR_ALL,
-    ADD_FIRST,
-    ADD_MAGNET_TITLE,
-    ADD_NO_FILES_YET,
-    ADD_SAVE_TO,
-    ADD_SELECT_ALL,
-    ADD_START,
-    ADD_SUBFOLDER_HINT,
-    ADD_TITLE,
-    ADVANCED_HINT,
-    ADVANCED_TITLE,
-    COPY_BUTTON,
-    DETAILS_TAB,
-    EXPERT_TEXTS,
-    FILE_COLUMNS,
-    FILE_PRIORITY_LABEL,
-    FILE_PRIORITY_MIXED,
-    FORBIDDEN,
-    HASH_TITLE,
-    LOCATION_TITLE,
-    MENU_LABEL,
-    OPEN_FOLDER_FAILED,
-    PEERS_TITLE,
-    PEER_COLUMNS,
-    PRIORITY_HINT,
-    PRIORITY_LABEL,
-    RATIO_HINT,
-    RELOCATE_BUTTON,
-    RELOCATE_CANCEL,
-    RELOCATE_CHOOSE,
-    RELOCATE_NOTE,
-    SETTINGS_DHT,
-    SETTINGS_DHT_HINT,
-    SETTINGS_TEXTS,
-    SPACE_ENOUGH,
-    SPACE_SHORT,
-    STATE_LABEL,
-    TRACKERS_TITLE,
-    TRACKER_COLUMNS,
+    action_labels,
     added_text,
     can_relocate,
+    details_tabs,
     display_state,
     error_text,
+    expert_texts,
+    file_columns,
+    file_priority_labels,
     files_summary,
     forbidden_words,
+    menu_labels,
+    peer_columns,
     people,
+    priority_hints,
+    priority_labels,
     ratio_text,
     remaining,
     selected_text,
+    settings_texts,
     size_line,
+    state_label,
+    state_labels,
     status_line,
     subfolder_text,
+    tracker_columns,
 )
 
 PATH = r"D:\Downloads"
@@ -82,7 +55,7 @@ def make(**kw) -> TorrentView:
 
 
 def test_state_labels():
-    assert STATE_LABEL == {
+    assert state_labels() == {
         "metadata": "Сведения", "checking": "Проверка", "downloading": "Скачивается",
         "seeding": "Готово", "paused": "На паузе", "queued": "В очереди", "error": "Ошибка",
     }
@@ -115,7 +88,7 @@ def test_finished_torrent_waiting_in_queue_reads_as_finished():
     assert status_line(replace(done, waiting_for=""), False) == (
         "Раздача начнётся, когда освободится место")
     assert display_state(done) == "seeding"
-    assert STATE_LABEL[display_state(done)] == "Готово"
+    assert state_label(display_state(done)) == "Готово"
     assert display_state(make(state="queued", progress=0.5)) == "queued"
     for state in STATES:
         if state != "queued":
@@ -144,7 +117,7 @@ def test_can_relocate():
 
 
 def test_relocate_note():
-    assert RELOCATE_NOTE == (
+    assert t("relocate.note") == (
         "Скачанное в старой папке недоступно. Выберите новую папку: если вы перенесли туда "
         "файлы, они найдутся, иначе скачивание начнётся заново."
     )
@@ -179,13 +152,13 @@ def test_size_line_unknown_any_state(state):
 
 
 def test_priority_tables():
-    assert PRIORITY_LABEL == {"high": "Высокий", "normal": "Обычный", "low": "Низкий"}
-    assert PRIORITY_HINT == {
+    assert priority_labels() == {"high": "Высокий", "normal": "Обычный", "low": "Низкий"}
+    assert priority_hints() == {
         "high": "Высокий — начнёт качаться сразу, остальные подождут",
         "normal": "Обычный — в порядке очереди",
         "low": "Низкий — начнёт, когда освободится место",
     }
-    assert FILE_PRIORITY_LABEL == {7: "Высокий", 4: "Обычный", 1: "Низкий", 0: "Не скачивать"}
+    assert file_priority_labels() == {7: "Высокий", 4: "Обычный", 1: "Низкий", 0: "Не скачивать"}
 
 
 @pytest.mark.parametrize(
@@ -202,12 +175,12 @@ def test_people(n, text):
 
 
 def _texts():
-    out = list(STATE_LABEL.values()) + list(PRIORITY_LABEL.values())
-    out += list(PRIORITY_HINT.values()) + list(FILE_PRIORITY_LABEL.values())
-    out.append(RELOCATE_NOTE)
-    out += list(ACTION_LABEL.values()) + [RELOCATE_BUTTON]
-    out += list(MENU_LABEL.values()) + [RELOCATE_CHOOSE, RELOCATE_CANCEL]
-    out.append(OPEN_FOLDER_FAILED.format(path=PATH, error="[WinError 2]"))
+    out = list(state_labels().values()) + list(priority_labels().values())
+    out += list(priority_hints().values()) + list(file_priority_labels().values())
+    out.append(t("relocate.note"))
+    out += list(action_labels().values()) + [t("relocate.button")]
+    out += list(menu_labels().values()) + [t("relocate.choose"), t("button.cancel")]
+    out.append(t("menu.open_folder_failed", path=PATH, error="[WinError 2]"))
     out += [remaining(eta) for eta in (None, 8, 623, 9665, 300_000)]
     for state in STATES:
         for kind in ("", "no_access", "not_found", "disk_full", "other"):
@@ -221,19 +194,21 @@ def _texts():
         for progress, total in ((0.0, 0), (0.5, 1000), (1.0, 5000)):
             out.append(size_line(make(state=state, progress=progress, total_size=total)))
     out += [people(n) for n in (0, 1, 2, 5, 21)]
-    # Панель выбранного торрента, кроме нарочно «опытных» строк (EXPERT_TEXTS).
-    out += list(DETAILS_TAB.values()) + list(FILE_COLUMNS) + [FILE_PRIORITY_MIXED]
-    out += [LOCATION_TITLE, ADVANCED_TITLE, COPY_BUTTON, PEERS_TITLE]
-    out += list(TRACKER_COLUMNS) + list(PEER_COLUMNS)
+    # Панель выбранного торрента, кроме нарочно «опытных» строк (expert_texts()).
+    out += list(details_tabs().values()) + list(file_columns()) + [t("priority.mixed")]
+    out += [t("details.location"), t("details.advanced"), t("details.copy"), t("details.peers")]
+    out += list(tracker_columns()) + list(peer_columns())
     out += [added_text(1_796_634_300), added_text(0), ratio_text(0.123)]
     # Окно «Добавить торрент».
-    out += [ADD_TITLE, ADD_MAGNET_TITLE, ADD_SAVE_TO, ADD_BROWSE, ADD_SUBFOLDER_HINT,
-            ADD_SELECT_ALL, ADD_CLEAR_ALL, ADD_START, ADD_FIRST, ADD_BUTTON, ADD_CANCEL,
-            ADD_NO_FILES_YET, subfolder_text(""), subfolder_text("Сериал"),
-            SPACE_ENOUGH.format(free="Свободно на D: 1 ГБ"), SPACE_SHORT.format(size="3,2 ГБ"),
+    out += [t(key) for key in ("add.title", "add.magnet_title", "add.save_to", "button.browse",
+                               "add.subfolder_hint", "add.select_all", "add.clear_all",
+                               "add.start", "add.first", "add.button", "button.cancel",
+                               "add.no_files_yet")]
+    out += [subfolder_text(""), subfolder_text("Сериал"),
+            t("space.enough", free="Свободно на D: 1 ГБ"), t("space.short", size="3,2 ГБ"),
             files_summary(1, 1), selected_text(1, 2)]
     # Окно «Настройки», кроме «опытных» строк раздела «Для опытных».
-    out += list(SETTINGS_TEXTS)
+    out += list(settings_texts())
     return out
 
 
@@ -243,7 +218,7 @@ def test_no_forbidden_words():
 
 
 def test_forbidden_words_match_word_starts():
-    assert FORBIDDEN == ("сид", "пир", "dht", "хеш", "рейтинг", "трекер")
+    assert forbidden() == ("сид", "пир", "dht", "хеш", "рейтинг", "трекер")
     assert forbidden_words("Сиды: 3, пиры: 4") == ["сид", "пир"]
     assert forbidden_words("Узлы DHT") == ["dht"]
     assert forbidden_words("Хеш-сумма; Трекеры; рейтинг") == ["хеш", "рейтинг", "трекер"]
@@ -254,35 +229,35 @@ def test_forbidden_words_match_word_starts():
 
 
 def test_card_action_labels():
-    assert ACTION_LABEL == {"pause": "Пауза", "resume": "Продолжить", "folder": "Открыть папку",
+    assert action_labels() == {"pause": "Пауза", "resume": "Продолжить", "folder": "Открыть папку",
                             "more": "Ещё"}
-    assert RELOCATE_BUTTON == "Выбрать другую папку"
+    assert t("relocate.button") == "Выбрать другую папку"
     assert remaining(623) == f"Осталось 10{NBSP}мин 23{NBSP}с"
 
 
 def test_menu_labels():
-    assert MENU_LABEL == {
+    assert menu_labels() == {
         "move_top": "Скачивать первым",
         "priority": "Приоритет",
         "copy_magnet": "Скопировать magnet-ссылку",
         "recheck": "Проверить файлы",
         "remove": "Удалить…",
     }
-    assert RELOCATE_CHOOSE == "Выбрать папку…"
-    assert RELOCATE_CANCEL == "Отмена"
+    assert t("relocate.choose") == "Выбрать папку…"
+    assert t("button.cancel") == "Отмена"
 
 
 def test_details_labels():
-    assert DETAILS_TAB == {"files": "Файлы", "details": "Подробнее"}
-    assert FILE_COLUMNS == ("Имя", "Размер", "Готово", "Приоритет")
-    assert FILE_PRIORITY_MIXED == "Разный"
-    assert LOCATION_TITLE == "Где лежит"
-    assert ADVANCED_TITLE == "Для опытных"
-    assert COPY_BUTTON == "Скопировать"
-    assert TRACKER_COLUMNS == ("Адрес", "Состояние")
-    assert PEER_COLUMNS == ("Адрес", "Программа", "↓", "↑", "Есть у них")
+    assert details_tabs() == {"files": "Файлы", "details": "Подробнее"}
+    assert file_columns() == ("Имя", "Размер", "Готово", "Приоритет")
+    assert t("priority.mixed") == "Разный"
+    assert t("details.location") == "Где лежит"
+    assert t("details.advanced") == "Для опытных"
+    assert t("details.copy") == "Скопировать"
+    assert tracker_columns() == ("Адрес", "Состояние")
+    assert peer_columns() == ("Адрес", "Программа", "↓", "↑", "Есть у них")
     assert ratio_text(0.123) == "Отдано: 0,12× от скачанного"
-    assert RATIO_HINT == "Важно только на закрытых трекерах"
+    assert t("details.ratio_hint") == "Важно только на закрытых трекерах"
 
 
 def test_added_text_local_time():
@@ -294,13 +269,14 @@ def test_added_text_local_time():
 def test_expert_texts_are_kept_apart():
     """«Трекеры» и «хеш» разрешены только в «Подробнее» (подсказка про отдачу и блок «Для
     опытных»), а «DHT» и «трекер» — в разделе настроек «Для опытных»: эти строки собраны в
-    EXPERT_TEXTS и на главный экран не попадают."""
-    assert EXPERT_TEXTS == (RATIO_HINT, ADVANCED_HINT, HASH_TITLE, TRACKERS_TITLE,
-                            SETTINGS_DHT, SETTINGS_DHT_HINT)
-    assert all(forbidden_words(t) for t in EXPERT_TEXTS)
-    assert not set(EXPERT_TEXTS) & set(SETTINGS_TEXTS)
-    assert ADVANCED_HINT == "хеш, трекеры, люди"
-    assert HASH_TITLE == "Хеш" and TRACKERS_TITLE == "Трекеры"
+    expert_texts() и на главный экран не попадают."""
+    assert expert_texts() == tuple(t(key) for key in (
+        "details.ratio_hint", "details.advanced_hint", "details.hash", "details.trackers",
+        "settings.dht", "settings.dht_hint"))
+    assert all(forbidden_words(text) for text in expert_texts())
+    assert not set(expert_texts()) & set(settings_texts())
+    assert t("details.advanced_hint") == "хеш, трекеры, люди"
+    assert t("details.hash") == "Хеш" and t("details.trackers") == "Трекеры"
 
 
 def test_add_dialog_texts():
@@ -327,3 +303,18 @@ def test_qt_standard_texts_are_russian(qapp):
     finally:
         if translator is not None:
             qapp.removeTranslator(translator)
+
+def test_texts_follow_current_language(monkeypatch):
+    """Тексты берутся из словаря в момент вызова: смена языка меняет их без перезапуска."""
+    fake = types.SimpleNamespace(TEXTS={"state.paused": "Pausiert", "add.subfolder": "Ordner"},
+                                 PLURALS={}, plural_index=lambda n: 0, FORBIDDEN=("seed",))
+    monkeypatch.setitem(i18n._loaded, "de", fake)
+    try:
+        i18n.set_language("de")
+        assert state_label("paused") == "Pausiert"
+        assert subfolder_text("") == "Ordner"
+        assert state_label("error") == "Ошибка"  # перевода нет — русский
+        assert forbidden_words("Seeds: 3") == ["seed"]
+    finally:
+        i18n.set_language("ru")
+    assert state_label("paused") == "На паузе"

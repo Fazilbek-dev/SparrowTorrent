@@ -37,56 +37,17 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient import APP_NAME, winshell
+from torrentclient.i18n import numbers, t
 from torrentclient.settings import Settings
 from torrentclient.ui.formatting import NBSP, format_bits
 from torrentclient.ui.theme import ACCENTS, mix, theme_manager
 from torrentclient.ui.widgets import BASE_PX, pixel_size, text_scale
 from torrentclient.ui.wording import (
-    ACCENT_LABEL,
-    ASSOC_ALREADY,
-    ASSOC_DONE,
-    ASSOC_FAILED,
-    ASSOC_SETTINGS_FAILED,
-    SETTINGS_ACCENT,
-    SETTINGS_APPEARANCE_HINT,
-    SETTINGS_ASSOC,
-    SETTINGS_BROWSE,
-    SETTINGS_CANCEL,
-    SETTINGS_DHT,
-    SETTINGS_DHT_HINT,
-    SETTINGS_DIR,
-    SETTINGS_ENCRYPTION,
-    SETTINGS_ENCRYPTION_CHOICES,
-    SETTINGS_ENCRYPTION_HINT,
-    SETTINGS_LIMIT_DOWN,
-    SETTINGS_LIMIT_UP,
-    SETTINGS_LIMITS,
-    SETTINGS_LSD,
-    SETTINGS_LSD_HINT,
-    SETTINGS_MAX_DOWN,
-    SETTINGS_MAX_SEED,
-    SETTINGS_MAX_TOTAL,
-    SETTINGS_NO_LIMIT,
-    SETTINGS_PORT,
-    SETTINGS_PORT_ERROR,
-    SETTINGS_PORT_HINT,
-    SETTINGS_PORT_PLACEHOLDER,
-    SETTINGS_QUEUE,
-    SETTINGS_QUEUE_HINT,
-    SETTINGS_SAVE,
-    SETTINGS_SECTIONS,
-    SETTINGS_SUBFOLDER,
-    SETTINGS_SUBFOLDER_HINT,
-    SETTINGS_TEXT_SIZE,
-    SETTINGS_TITLE,
-    SETTINGS_TRAY,
-    SETTINGS_TRAY_HINT,
-    SETTINGS_UPDATES,
-    SETTINGS_UPDATES_HINT,
-    SETTINGS_UPNP,
-    SETTINGS_UPNP_HINT,
-    TEXT_SIZE_LABEL,
-    THEME_LABEL,
+    accent_labels,
+    encryption_labels,
+    settings_sections,
+    text_size_labels,
+    theme_labels,
 )
 
 PORT_MIN, PORT_MAX = 1024, 65535
@@ -130,7 +91,8 @@ def _limit_spin() -> QDoubleSpinBox:
     spin.setDecimals(1)
     spin.setRange(0.1, LIMIT_MAX_MB)
     spin.setSingleStep(0.5)
-    spin.setSuffix(f"{NBSP}МБ/с")
+    num = numbers()
+    spin.setSuffix(NBSP + num["speed"].format(size=num["units"][2]))  # « МБ/с»
     spin.setFixedWidth(128)
     return spin
 
@@ -327,7 +289,7 @@ class SettingsDialog(QDialog):
         # Вид, который сейчас показан (тема, акцент, крупный текст): исходный или последний
         # отправленный в `preview`.
         self._shown = self._look(s)
-        self.setWindowTitle(SETTINGS_TITLE)
+        self.setWindowTitle(t("settings.title"))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -341,7 +303,7 @@ class SettingsDialog(QDialog):
         self.nav.setProperty("role", "nav")
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.nav.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.nav.addItems(list(SETTINGS_SECTIONS))
+        self.nav.addItems(list(settings_sections()))
         self._nav_frame = QFrame()
         self._nav_frame.setProperty("role", "sidebar")
         nav_col = QVBoxLayout(self._nav_frame)
@@ -375,7 +337,7 @@ class SettingsDialog(QDialog):
         head.setProperty("role", "header")
         row = QHBoxLayout(head)
         row.setContentsMargins(20, 16, 20, 16)
-        row.addWidget(_label(SETTINGS_TITLE, "title"))
+        row.addWidget(_label(t("settings.title"), "title"))
         row.addStretch(1)
         row.addWidget(_label(APP_NAME, "small"))  # как в макете: имя программы справа
         return head
@@ -400,12 +362,12 @@ class SettingsDialog(QDialog):
 
     def _build_general(self) -> QWidget:
         s = self._s
-        page, col = self._page(SETTINGS_SECTIONS[0])
-        col.addWidget(_label(SETTINGS_DIR, "small"))
+        page, col = self._page(settings_sections()[0])
+        col.addWidget(_label(t("settings.dir"), "small"))
         col.addSpacing(5)
         # «Обзор…» — внутри поля, как в окне «Добавить торрент».
         self.dir_edit = QLineEdit(s.download_dir)
-        self.browse_button = QPushButton(SETTINGS_BROWSE)
+        self.browse_button = QPushButton(t("button.browse"))
         self.browse_button.setProperty("compact", True)
         self.browse_button.setAutoDefault(False)
         self.browse_button.setCursor(Qt.CursorShape.ArrowCursor)
@@ -418,20 +380,20 @@ class SettingsDialog(QDialog):
         col.addWidget(self.dir_edit)
         col.addSpacing(16)
 
-        self.subfolder_check = QCheckBox(SETTINGS_SUBFOLDER)
+        self.subfolder_check = QCheckBox(t("settings.subfolder"))
         self.subfolder_check.setChecked(s.create_subfolder)
-        self._check_with_hint(col, self.subfolder_check, SETTINGS_SUBFOLDER_HINT)
+        self._check_with_hint(col, self.subfolder_check, t("settings.subfolder_hint"))
         col.addSpacing(12)
-        self.tray_check = QCheckBox(SETTINGS_TRAY)
+        self.tray_check = QCheckBox(t("settings.tray"))
         self.tray_check.setChecked(s.close_to_tray)
-        self._check_with_hint(col, self.tray_check, SETTINGS_TRAY_HINT)
+        self._check_with_hint(col, self.tray_check, t("settings.tray_hint"))
         col.addSpacing(12)
-        self.update_check = QCheckBox(SETTINGS_UPDATES)
+        self.update_check = QCheckBox(t("settings.updates"))
         self.update_check.setChecked(s.auto_check_updates)
-        self._check_with_hint(col, self.update_check, SETTINGS_UPDATES_HINT)
+        self._check_with_hint(col, self.update_check, t("settings.updates_hint"))
         col.addSpacing(18)
 
-        self.assoc_button = QPushButton(SETTINGS_ASSOC)
+        self.assoc_button = QPushButton(t("settings.assoc"))
         self.assoc_button.setAutoDefault(False)
         self.assoc_button.clicked.connect(self._associate)
         col.addWidget(self.assoc_button, 0, Qt.AlignmentFlag.AlignLeft)
@@ -440,24 +402,24 @@ class SettingsDialog(QDialog):
 
     def _build_speed(self) -> QWidget:
         s = self._s
-        page, col = self._page(SETTINGS_SECTIONS[1])
-        col.addWidget(_label(SETTINGS_LIMITS, "small"))
+        page, col = self._page(settings_sections()[1])
+        col.addWidget(_label(t("settings.limits"), "small"))
         col.addSpacing(8)
         grid = QGridLayout()
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(8)
         self.down_check, self.down_spin, self.down_hint = self._limit_row(
-            grid, 0, SETTINGS_LIMIT_DOWN, s.download_limit_kib)
+            grid, 0, t("settings.limit_down"), s.download_limit_kib)
         self.up_check, self.up_spin, self.up_hint = self._limit_row(
-            grid, 1, SETTINGS_LIMIT_UP, s.upload_limit_kib)
+            grid, 1, t("settings.limit_up"), s.upload_limit_kib)
         grid.setColumnStretch(3, 1)
         col.addLayout(grid)
         self._down_shown = self.down_spin.value()
         self._up_shown = self.up_spin.value()
         col.addSpacing(22)
 
-        col.addWidget(_label(SETTINGS_QUEUE, "small"))
+        col.addWidget(_label(t("settings.queue"), "small"))
         col.addSpacing(8)
         counts = QGridLayout()
         counts.setContentsMargins(0, 0, 0, 0)
@@ -469,15 +431,15 @@ class SettingsDialog(QDialog):
         self.max_seed_spin.setValue(s.max_active_seeds)
         self.max_total_spin = _count_spin()
         self.max_total_spin.setValue(s.max_active_total)
-        for row, (text, spin) in enumerate(((SETTINGS_MAX_DOWN, self.max_dl_spin),
-                                            (SETTINGS_MAX_SEED, self.max_seed_spin),
-                                            (SETTINGS_MAX_TOTAL, self.max_total_spin))):
+        for row, (text, spin) in enumerate(((t("settings.max_down"), self.max_dl_spin),
+                                            (t("settings.max_seed"), self.max_seed_spin),
+                                            (t("settings.max_total"), self.max_total_spin))):
             counts.addWidget(_label(text), row, 0)
             counts.addWidget(spin, row, 1)
         counts.setColumnStretch(2, 1)
         col.addLayout(counts)
         col.addSpacing(8)
-        queue_hint = _hint(SETTINGS_QUEUE_HINT)
+        queue_hint = _hint(t("settings.queue_hint"))
         queue_hint.setWordWrap(True)
         col.addWidget(queue_hint)
         col.addStretch(1)
@@ -499,14 +461,14 @@ class SettingsDialog(QDialog):
 
     def _build_appearance(self) -> QWidget:
         s = self._s
-        page, col = self._page(SETTINGS_SECTIONS[2])
+        page, col = self._page(settings_sections()[2])
 
         tiles = QHBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
         tiles.setSpacing(9)
         self._theme_group = QButtonGroup(self)
         self.theme_tiles: dict[str, ThemeTile] = {}
-        for key, text in THEME_LABEL.items():
+        for key, text in theme_labels().items():
             tile = ThemeTile(key, text)
             tile.setChecked(key == s.theme)
             self._theme_group.addButton(tile)
@@ -517,7 +479,7 @@ class SettingsDialog(QDialog):
         col.addLayout(tiles)
         col.addSpacing(18)
 
-        col.addWidget(_label(SETTINGS_ACCENT, "small"))
+        col.addWidget(_label(t("settings.accent"), "small"))
         col.addSpacing(9)
         swatches = QHBoxLayout()
         swatches.setContentsMargins(0, 0, 0, 0)
@@ -525,7 +487,7 @@ class SettingsDialog(QDialog):
         swatches.setSpacing(0)
         self._accent_group = QButtonGroup(self)
         self.accent_swatches: dict[str, AccentSwatch] = {}
-        for key, tip in ACCENT_LABEL.items():
+        for key, tip in accent_labels().items():
             swatch = AccentSwatch(key, tip)
             swatch.setChecked(key == s.accent)
             self._accent_group.addButton(swatch)
@@ -536,14 +498,15 @@ class SettingsDialog(QDialog):
         col.addLayout(swatches)
         col.addSpacing(14)
 
-        col.addWidget(_label(SETTINGS_TEXT_SIZE, "small"))
+        col.addWidget(_label(t("settings.text_size"), "small"))
         col.addSpacing(8)
         sizes = QHBoxLayout()
         sizes.setContentsMargins(0, 0, 0, 0)
         sizes.setSpacing(8)
         self._size_group = QButtonGroup(self)
-        self.normal_button = QPushButton(TEXT_SIZE_LABEL[0])
-        self.large_button = QPushButton(TEXT_SIZE_LABEL[1])
+        normal, large = text_size_labels()
+        self.normal_button = QPushButton(normal)
+        self.large_button = QPushButton(large)
         for button, large in ((self.normal_button, False), (self.large_button, True)):
             button.setCheckable(True)
             button.setAutoDefault(False)
@@ -561,14 +524,14 @@ class SettingsDialog(QDialog):
         col.addSpacing(18)
         col.addWidget(line)
         col.addSpacing(12)
-        col.addWidget(_hint(SETTINGS_APPEARANCE_HINT))
+        col.addWidget(_hint(t("settings.appearance_hint")))
         col.addStretch(1)
         self._mark_text_size()
         return page
 
     def _build_advanced(self) -> QWidget:
         s = self._s
-        page, col = self._page(SETTINGS_SECTIONS[3])
+        page, col = self._page(settings_sections()[3])
         self.expert_hints: dict[str, QLabel] = {}
 
         grid = QGridLayout()
@@ -577,22 +540,22 @@ class SettingsDialog(QDialog):
         grid.setVerticalSpacing(0)
         # Поле, а не QSpinBox: у ещё не выбранного порта (0) поле пустое.
         self.port_edit = QLineEdit(str(s.listen_port) if s.listen_port else "")
-        self.port_edit.setPlaceholderText(SETTINGS_PORT_PLACEHOLDER)
+        self.port_edit.setPlaceholderText(t("settings.port_placeholder"))
         self.port_edit.setFixedWidth(200)
-        self.port_error = _label(SETTINGS_PORT_ERROR.format(low=PORT_MIN, high=PORT_MAX),
+        self.port_error = _label(t("settings.port_error", low=PORT_MIN, high=PORT_MAX),
                                  "hint-bad")
         self.port_error.hide()
-        self.expert_hints["port"] = _hint(SETTINGS_PORT_HINT)
+        self.expert_hints["port"] = _hint(t("settings.port_hint"))
 
         self.enc_combo = QComboBox()
-        for key, text in SETTINGS_ENCRYPTION_CHOICES.items():
+        for key, text in encryption_labels().items():
             self.enc_combo.addItem(text, key)
         self.enc_combo.setCurrentIndex(self.enc_combo.findData(s.encryption))
         self.enc_combo.setFixedWidth(200)
-        self.expert_hints["encryption"] = _hint(SETTINGS_ENCRYPTION_HINT)
+        self.expert_hints["encryption"] = _hint(t("settings.encryption_hint"))
 
-        port_label = _label(SETTINGS_PORT)
-        enc_label = _label(SETTINGS_ENCRYPTION)
+        port_label = _label(t("settings.port"))
+        enc_label = _label(t("settings.encryption"))
         grid.addWidget(port_label, 0, 0)
         grid.addWidget(self.port_edit, 0, 1, Qt.AlignmentFlag.AlignLeft)
         grid.setRowMinimumHeight(1, 4)
@@ -612,18 +575,20 @@ class SettingsDialog(QDialog):
         col.addWidget(line)
         col.addSpacing(14)
 
-        self.dht_check = QCheckBox(SETTINGS_DHT)
+        self.dht_check = QCheckBox(t("settings.dht"))
         self.dht_check.setChecked(s.enable_dht)
-        self.expert_hints["dht"] = self._check_with_hint(col, self.dht_check, SETTINGS_DHT_HINT)
+        self.expert_hints["dht"] = self._check_with_hint(col, self.dht_check,
+                                                         t("settings.dht_hint"))
         col.addSpacing(12)
-        self.lsd_check = QCheckBox(SETTINGS_LSD)
+        self.lsd_check = QCheckBox(t("settings.lsd"))
         self.lsd_check.setChecked(s.enable_lsd)
-        self.expert_hints["lsd"] = self._check_with_hint(col, self.lsd_check, SETTINGS_LSD_HINT)
+        self.expert_hints["lsd"] = self._check_with_hint(col, self.lsd_check,
+                                                         t("settings.lsd_hint"))
         col.addSpacing(12)
-        self.upnp_check = QCheckBox(SETTINGS_UPNP)
+        self.upnp_check = QCheckBox(t("settings.upnp"))
         self.upnp_check.setChecked(s.enable_upnp)
         self.expert_hints["upnp"] = self._check_with_hint(col, self.upnp_check,
-                                                          SETTINGS_UPNP_HINT)
+                                                          t("settings.upnp_hint"))
         col.addStretch(1)
         return page
 
@@ -636,10 +601,10 @@ class SettingsDialog(QDialog):
         row.addStretch(1)
         # Порядок как во всём приложении (макет): «Отмена» слева, главная кнопка справа.
         # Enter — «Сохранить» (кнопка по умолчанию), Esc и крестик — «Отмена» (reject).
-        self.cancel_button = QPushButton(SETTINGS_CANCEL)
+        self.cancel_button = QPushButton(t("button.cancel"))
         self.cancel_button.setAutoDefault(False)
         self.cancel_button.clicked.connect(self.reject)
-        self.save_button = QPushButton(SETTINGS_SAVE)
+        self.save_button = QPushButton(t("settings.save"))
         self.save_button.setProperty("primary", True)
         self.save_button.setDefault(True)
         self.save_button.clicked.connect(self.accept)
@@ -728,7 +693,7 @@ class SettingsDialog(QDialog):
             if check.isChecked():
                 hint.setText(format_bits(self._limit_kib(check, spin, shown, original) * 1024))
             else:
-                hint.setText(SETTINGS_NO_LIMIT)
+                hint.setText(t("settings.no_limit"))
 
     # --- порт ---
 
@@ -752,7 +717,7 @@ class SettingsDialog(QDialog):
     # --- действия ---
 
     def _browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, SETTINGS_DIR, self.dir_edit.text())
+        path = QFileDialog.getExistingDirectory(self, t("settings.dir"), self.dir_edit.text())
         if path:
             self.dir_edit.setText(path)
 
@@ -764,17 +729,17 @@ class SettingsDialog(QDialog):
         try:
             self._register(command)
         except OSError as e:
-            self._info(ASSOC_FAILED.format(error=e))
+            self._info(t("assoc.failed", error=e))
             return
         # Выбор приложений нужен, только если .torrent всё ещё открывает другая программа.
         if self._is_default(command):
-            self._info(ASSOC_ALREADY.format(app=APP_NAME))
+            self._info(t("assoc.already", app=APP_NAME))
             return
-        self._info(ASSOC_DONE.format(app=APP_NAME))
+        self._info(t("assoc.done", app=APP_NAME))
         try:
             self._open_default_apps()
         except OSError as e:
-            self._info(ASSOC_SETTINGS_FAILED.format(error=e))
+            self._info(t("assoc.settings_failed", error=e))
 
     def value(self) -> Settings:
         port = self._port()

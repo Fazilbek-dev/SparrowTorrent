@@ -291,7 +291,7 @@ def _save(pixmap: QPixmap, path: Path, saved: list[Path]) -> None:
 def _menu_shot(app: QApplication, w) -> QPixmap:
     """Окно с меню «⋯» выделенной карточки и раскрытым «Приоритет ▸» (рисуются поверх снимка
     окна по своим местам на экране)."""
-    from torrentclient.ui.wording import MENU_LABEL
+    from torrentclient.ui.wording import menu_label
 
     tid = "ubuntu"
     view = w.torrent_list
@@ -304,7 +304,7 @@ def _menu_shot(app: QApplication, w) -> QPixmap:
     menu = app.activePopupWidget()
     if not isinstance(menu, QMenu):
         raise RuntimeError("меню торрента не открылось")
-    priority = next(a for a in menu.actions() if a.text() == MENU_LABEL["priority"])
+    priority = next(a for a in menu.actions() if a.text() == menu_label("priority"))
     menu.setActiveAction(priority)
     sub = priority.menu()
     sub.popup(menu.mapToGlobal(QPoint(menu.width() - 4, menu.actionGeometry(priority).top())))

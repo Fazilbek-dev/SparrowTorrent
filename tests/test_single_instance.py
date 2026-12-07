@@ -143,9 +143,10 @@ def test_client_waits_for_a_slow_starting_primary(qtbot, unique_name):
 
 
 def test_not_responding_message_is_gentle():
-    from torrentclient.__main__ import NOT_RESPONDING
-    assert NOT_RESPONDING.startswith("Воробей уже запущен")
-    assert "диспетчер" not in NOT_RESPONDING and "попробуйте" in NOT_RESPONDING.lower()
+    from torrentclient.__main__ import not_responding
+    text = not_responding()
+    assert text.startswith("Воробей уже запущен")
+    assert "диспетчер" not in text and "попробуйте" in text.lower()
 
 
 def test_send_without_primary_fails(qtbot, unique_name, monkeypatch):

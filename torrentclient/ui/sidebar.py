@@ -20,18 +20,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from torrentclient.i18n import t
 from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_bits, format_rate
 from torrentclient.ui.theme import Palette, accent_text, mix, theme_manager
 from torrentclient.ui.torrent_list import FILTERS, readable
 from torrentclient.ui.widgets import BASE_PX, pixel_size, text_scale
-from torrentclient.ui.wording import (
-    FILTER_LABEL,
-    SIDEBAR_TITLE,
-    SPEED_IN,
-    SPEED_NOW,
-    SPEED_OUT,
-)
+from torrentclient.ui.wording import filter_label
 
 # Значок каждого фильтра (файлы `ui/icons/<имя>.svg`).
 FILTER_ICON = {
@@ -183,9 +178,9 @@ class FilterSidebar(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 13, 10, 13)
         layout.setSpacing(0)
-        layout.addWidget(self._caption(SIDEBAR_TITLE, 9, 8))
+        layout.addWidget(self._caption(t("sidebar.title"), 9, 8))
         for key in FILTERS:
-            row = FilterRow(key, FILTER_LABEL[key], FILTER_ICON[key])
+            row = FilterRow(key, filter_label(key), FILTER_ICON[key])
             row.clicked.connect(lambda _=False, k=key: self._on_clicked(k))
             self._group.addButton(row)
             self._rows[key] = row
@@ -223,10 +218,10 @@ class FilterSidebar(QFrame):
         inner = QVBoxLayout()
         inner.setContentsMargins(5, 0, 5, 0)
         inner.setSpacing(0)
-        inner.addWidget(self._caption(SPEED_NOW, 0, 8))
-        self.down_label, self.down_bits = self._speed_row(inner, "link", SPEED_IN)
+        inner.addWidget(self._caption(t("sidebar.speed_now"), 0, 8))
+        self.down_label, self.down_bits = self._speed_row(inner, "link", t("sidebar.speed_in"))
         inner.addSpacing(6)
-        self.up_label, self.up_bits = self._speed_row(inner, "good", SPEED_OUT)
+        self.up_label, self.up_bits = self._speed_row(inner, "good", t("sidebar.speed_out"))
         outer.addLayout(inner)
         self.set_speeds(0, 0)
         return box

@@ -40,6 +40,7 @@ from torrentclient.engine import (
     TorrentView,
     read_torrent,
 )
+from torrentclient.i18n import t
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 from torrentclient.ui import icons, window_geometry
@@ -60,7 +61,7 @@ from torrentclient.ui.torrent_list import TorrentListModel, TorrentListView, Tor
 from torrentclient.ui.tray import Tray, app_icon
 from torrentclient.ui.update_flow import UpdateController
 from torrentclient.ui.widgets import CollapsingToolbar, IconTextButton, text_scale
-from torrentclient.ui.wording import EMPTY_HINT, EMPTY_TITLE, NOTHING_FOUND, SORT_LABEL
+from torrentclient.ui.wording import action_label, menu_label, sort_labels
 
 log = logging.getLogger(__name__)
 
@@ -112,12 +113,12 @@ class SearchEdit(QLineEdit):
 def magnet_dialog(parent: QWidget, text: str) -> QInputDialog:
     """Окно «Добавить magnet-ссылку»: кнопки по-русски, а не стандартные «OK» / «Cancel»."""
     dlg = QInputDialog(parent)
-    dlg.setWindowTitle("Добавить magnet-ссылку")
-    dlg.setLabelText("Magnet-ссылка:")
+    dlg.setWindowTitle(t("magnet.title"))
+    dlg.setLabelText(t("magnet.label"))
     dlg.setTextEchoMode(QLineEdit.EchoMode.Normal)
     dlg.setTextValue(text)
-    dlg.setOkButtonText("Добавить")
-    dlg.setCancelButtonText("Отмена")
+    dlg.setOkButtonText(t("add.button"))
+    dlg.setCancelButtonText(t("button.cancel"))
     dlg.resize(max(dlg.sizeHint().width(), 480), dlg.sizeHint().height())
     return dlg
 
@@ -223,17 +224,17 @@ class MainWindow(QMainWindow):
     # --- построение ---
 
     def _create_actions(self) -> None:
-        self.act_add_file = QAction("Добавить торрент…", self)
-        self.act_add_magnet = QAction("Добавить magnet-ссылку…", self)
-        self.act_resume = QAction("Продолжить", self)
-        self.act_pause = QAction("Пауза", self)
-        self.act_remove = QAction("Удалить…", self)
-        self.act_recheck = QAction("Проверить файлы", self)
-        self.act_open_folder = QAction("Открыть папку", self)
-        self.act_settings = QAction("Настройки…", self)
-        self.act_check_updates = QAction("Проверить обновления…", self)
-        self.act_about = QAction("О программе", self)
-        self.act_exit = QAction("Выход", self)
+        self.act_add_file = QAction(t("main.add_file"), self)
+        self.act_add_magnet = QAction(t("main.add_magnet"), self)
+        self.act_resume = QAction(action_label("resume"), self)
+        self.act_pause = QAction(action_label("pause"), self)
+        self.act_remove = QAction(menu_label("remove"), self)
+        self.act_recheck = QAction(menu_label("recheck"), self)
+        self.act_open_folder = QAction(action_label("folder"), self)
+        self.act_settings = QAction(t("main.settings"), self)
+        self.act_check_updates = QAction(t("main.check_updates"), self)
+        self.act_about = QAction(t("main.about"), self)
+        self.act_exit = QAction(t("main.exit"), self)
         self.act_add_file.triggered.connect(self._add_file)
         self.act_add_magnet.triggered.connect(self._add_magnet)
         self.act_resume.triggered.connect(lambda: self._engine.resume(self.selected_tids()))
@@ -273,12 +274,15 @@ class MainWindow(QMainWindow):
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(8)
-        self.add_button = self._action_button(self.act_add_file, "Добавить торрент", "add",
+        self.add_button = self._action_button(self.act_add_file, t("main.add_button"), "add",
                                               primary=True)
-        self.magnet_button = self._action_button(self.act_add_magnet, "Magnet-ссылка", "magnet")
-        self.resume_button = self._action_button(self.act_resume, "Продолжить", "play")
-        self.pause_button = self._action_button(self.act_pause, "Пауза", "pause")
-        self.remove_button = self._action_button(self.act_remove, "Удалить", "trash")
+        self.magnet_button = self._action_button(self.act_add_magnet, t("main.magnet_button"),
+                                                 "magnet")
+        self.resume_button = self._action_button(self.act_resume, action_label("resume"),
+                                                 "play")
+        self.pause_button = self._action_button(self.act_pause, action_label("pause"), "pause")
+        self.remove_button = self._action_button(self.act_remove, t("main.remove_button"),
+                                                 "trash")
         layout.addWidget(self.add_button)
         layout.addWidget(self.magnet_button)
         sep = QFrame()
@@ -295,7 +299,7 @@ class MainWindow(QMainWindow):
         self.search_edit = SearchEdit()
         self.search_edit.setMinimumWidth(SearchEdit.MIN_WIDTH)
         self.search_edit.setClearButtonEnabled(True)
-        self.search_edit.setPlaceholderText("Поиск по названию")
+        self.search_edit.setPlaceholderText(t("main.search"))
         self._search_icon = self.search_edit.addAction(
             icons.icon("search", theme_manager().palette().faint),
             QLineEdit.ActionPosition.LeadingPosition)
@@ -304,8 +308,8 @@ class MainWindow(QMainWindow):
 
         self.gear_button = IconTextButton()
         self.gear_button.setProperty("iconOnly", True)
-        self.gear_button.setToolTip("Настройки и меню")
-        self.gear_button.setAccessibleName("Настройки и меню")
+        self.gear_button.setToolTip(t("main.menu"))
+        self.gear_button.setAccessibleName(t("main.menu"))
         self.gear_button.clicked.connect(self._show_gear_menu)
         self._icon_buttons.append((self.gear_button, "gear", False))
         layout.addWidget(self.gear_button)
@@ -326,11 +330,11 @@ class MainWindow(QMainWindow):
         header.setContentsMargins(14, 10, 14, 0)
         header.setSpacing(6)
         header.addStretch(1)
-        sort_label = QLabel("Сортировка:")
+        sort_label = QLabel(t("main.sort"))
         sort_label.setProperty("role", "small")
         self.sort_combo = QComboBox()
         self.sort_combo.setProperty("compact", True)
-        for key, text in SORT_LABEL.items():
+        for key, text in sort_labels().items():
             self.sort_combo.addItem(text, key)
         self.sort_combo.setCurrentIndex(max(0, self.sort_combo.findData(self.proxy.sort_mode())))
         self.sort_combo.currentIndexChanged.connect(self._on_sort_changed)
@@ -370,16 +374,16 @@ class MainWindow(QMainWindow):
         self._empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._empty_icon)
         layout.addSpacing(18)
-        title = QLabel(EMPTY_TITLE)
+        title = QLabel(t("empty.title"))
         title.setProperty("role", "title")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
         layout.addSpacing(18)
-        self.empty_add_button = self._action_button(self.act_add_file, "Добавить торрент", "add",
+        self.empty_add_button = self._action_button(self.act_add_file, t("main.add_button"), "add",
                                                     primary=True)
         layout.addWidget(self.empty_add_button, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(10)
-        hint = QLabel(EMPTY_HINT)
+        hint = QLabel(t("empty.hint"))
         hint.setProperty("role", "muted")
         hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(hint)
@@ -395,7 +399,7 @@ class MainWindow(QMainWindow):
         self._not_found_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._not_found_icon)
         layout.addSpacing(10)
-        label = QLabel(NOTHING_FOUND)
+        label = QLabel(t("empty.nothing_found"))
         label.setProperty("role", "muted")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label)
@@ -560,7 +564,7 @@ class MainWindow(QMainWindow):
         except OSError:
             log.exception("Не удалось сохранить настройки")
             if warn:
-                self._show_warning("Не удалось сохранить настройки на диск.")
+                self._show_warning(t("main.settings_save_failed"))
 
     def _apply_settings(self, new: Settings) -> None:
         """Принимает новые настройки: сохраняет на диск, применяет к сессии (в том числе порт,
@@ -613,8 +617,8 @@ class MainWindow(QMainWindow):
         return menu
 
     def show_about(self) -> None:
-        QMessageBox.about(self, "О программе",
-                          f"{APP_NAME} {__version__}\n\nИсходный код: {SOURCE_URL}")
+        QMessageBox.about(self, t("main.about"),
+                          t("app.about", app=APP_NAME, version=__version__, url=SOURCE_URL))
 
     def quit_app(self) -> None:
         modal = QApplication.activeModalWidget()
@@ -777,7 +781,7 @@ class MainWindow(QMainWindow):
             try:
                 meta = read_torrent(req.value)
             except (RuntimeError, OSError) as e:
-                self._show_warning(f"Не удалось открыть торрент: {e}")
+                self._show_warning(t("main.open_failed", error=e))
                 return None
         s = self._settings
         dialog = AddTorrentDialog(req, s.last_save_dir or s.download_dir, meta,
@@ -797,10 +801,10 @@ class MainWindow(QMainWindow):
                                               choice.subfolder)
         except AlreadyAddedError as e:
             self.select_tid(e.tid)
-            self._show_info("Этот торрент уже есть в списке")
+            self._show_info(t("main.already_added"))
             return e.tid
         except (RuntimeError, OSError) as e:
-            self._show_warning(f"Не удалось открыть торрент: {e}")
+            self._show_warning(t("main.open_failed", error=e))
             return None
         if choice.first:
             self._engine.move_to_top([tid])
@@ -817,9 +821,9 @@ class MainWindow(QMainWindow):
 
     def _add_file(self) -> None:
         s = self._settings
-        paths, _ = QFileDialog.getOpenFileNames(self, "Добавить торрент",
+        paths, _ = QFileDialog.getOpenFileNames(self, t("add.title"),
                                                 s.last_save_dir or s.download_dir,
-                                                "Торрент-файлы (*.torrent)")
+                                                t("main.file_filter"))
         if paths:
             self.handle_requests([AddRequest("file", os.path.normpath(p)) for p in paths])
 

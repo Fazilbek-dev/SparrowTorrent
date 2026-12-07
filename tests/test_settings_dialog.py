@@ -10,12 +10,12 @@ from torrentclient.settings import Settings
 from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.settings_dialog import SettingsDialog
 from torrentclient.ui.wording import (
-    ACCENT_LABEL,
-    EXPERT_TEXTS,
-    SETTINGS_SECTIONS,
-    TEXT_SIZE_LABEL,
-    THEME_LABEL,
+    accent_labels,
+    expert_texts,
     forbidden_words,
+    settings_sections,
+    text_size_labels,
+    theme_labels,
 )
 
 
@@ -35,7 +35,7 @@ def test_four_sections_in_order(qtbot):
     dialog = _dialog(qtbot)
     names = [dialog.nav.item(i).text() for i in range(dialog.nav.count())]
     assert names == ["Основные", "Скорость", "Внешний вид", "Для опытных"]
-    assert names == list(SETTINGS_SECTIONS)
+    assert names == list(settings_sections())
     assert dialog.pages.count() == 4
     assert dialog.nav.currentRow() == 0 and dialog.pages.currentIndex() == 0
 
@@ -180,8 +180,8 @@ def test_expert_section_has_one_line_explanations(qtbot):
     assert hints["encryption"].text()
     assert "\n" not in "".join(h.text() for h in hints.values())
     # Слова «DHT» и «трекер» — только здесь, и они в списке «для опытных».
-    assert dialog.dht_check.text() in EXPERT_TEXTS
-    assert hints["dht"].text() in EXPERT_TEXTS
+    assert dialog.dht_check.text() in expert_texts()
+    assert hints["dht"].text() in expert_texts()
 
 
 # --- порт ---
@@ -217,15 +217,15 @@ def test_appearance_controls_show_current_settings(qtbot):
 
 def test_appearance_labels(qtbot):
     dialog = _dialog(qtbot)
-    assert THEME_LABEL == {"dark": "Тёмная", "light": "Светлая", "system": "Как в Windows"}
-    assert ACCENT_LABEL == {"teal": "Бирюзовый", "blue": "Синий", "purple": "Фиолетовый",
+    assert theme_labels() == {"dark": "Тёмная", "light": "Светлая", "system": "Как в Windows"}
+    assert accent_labels() == {"teal": "Бирюзовый", "blue": "Синий", "purple": "Фиолетовый",
                             "orange": "Оранжевый", "pink": "Розовый"}
-    assert TEXT_SIZE_LABEL == ("Обычный", "Крупный")
+    assert text_size_labels() == ("Обычный", "Крупный")
     assert list(dialog.theme_tiles) == ["dark", "light", "system"]
-    assert [t.text() for t in dialog.theme_tiles.values()] == list(THEME_LABEL.values())
+    assert [t.text() for t in dialog.theme_tiles.values()] == list(theme_labels().values())
     assert list(dialog.accent_swatches) == ["teal", "blue", "purple", "orange", "pink"]
-    assert [b.toolTip() for b in dialog.accent_swatches.values()] == list(ACCENT_LABEL.values())
-    assert (dialog.normal_button.text(), dialog.large_button.text()) == TEXT_SIZE_LABEL
+    assert [b.toolTip() for b in dialog.accent_swatches.values()] == list(accent_labels().values())
+    assert (dialog.normal_button.text(), dialog.large_button.text()) == text_size_labels()
 
 
 def test_clicking_light_tile_previews_and_cancel_restores(qtbot):

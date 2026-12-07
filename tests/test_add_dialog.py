@@ -6,21 +6,11 @@ from PySide6.QtCore import Qt
 from torrentclient import disk
 from torrentclient.args import AddRequest
 from torrentclient.engine import TorrentMeta, read_torrent
+from torrentclient.i18n import t
 from torrentclient.ui.add_dialog import AddChoice, AddTorrentDialog, magnet_name
 from torrentclient.ui.details import FileTree
 from torrentclient.ui.formatting import NBSP, format_size
-from torrentclient.ui.wording import (
-    ADD_BROWSE,
-    ADD_CLEAR_ALL,
-    ADD_FIRST,
-    ADD_NO_FILES_YET,
-    ADD_SAVE_TO,
-    ADD_SELECT_ALL,
-    ADD_START,
-    ADD_SUBFOLDER_HINT,
-    ADD_TITLE,
-    forbidden_words,
-)
+from torrentclient.ui.wording import forbidden_words
 
 KB = 1024
 META = TorrentMeta("Сериал S01", [("Сериал S01/серия 1.bin", 300 * KB),
@@ -78,23 +68,23 @@ def test_read_torrent_invalid_raises_runtime_error(tmp_path):
 
 def test_dialog_shows_torrent_name_size_and_subfolder_label(qtbot, tmp_path, free):
     dlg = _file_dialog(qtbot, tmp_path)
-    assert dlg.windowTitle() == ADD_TITLE == "Добавить торрент"
+    assert dlg.windowTitle() == t("add.title") == "Добавить торрент"
     assert dlg.name_label.text() == "Сериал S01"
     assert dlg.size_label.text() == f"500{NBSP}КБ (2 файла)"
     assert dlg.subfolder_check.text() == "Сложить в отдельную папку «Сериал S01»"
     assert dlg.subfolder_check.isChecked()
-    assert dlg.subfolder_hint.text() == ADD_SUBFOLDER_HINT == (
+    assert dlg.subfolder_hint.text() == t("add.subfolder_hint") == (
         "Если выключить, файлы окажутся прямо в выбранной папке")
     assert isinstance(dlg.files_tree, FileTree)
     # Корневая папка торрента — в подписи галочки, в списке только её содержимое.
     assert [i.text(0) for i in dlg.file_items()] == ["серия 1.bin", "серия 2.bin"]
     assert dlg.files_tree.topLevelItemCount() == 2
-    assert dlg.start_check.text() == ADD_START == "Начать сразу"
-    assert dlg.first_check.text() == ADD_FIRST == "Скачивать первым"
+    assert dlg.start_check.text() == t("add.start") == "Начать сразу"
+    assert dlg.first_check.text() == t("add.first") == "Скачивать первым"
     assert dlg.start_check.isChecked()
     assert not dlg.first_check.isChecked()
-    assert dlg.browse_button.text() == ADD_BROWSE == "Обзор…"
-    assert dlg.save_label.text() == ADD_SAVE_TO == "Сохранить в"
+    assert dlg.browse_button.text() == t("button.browse") == "Обзор…"
+    assert dlg.save_label.text() == t("add.save_to") == "Сохранить в"
     assert dlg.add_button.text() == "Добавить" and dlg.cancel_button.text() == "Отмена"
 
 
@@ -129,14 +119,14 @@ def test_selected_total_and_select_buttons(qtbot, tmp_path, free):
     assert dlg.selected_label.text() == f"Выбрано {format_size(200 * KB)} из {total}"
 
     dlg.clear_all_button.click()
-    assert dlg.clear_all_button.text() == ADD_CLEAR_ALL == "Снять все"
+    assert dlg.clear_all_button.text() == t("add.clear_all") == "Снять все"
     assert dlg.choice().file_priorities == [0, 0]
     assert dlg.selected_label.text() == f"Выбрано 0{NBSP}Б из {total}"
     assert not dlg.add_button.isEnabled()
 
     dlg.set_file_priority(1, 7)
     dlg.select_all_button.click()
-    assert dlg.select_all_button.text() == ADD_SELECT_ALL == "Выбрать все"
+    assert dlg.select_all_button.text() == t("add.select_all") == "Выбрать все"
     # «Выбрать все» не сбрасывает уже выбранный приоритет.
     assert dlg.choice().file_priorities == [4, 7]
     assert dlg.add_button.isEnabled()
@@ -213,7 +203,7 @@ def test_magnet_dialog_has_no_file_list(qtbot, tmp_path, free):
     dlg = _magnet_dialog(qtbot, tmp_path, subfolder=False)
     assert dlg.files_tree is None
     assert dlg.file_items() == []
-    assert dlg.placeholder.text() == ADD_NO_FILES_YET == (
+    assert dlg.placeholder.text() == t("add.no_files_yet") == (
         "Список файлов появится, когда программа получит сведения о торренте")
     assert dlg.subfolder_check.text() == "Сложить в отдельную папку"
     assert not dlg.subfolder_check.isChecked()

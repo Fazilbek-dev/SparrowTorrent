@@ -37,20 +37,22 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient.engine import TorrentView
+from torrentclient.i18n import t
+from torrentclient.i18n.translit import CYRILLIC_TO_LATIN
 from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_bits, format_speed
 from torrentclient.ui.theme import AA_TEXT, Palette, accent_text, contrast, mix, theme_manager
 from torrentclient.ui.widgets import pixel_size
 from torrentclient.ui.wording import (
-    ACTION_LABEL,
-    PRIORITY_LABEL,
-    RELOCATE_BUTTON,
-    STATE_LABEL,
+    ACTIONS,
+    action_label,
     can_relocate,
     display_state,
     error_text,
+    priority_label,
     remaining,
     size_line,
+    state_label,
     status_line,
 )
 
@@ -72,14 +74,6 @@ FILTERS: dict[str, frozenset[str] | None] = {
 }
 
 _PRIORITY_RANK = {"high": 0, "normal": 1, "low": 2}
-
-# Кириллица латиницей: «убу» находит «Ubuntu».
-_TRANSLIT = str.maketrans({
-    "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e", "ж": "zh", "з": "z",
-    "и": "i", "й": "y", "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r",
-    "с": "s", "т": "t", "у": "u", "ф": "f", "х": "h", "ц": "c", "ч": "ch", "ш": "sh",
-    "щ": "sch", "ъ": "", "ы": "y", "ь": "", "э": "e", "ю": "yu", "я": "ya",
-})
 
 
 # --- Модель ---
@@ -224,7 +218,7 @@ class TorrentProxy(QSortFilterProxyModel):
     def set_search(self, text: str) -> None:
         self.beginFilterChange()
         self._search = text.strip().casefold()
-        latin = self._search.translate(_TRANSLIT)
+        latin = self._search.translate(CYRILLIC_TO_LATIN)
         # Запрос из одних «ъ»/«ь» латиницей пуст — пустая строка нашлась бы в любом имени.
         self._search_latin = latin if latin != self._search else ""
         self.endFilterChange()
@@ -493,7 +487,7 @@ class CardDelegate(QStyledItemDelegate):
         top, bottom = bar.bottom() + 1 + m.s(4), rect.bottom() + 1 - m.s(8)
         bh = m.s(26)
         by = top + (bottom - top - bh) // 2
-        bw = m.fm_chip.horizontalAdvance(RELOCATE_BUTTON) + m.s(18)
+        bw = m.fm_chip.horizontalAdvance(t("relocate.button")) + m.s(18)
         left, avail = bar.left(), bar.width()
         gap = m.s(10)
         tw = min(m.fm_foot.horizontalAdvance(error_text(v)), max(0, avail - bw - gap))
@@ -578,11 +572,11 @@ class CardDelegate(QStyledItemDelegate):
         cy = line.center().y() + 1
         if v.priority in ("high", "low"):
             text, base = priority_chip_colors(p, v.priority)
-            right = self._chip(painter, right, cy, PRIORITY_LABEL[v.priority], m, text, None,
+            right = self._chip(painter, right, cy, priority_label(v.priority), m, text, None,
                                _qcolor(base, _CHIP_BORDER)) - m.s(6)
         state = display_state(v)
         text, fill = state_chip_colors(p, state)
-        return self._chip(painter, right, cy, STATE_LABEL[state], m, text, QColor(fill), None)
+        return self._chip(painter, right, cy, state_label(state), m, text, QColor(fill), None)
 
     def _paint_title(self, painter: QPainter, rect: QRect, v: TorrentView, p: Palette,
                      m: _Metrics, chips_left: int) -> None:
@@ -679,12 +673,12 @@ class CardDelegate(QStyledItemDelegate):
         painter.drawRoundedRect(QRectF(button).adjusted(0.5, 0.5, -0.5, -0.5), 6, 6)
         painter.setFont(m.chip)
         painter.setPen(QColor(p.text))
-        painter.drawText(button, Qt.AlignmentFlag.AlignCenter, RELOCATE_BUTTON)
+        painter.drawText(button, Qt.AlignmentFlag.AlignCenter, t("relocate.button"))
 
     def button_tip(self, key: str, v: TorrentView) -> str | None:
         if key == "toggle":
-            return ACTION_LABEL["resume" if _resumes(v) else "pause"]
-        return ACTION_LABEL.get(key)
+            return action_label("resume" if _resumes(v) else "pause")
+        return action_label(key) if key in ACTIONS else None
 
 
 # --- Вид ---

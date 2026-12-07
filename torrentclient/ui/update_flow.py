@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient import APP_NAME, __version__, updater
+from torrentclient.i18n import t
 from torrentclient.settings import Settings
 from torrentclient.update_check import (
     FIRST_CHECK_DELAY_MS,
@@ -39,12 +40,9 @@ from torrentclient.updater import Update
 
 log = logging.getLogger(__name__)
 
-NO_NETWORK = "Не удалось проверить обновления: нет связи с GitHub. Попробуйте позже."
-UP_TO_DATE = "У вас последняя версия ({version})."
-NOT_AUTHENTIC = "Обновление не прошло проверку подлинности и не будет установлено."
-DOWNLOAD_FAILED = "Не удалось скачать обновление. Попробуйте позже."
-LAUNCH_FAILED = "Не удалось запустить установщик обновления."
-_ERRORS = frozenset({NO_NETWORK, NOT_AUTHENTIC, DOWNLOAD_FAILED, LAUNCH_FAILED})
+# Сообщения-ошибки (окно с предупреждением, а не со сведениями); тексты — из словаря.
+_ERROR_KEYS = ("update.no_network", "update.not_authentic", "update.download_failed",
+               "update.launch_failed")
 
 # Как часто таймер спрашивает check_due (сама проверка — не чаще раза в сутки), мс.
 AUTO_TIMER_MS = 3_600_000
@@ -82,8 +80,8 @@ class UpdateDialog(QDialog):
 
     def __init__(self, update: Update, current: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Доступно обновление")
-        self.message = QLabel(f"Доступна версия {update.version} (у вас {current}).")
+        self.setWindowTitle(t("update.available"))
+        self.message = QLabel(t("update.version", version=update.version, current=current))
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         # Описание выпуска приходит из сети: только обычный текст, без HTML и ссылок.
         self.notes = QPlainTextEdit()
@@ -91,10 +89,11 @@ class UpdateDialog(QDialog):
         self.notes.setPlainText(update.notes)
         # Порядок — по теме: «Позже» слева, главная «Обновить сейчас» справа.
         buttons = QDialogButtonBox()
-        self.update_button = buttons.addButton("Обновить сейчас",
+        self.update_button = buttons.addButton(t("update.now"),
                                                QDialogButtonBox.ButtonRole.AcceptRole)
         self.update_button.setProperty("primary", True)
-        self.later_button = buttons.addButton("Позже", QDialogButtonBox.ButtonRole.RejectRole)
+        self.later_button = buttons.addButton(t("update.later"),
+                                              QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -213,10 +212,11 @@ class UpdateController(QObject):
             self._offer(result)
             return
         if result is None:
-            text = UP_TO_DATE.format(version=__version__)
+            text = t("update.up_to_date", version=__version__)
         else:
             _log_check_error(result)
-            text = NOT_AUTHENTIC if isinstance(result, IntegrityError) else NO_NETWORK
+            text = t("update.not_authentic" if isinstance(result, IntegrityError)
+                     else "update.no_network")
         self._set_busy(False)
         self._info(text)
 
@@ -263,7 +263,8 @@ class UpdateController(QObject):
             self._set_busy(False)
             return
         cancel = self._cancel = threading.Event()
-        progress = QProgressDialog("Скачивание обновления…", "Отмена", 0, 0, self._window)
+        progress = QProgressDialog(t("update.downloading"), t("button.cancel"), 0, 0,
+                                   self._window)
         progress.setWindowTitle(APP_NAME)
         progress.setWindowModality(Qt.WindowModality.ApplicationModal)
         progress.setMinimumDuration(0)
@@ -324,10 +325,10 @@ class UpdateController(QObject):
         if isinstance(result, Exception):
             if isinstance(result, IntegrityError):
                 log.warning("Скачанное обновление не прошло проверку: %s", result)
-                text = NOT_AUTHENTIC
+                text = t("update.not_authentic")
             else:
                 log.warning("Не удалось скачать обновление", exc_info=result)
-                text = DOWNLOAD_FAILED
+                text = t("update.download_failed")
             self._set_busy(False)
             self._info(text)
             return
@@ -346,7 +347,7 @@ class UpdateController(QObject):
         except Exception:
             log.exception("Не удалось запустить установщик %s", path)
             self._set_busy(False)
-            self._info(LAUNCH_FAILED)
+            self._info(t("update.launch_failed"))
             return
         log.info("Запущен установщик %s, программа закрывается", path)
         self._window.quit_app()
@@ -362,7 +363,8 @@ class UpdateController(QObject):
             dialog.deleteLater()
 
     def _message_box(self, text: str) -> None:
-        show = QMessageBox.warning if text in _ERRORS else QMessageBox.information
+        errors = {t(key) for key in _ERROR_KEYS}
+        show = QMessageBox.warning if text in errors else QMessageBox.information
         show(self._window, APP_NAME, text)
 
 

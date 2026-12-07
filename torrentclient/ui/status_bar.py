@@ -12,17 +12,12 @@ from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QWidget
 
 from torrentclient import disk
+from torrentclient.i18n import t
 from torrentclient.ui.formatting import format_bits, format_rate, format_speed
 from torrentclient.ui.theme import Palette, theme_manager
 from torrentclient.ui.torrent_list import readable
 from torrentclient.ui.widgets import BASE_PX, pixel_size
-from torrentclient.ui.wording import (
-    CONNECTION_LABEL,
-    LIMIT_TIP,
-    NO_INCOMING_TIP,
-    OFFLINE_TIP,
-    free_space_text,
-)
+from torrentclient.ui.wording import connection_label, free_space_text
 
 # Сколько секунд без связи считается «Подключаемся…», прежде чем «Нет сети».
 CONNECTING_SECONDS = 30.0
@@ -45,7 +40,7 @@ def speed_text(arrow: str, bps: int, limit_kib: int) -> str:
     if bits:
         parts.append(bits)
     if limit_kib > 0:
-        parts.append(f"(лимит {format_speed(limit_kib * 1024)})")
+        parts.append(t("limit.current", speed=format_speed(limit_kib * 1024)))
     return " ".join(parts)
 
 
@@ -56,7 +51,7 @@ def speed_limit_menu(parent: QWidget, current: int, choose: Callable[[int], None
     menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     values = sorted({*LIMIT_PRESETS, current} - {0})
     for kib in [0, *values]:
-        act = menu.addAction("Без ограничения" if kib == 0 else limit_label(kib))
+        act = menu.addAction(t("limit.none") if kib == 0 else limit_label(kib))
         act.setData(kib)
         act.setCheckable(True)
         act.setChecked(kib == current)
@@ -154,7 +149,7 @@ class StatusLight(QWidget):
 
     def minimumSizeHint(self) -> QSize:
         fm = QFontMetrics(_small_font(self))
-        shortest = fm.horizontalAdvance(CONNECTION_LABEL["offline"])
+        shortest = fm.horizontalAdvance(connection_label("offline"))
         return QSize(self.DOT + self.GAP + shortest + 1, fm.height())
 
     def colors(self, p: Palette) -> tuple[str, str]:
@@ -260,7 +255,7 @@ class StatusPanel(QWidget):
         self.up_label = QPushButton()
         for button, kind in ((self.down_label, "down"), (self.up_label, "up")):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(LIMIT_TIP)
+            button.setToolTip(t("limit.tip"))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.clicked.connect(lambda _=False, k=kind, b=button: self.limit_clicked.emit(k, b))
             layout.addWidget(button)
@@ -274,12 +269,12 @@ class StatusPanel(QWidget):
 
     def set_connection(self, kind: str, port: int) -> None:
         if kind == "no_incoming":
-            tip = NO_INCOMING_TIP.format(port=port)
+            tip = t("connection.no_incoming_tip", port=port)
         elif kind == "offline":
-            tip = OFFLINE_TIP
+            tip = t("connection.offline_tip")
         else:
             tip = ""
-        self.conn_light.set_state(kind, CONNECTION_LABEL[kind], tip)
+        self.conn_light.set_state(kind, connection_label(kind), tip)
 
     def set_free_space(self, path: str) -> None:
         """Запрашивает свободное место на диске `path`; подпись обновится, когда придёт ответ."""

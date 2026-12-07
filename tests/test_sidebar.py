@@ -7,7 +7,7 @@ from torrentclient.ui.formatting import NBSP
 from torrentclient.ui.sidebar import FilterRow, FilterSidebar
 from torrentclient.ui.theme import accent_text, mix, palette_for
 from torrentclient.ui.torrent_list import FILTERS
-from torrentclient.ui.wording import FORBIDDEN
+from torrentclient.i18n import forbidden
 
 
 def _sidebar(qtbot) -> FilterSidebar:
@@ -101,7 +101,7 @@ def test_texts_have_no_forbidden_words(qtbot):
     texts += [r.toolTip() for r in s.rows()]
     joined = " ".join(texts).casefold()
     assert "скорость сейчас" in joined
-    assert not [w for w in FORBIDDEN if w in joined]
+    assert not [w for w in forbidden() if w in joined]
 
 
 def test_large_text_grows_rows(qtbot):

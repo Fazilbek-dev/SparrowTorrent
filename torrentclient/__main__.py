@@ -13,6 +13,7 @@ from torrentclient import APP_NAME, INTERNAL_NAME, __version__
 from torrentclient.app_log import setup_logging
 from torrentclient.args import parse_args
 from torrentclient.engine import Engine
+from torrentclient.i18n import t
 from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
 from torrentclient.storage import Storage, default_root
 from torrentclient.ui.main_window import MainWindow
@@ -25,8 +26,10 @@ from torrentclient.winshell import (
 
 log = logging.getLogger("torrentclient")
 
-NOT_RESPONDING = (f"{APP_NAME} уже запущен, но пока не отвечает — возможно, он ещё "
-                  "загружается. Подождите немного и попробуйте снова.")
+
+def not_responding() -> str:
+    """Вторая копия не достучалась до первой: та ещё загружается или не отвечает."""
+    return t("app.not_responding", app=APP_NAME)
 
 
 def run_service_command(argv: list[str], classes_key: str = r"Software\Classes") -> int | None:
@@ -45,10 +48,7 @@ def _install_excepthook() -> None:
         text = "".join(traceback.format_exception(exc_type, exc, tb))
         log.error("Необработанное исключение:\n%s", text)
         try:
-            QMessageBox.critical(
-                None, APP_NAME,
-                f"Произошла непредвиденная ошибка:\n{exc}\n\nПодробности записаны в журнал.",
-            )
+            QMessageBox.critical(None, APP_NAME, t("app.crash", error=exc))
         except Exception:
             pass
 
@@ -106,7 +106,7 @@ def main() -> int:
             QMessageBox.critical(None, APP_NAME, single.error)
             return 1
         if not single.send_to_primary(reqs):
-            QMessageBox.warning(None, APP_NAME, NOT_RESPONDING)
+            QMessageBox.warning(None, APP_NAME, not_responding())
             return 1
         return 0
 

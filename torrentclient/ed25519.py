@@ -87,7 +87,7 @@ def _point_decompress(s: bytes):
 
 def _expand_seed(seed: bytes):
     if len(seed) != 32:
-        raise ValueError("seed должен быть 32 байта")
+        raise ValueError("seed must be 32 bytes")
     h = _sha512(seed)
     a = int.from_bytes(h[:32], "little")
     a &= (1 << 254) - 8

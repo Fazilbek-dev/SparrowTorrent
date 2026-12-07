@@ -6,8 +6,9 @@ import re
 import shutil
 from pathlib import Path
 
+from torrentclient.i18n import t
 from torrentclient.ui.formatting import format_size
-from torrentclient.ui.wording import SPACE_ENOUGH, SPACE_SHORT, free_space_text
+from torrentclient.ui.wording import free_space_text
 
 _DRIVE = re.compile(r"^[A-Za-z]:$")
 
@@ -32,7 +33,7 @@ def free_space(path: str) -> int | None:
 def drive_label(path: str) -> str:
     """«D:» для пути на диске с буквой, иначе «диске» («Свободно на диске: …»)."""
     drive = Path(path).drive
-    return drive.upper() if _DRIVE.match(drive) else "диске"
+    return drive.upper() if _DRIVE.match(drive) else t("space.disk")
 
 
 def space_hint(path: str, needed: int) -> tuple[str, bool]:
@@ -47,5 +48,5 @@ def hint_for_free(free: int | None, path: str, needed: int) -> tuple[str, bool]:
     if free is None:
         return "", True
     if needed <= free:
-        return SPACE_ENOUGH.format(free=free_space_text(drive_label(path), free)), True
-    return SPACE_SHORT.format(size=format_size(needed - free)), False
+        return t("space.enough", free=free_space_text(drive_label(path), free)), True
+    return t("space.short", size=format_size(needed - free)), False

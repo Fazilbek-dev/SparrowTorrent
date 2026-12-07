@@ -34,29 +34,21 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient.engine import FILE_PRIORITIES, Engine, FileView, TorrentView
+from torrentclient.i18n import t
 from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_percent, format_size, format_speed
 from torrentclient.ui.theme import Palette, faint_text, theme_manager
 from torrentclient.ui.widgets import pixel_size, text_scale
 from torrentclient.ui.wording import (
-    ACTION_LABEL,
-    ADVANCED_HINT,
-    ADVANCED_TITLE,
-    COPY_BUTTON,
-    DETAILS_TAB,
-    FILE_COLUMNS,
-    FILE_PRIORITY_LABEL,
-    FILE_PRIORITY_MIXED,
-    HASH_TITLE,
-    LOCATION_TITLE,
-    PEER_COLUMNS,
-    PEERS_TITLE,
-    RATIO_HINT,
-    TRACKER_COLUMNS,
-    TRACKERS_TITLE,
+    action_label,
     added_text,
+    details_tabs,
+    file_columns,
+    file_priority_label,
+    peer_columns,
     people,
     ratio_text,
+    tracker_columns,
 )
 
 _CHECKED = Qt.CheckState.Checked
@@ -188,8 +180,9 @@ class FileTree(QTreeWidget):
 
     def __init__(self, parent: QWidget | None = None, show_progress: bool = True) -> None:
         super().__init__(parent)
-        self.setHeaderLabels(list(FILE_COLUMNS))
-        self.setColumnCount(len(FILE_COLUMNS))
+        columns = file_columns()
+        self.setHeaderLabels(list(columns))
+        self.setColumnCount(len(columns))
         self.setColumnHidden(COL_DONE, not show_progress)
         self.setItemDelegate(_FileDelegate(self))
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -276,7 +269,7 @@ class FileTree(QTreeWidget):
 
     def _set_priorities(self, indexes: list[int], priority: int) -> None:
         if priority not in FILE_PRIORITIES:
-            raise ValueError(f"неизвестный приоритет файла: {priority}")
+            raise ValueError(f"unknown file priority: {priority}")
         self._filling = True
         try:
             for i in indexes:
@@ -362,7 +355,7 @@ class FileTree(QTreeWidget):
             item.setText(COL_DONE, percent)
         if item.data(COL_DONE, PROGRESS_ROLE) != progress:
             item.setData(COL_DONE, PROGRESS_ROLE, progress)
-        label = FILE_PRIORITY_LABEL[priority] if priority is not None else FILE_PRIORITY_MIXED
+        label = file_priority_label(priority) if priority is not None else t("priority.mixed")
         if item.text(COL_PRIORITY) != label:
             item.setText(COL_PRIORITY, label)
         if item.data(COL_PRIORITY, PRIORITY_ROLE) != priority:
@@ -391,7 +384,7 @@ class FileTree(QTreeWidget):
         group.setExclusive(True)
         current = item.data(COL_PRIORITY, PRIORITY_ROLE)
         for priority in FILE_PRIORITIES:
-            action = menu.addAction(FILE_PRIORITY_LABEL[priority])
+            action = menu.addAction(file_priority_label(priority))
             action.setCheckable(True)
             action.setChecked(priority == current)
             group.addAction(action)
@@ -584,8 +577,9 @@ class DetailsPanel(QTabWidget):
         self.files_tab = FileTree()
         self.files_tab.edited.connect(self._on_files_edited)
         self.details_tab = self._create_details_tab()
-        self.addTab(self.files_tab, DETAILS_TAB["files"])
-        self.addTab(self.details_tab, DETAILS_TAB["details"])
+        tabs = details_tabs()
+        self.addTab(self.files_tab, tabs["files"])
+        self.addTab(self.details_tab, tabs["details"])
         self.currentChanged.connect(lambda _: self.refresh())
         theme_manager().changed.connect(self._on_theme)
         self._on_theme()
@@ -609,9 +603,9 @@ class DetailsPanel(QTabWidget):
         box = QVBoxLayout(location)
         box.setContentsMargins(12, 10, 12, 12)
         box.setSpacing(6)
-        self.location_title = _caption(LOCATION_TITLE)
+        self.location_title = _caption(t("details.location"))
         self.path_label = _PathLabel()
-        self.open_folder_button = QPushButton(ACTION_LABEL["folder"])
+        self.open_folder_button = QPushButton(action_label("folder"))
         self.open_folder_button.setProperty("compact", True)
         self.open_folder_button.clicked.connect(self._on_open_folder)
         button_row = QHBoxLayout()
@@ -628,7 +622,7 @@ class DetailsPanel(QTabWidget):
         facts.setContentsMargins(0, 2, 0, 0)
         self.added_line = _InfoLine()
         self.ratio_line = _InfoLine()
-        self.ratio_hint = QLabel(RATIO_HINT)
+        self.ratio_hint = QLabel(t("details.ratio_hint"))
         self.ratio_hint.setProperty("role", "hint")
         self.people_line = _LinkLabel()
         self.people_line.clicked.connect(lambda: self.advanced_button.setChecked(True))
@@ -649,13 +643,13 @@ class DetailsPanel(QTabWidget):
         toggle_row = QHBoxLayout()
         toggle_row.setSpacing(8)
         self.advanced_button = QToolButton()
-        self.advanced_button.setText(ADVANCED_TITLE)
+        self.advanced_button.setText(t("details.advanced"))
         self.advanced_button.setCheckable(True)
         self.advanced_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         # Раскрывашка, а не переключатель: у раскрытой нет заливки, только стрелка вниз.
         self.advanced_button.setStyleSheet("QToolButton:checked { background: transparent; }")
         self.advanced_button.toggled.connect(self._on_advanced_toggled)
-        self.advanced_hint = QLabel(ADVANCED_HINT)
+        self.advanced_hint = QLabel(t("details.advanced_hint"))
         self.advanced_hint.setProperty("role", "hint")
         toggle_row.addWidget(self.advanced_button)
         toggle_row.addWidget(self.advanced_hint)
@@ -670,20 +664,20 @@ class DetailsPanel(QTabWidget):
         hash_row.setSpacing(10)
         self.hash_label = QLabel()
         self.hash_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.copy_hash_button = QPushButton(COPY_BUTTON)
+        self.copy_hash_button = QPushButton(t("details.copy"))
         self.copy_hash_button.setProperty("compact", True)
         self.copy_hash_button.clicked.connect(self._copy_hash)
-        hash_row.addWidget(_caption(HASH_TITLE))
+        hash_row.addWidget(_caption(t("details.hash")))
         hash_row.addWidget(self.hash_label)
         hash_row.addWidget(self.copy_hash_button)
         hash_row.addStretch(1)
         advanced.addLayout(hash_row)
         tables = QHBoxLayout()
         tables.setSpacing(16)
-        self.trackers_table = _read_only_table(TRACKER_COLUMNS)
-        self.peers_table = _read_only_table(PEER_COLUMNS)
-        for title, table, stretch in ((TRACKERS_TITLE, self.trackers_table, 2),
-                                      (PEERS_TITLE, self.peers_table, 3)):
+        self.trackers_table = _read_only_table(tracker_columns())
+        self.peers_table = _read_only_table(peer_columns())
+        for title, table, stretch in ((t("details.trackers"), self.trackers_table, 2),
+                                      (t("details.peers"), self.peers_table, 3)):
             column = QVBoxLayout()
             column.setSpacing(6)
             column.addWidget(_caption(title))

@@ -9,7 +9,7 @@ from PySide6.QtGui import QDragEnterEvent, QDropEvent, QGuiApplication
 from PySide6.QtWidgets import QAbstractButton, QApplication, QDialog, QLabel
 
 from conftest import make_payload
-from torrentclient import APP_NAME
+from torrentclient import APP_NAME, i18n
 from torrentclient.args import AddRequest
 from torrentclient.engine import TorrentRemoved, TorrentView
 from torrentclient.settings import Settings
@@ -20,7 +20,7 @@ from torrentclient.ui.main_window import MainWindow
 from torrentclient.ui.status_bar import ConnectionStatus, StatusLight
 from torrentclient.ui.window_geometry import fit_on_screens
 from torrentclient.ui.torrent_list import VIEW_ROLE
-from torrentclient.ui.wording import FORBIDDEN, RELOCATE_NOTE, forbidden_words
+from torrentclient.ui.wording import forbidden_words
 
 N = " "  # неразрывный пробел перед единицей («412 ГБ»)
 
@@ -125,7 +125,7 @@ def test_status_texts_have_no_forbidden_words(window, engine, monkeypatch):
         for w in _status_widgets(window):
             seen += [_text(w), w.toolTip()]
     joined = " ".join(seen).casefold()
-    assert not [w for w in FORBIDDEN if w in joined]
+    assert not [w for w in i18n.forbidden() if w in joined]
     for label in ("Подключаемся…", "Нет сети", "Подключено к сети",
                   "Нет входящих подключений — скачивание может быть медленнее"):
         assert label.casefold() in joined
@@ -1011,7 +1011,7 @@ def relocate_dialogs(window, monkeypatch):
 def test_relocate_box_explains_and_offers_choice(window):
     box, choose = torrent_actions.relocate_box(window)
     try:
-        assert box.text() == RELOCATE_NOTE
+        assert box.text() == i18n.t("relocate.note")
         assert choose.text() == "Выбрать папку…"
         assert sorted(b.text() for b in box.buttons()) == ["Выбрать папку…", "Отмена"]
         assert box.defaultButton() is choose

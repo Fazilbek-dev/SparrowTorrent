@@ -21,7 +21,7 @@ from torrentclient.ui.torrent_list import (
     state_chip_colors,
 )
 from torrentclient.ui.theme import contrast, palette_for
-from torrentclient.ui.wording import ACTION_LABEL
+from torrentclient.ui.wording import action_label
 
 
 def _view(tid: str, **kw) -> TorrentView:
@@ -329,7 +329,7 @@ def test_error_card_has_resume_button(qtbot, monkeypatch):
         err = _view("e", state="error", error_kind=kind)
         assert {"toggle", "more"} <= set(delegate.button_rects(rect, err, True))
         assert "folder" not in delegate.button_rects(rect, err, True)
-        assert delegate.button_tip("toggle", err) == ACTION_LABEL["resume"]
+        assert delegate.button_tip("toggle", err) == action_label("resume")
     err = _view("e", state="error", error_kind="disk_full")
     view, proxy = _shown_view(qtbot, [err])
     idx = proxy.index(0, 0)
@@ -454,10 +454,10 @@ def test_chip_texts_are_readable(theme, accent):
 
 def test_button_tips_come_from_wording():
     delegate = CardDelegate()
-    assert delegate.button_tip("toggle", _view("a")) == ACTION_LABEL["pause"]
-    assert delegate.button_tip("toggle", _view("a", state="paused")) == ACTION_LABEL["resume"]
-    assert delegate.button_tip("folder", _view("a")) == ACTION_LABEL["folder"]
-    assert delegate.button_tip("more", _view("a")) == ACTION_LABEL["more"]
+    assert delegate.button_tip("toggle", _view("a")) == action_label("pause")
+    assert delegate.button_tip("toggle", _view("a", state="paused")) == action_label("resume")
+    assert delegate.button_tip("folder", _view("a")) == action_label("folder")
+    assert delegate.button_tip("more", _view("a")) == action_label("more")
 
 
 def test_tall_rows_pruned_when_rows_go(qtbot):

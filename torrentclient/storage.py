@@ -56,7 +56,7 @@ class Storage:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
-                raise ValueError("корень настроек не объект")
+                raise ValueError("settings root is not an object")
         except (OSError, ValueError) as e:
             bad = path.with_name(path.name + ".bad")
             log.warning("Файл настроек повреждён (%s), переименован в %s", e, bad.name)
@@ -83,9 +83,9 @@ class Storage:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
-                raise ValueError("корень meta.json не объект")
+                raise ValueError("meta.json root is not an object")
             if not all(isinstance(v, dict) for v in data.values()):
-                raise ValueError("значение в meta.json не объект")
+                raise ValueError("meta.json value is not an object")
         except (OSError, ValueError) as e:
             bad = path.with_name(path.name + ".bad")
             log.warning("Файл meta.json повреждён (%s), переименован в %s", e, bad.name)

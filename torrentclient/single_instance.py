@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from torrentclient.args import AddRequest
+from torrentclient.i18n import t
 
 log = logging.getLogger(__name__)
 
@@ -80,12 +81,12 @@ def _encode(reqs: list[AddRequest]) -> bytes:
 def _decode(data: bytes) -> list[AddRequest]:
     items = json.loads(data.decode("utf-8"))
     if not isinstance(items, list):
-        raise ValueError("ожидался список")
+        raise ValueError("a list was expected")
     reqs = []
     for item in items:
         kind, value = item["kind"], item["value"]
         if kind not in ("file", "magnet") or not isinstance(value, str):
-            raise ValueError("неверный запрос")
+            raise ValueError("bad request")
         reqs.append(AddRequest(kind, value))
     return reqs
 
@@ -160,7 +161,7 @@ class SingleInstance(QObject):
         k32 = _kernel32()
         handle = k32.CreateMutexW(None, False, "Local\\" + self._name)
         if not handle:
-            self.error = f"Не удалось создать мьютекс (код {ctypes.get_last_error()})"
+            self.error = t("app.mutex_failed", code=ctypes.get_last_error())
             log.error(self.error)
             return False
         if ctypes.get_last_error() == _ERROR_ALREADY_EXISTS:
@@ -171,7 +172,7 @@ class SingleInstance(QObject):
         server = QLocalServer(self)
         server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
         if not server.listen(self._name):
-            self.error = f"Не удалось открыть канал: {server.errorString()}"
+            self.error = t("app.pipe_failed", error=server.errorString())
             log.error(self.error)
             server.deleteLater()
             k32.CloseHandle(handle)

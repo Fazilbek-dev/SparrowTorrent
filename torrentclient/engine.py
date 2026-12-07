@@ -45,7 +45,7 @@ from typing import Literal
 
 import libtorrent as lt
 
-from torrentclient import winshell
+from torrentclient import i18n, winshell
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 
@@ -104,7 +104,7 @@ def error_kind(value: int, category: str) -> ErrorKind:
 
 class AlreadyAddedError(Exception):
     def __init__(self, tid: str) -> None:
-        super().__init__(f"Торрент уже добавлен: {tid}")
+        super().__init__(f"Torrent already added: {tid}")
         self.tid = tid
 
 
@@ -260,7 +260,7 @@ def _state(st) -> State:
 
 def _check_priority(priority: str) -> None:
     if priority not in _PRIORITY_RANK:
-        raise ValueError(f"priority: недопустимый приоритет {priority!r}")
+        raise ValueError(f"priority: bad priority {priority!r}")
 
 
 def _tid(ih) -> str:
@@ -312,10 +312,10 @@ def _file_priorities(layout, priorities: list[int]) -> list[int]:
     regular = _regular_files(layout)
     if len(priorities) != len(regular):
         raise ValueError(
-            f"priorities: ожидалось {len(regular)} значений, получено {len(priorities)}")
+            f"priorities: expected {len(regular)} values, got {len(priorities)}")
     bad = [p for p in priorities if p not in FILE_PRIORITIES]
     if bad:
-        raise ValueError(f"priorities: недопустимый приоритет {bad[0]!r}")
+        raise ValueError(f"priorities: bad priority {bad[0]!r}")
     prio = [0] * layout.num_files()
     for i, p in zip(regular, priorities):
         prio[i] = p
@@ -435,20 +435,22 @@ _ERROR_CATEGORIES = {c.name(): c for c in (lt.system_category(), lt.generic_cate
 def _error_text(err: dict) -> str:
     """Текст ошибки из словаря {'value', 'category'}, каким его отдаёт `trackers()`."""
     cat = _ERROR_CATEGORIES.get(err["category"])
-    return lt.error_code(err["value"], cat).message() if cat else f"код {err['value']}"
+    if cat is None:
+        return i18n.t("tracker.error_code", code=err["value"])
+    return lt.error_code(err["value"], cat).message()
 
 
 def _tracker_status(entry: dict) -> str:
     # Для каждого адреса сессии и каждой версии хеша (v1/v2) трекер опрашивается отдельно.
     infos = [ih for ep in entry["endpoints"] for ih in ep["info_hashes"]]
     if any(i["updating"] for i in infos):
-        return "Обновляется"
+        return i18n.t("tracker.updating")
     if any(i["start_sent"] and not i["fails"] for i in infos):
-        return "Работает"
+        return i18n.t("tracker.working")
     for i in infos:
         if i["fails"]:
-            return "Ошибка: " + (i["message"] or _error_text(i["last_error"]))
-    return "Не опрашивался"
+            return i18n.t("tracker.error", error=i["message"] or _error_text(i["last_error"]))
+    return i18n.t("tracker.not_contacted")
 
 
 class Engine:
