@@ -33,8 +33,8 @@ SPEC: dict[str, dict] = {
 
 # Знак процента — где выбран (спецификация: «63 %», в турецком «%63»).
 _PCT = f"{{n}}{N}%"
-PERCENT: dict[str, str] = {"ru": _PCT, "uk": _PCT, "en": _PCT, "es": _PCT, "fr": _PCT,
-                           "de": _PCT, "ja": _PCT, "tr": "%{n}"}
+PERCENT: dict[str, str] = {**dict.fromkeys(("ru", "uk", "en", "es", "pt", "fr", "de", "ja"), _PCT),
+                           "tr": "%{n}"}
 
 # Время до конца — где его вид уже выбран; остальные языки выбирают короткие единицы сами
 # (задача 6), тест проверяет только устройство шаблонов.
@@ -44,8 +44,9 @@ ETA: dict[str, dict[str, str]] = {
     "en": {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
            "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}d {{h}}{N}h"},
     # «10 min 23 s», «3 d 4 h».
-    "es": {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
-           "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}d {{h}}{N}h"},
+    **{code: {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
+              "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}d {{h}}{N}h"}
+       for code in ("es", "pt")},
 }
 
 
