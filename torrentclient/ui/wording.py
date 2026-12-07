@@ -1,6 +1,8 @@
 """Простые слова для состояний торрентов (русский интерфейс, без жаргона)."""
 from __future__ import annotations
 
+import re
+
 from torrentclient.engine import State, TorrentView
 from torrentclient.ui.formatting import (
     NBSP,
@@ -34,6 +36,19 @@ ACTION_LABEL = {
     "more": "Ещё",
 }
 RELOCATE_BUTTON = "Выбрать другую папку"
+# Кнопки пояснения перед выбором новой папки.
+RELOCATE_CHOOSE = "Выбрать папку…"
+RELOCATE_CANCEL = "Отмена"
+
+# Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из ACTION_LABEL.
+MENU_LABEL = {
+    "move_top": "Скачивать первым",
+    "priority": "Приоритет",
+    "copy_magnet": "Скопировать magnet-ссылку",
+    "recheck": "Проверить файлы",
+    "remove": "Удалить…",
+}
+OPEN_FOLDER_FAILED = "Не удалось открыть папку {path}: {error}"
 
 PRIORITY_LABEL = {"high": "Высокий", "normal": "Обычный", "low": "Низкий"}
 PRIORITY_HINT = {
@@ -92,6 +107,15 @@ def free_space_text(drive: str, free: int) -> str:
 
 # Слова, которых не должно быть на главном экране.
 FORBIDDEN = ("сид", "пир", "dht", "хеш", "рейтинг", "трекер")
+# Запрещено слово (с любым окончанием: «сиды», «пиров»), а не сочетание букв внутри другого
+# слова: в «Скопировать» нет слова «пир».
+_FORBIDDEN_RE = [(w, re.compile(rf"(?<![^\W\d_]){w}")) for w in FORBIDDEN]
+
+
+def forbidden_words(text: str) -> list[str]:
+    """Запрещённые слова, с которых начинается какое-нибудь слово `text` (без учёта регистра)."""
+    folded = text.casefold()
+    return [w for w, rx in _FORBIDDEN_RE if rx.search(folded)]
 
 
 def error_text(v: TorrentView) -> str:

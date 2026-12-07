@@ -37,6 +37,7 @@ from torrentclient.engine import (
     Engine,
     Event,
     TorrentFinished,
+    TorrentView,
     read_torrent,
 )
 from torrentclient.settings import Settings
@@ -54,6 +55,7 @@ from torrentclient.ui.status_bar import (
     speed_limit_menu,
 )
 from torrentclient.ui.theme import ThemeManager, accent_ink, theme_manager
+from torrentclient.ui.torrent_actions import TorrentActions
 from torrentclient.ui.torrent_list import TorrentListModel, TorrentListView, TorrentProxy
 from torrentclient.ui.tray import Tray, app_icon
 from torrentclient.ui.update_flow import UpdateController
@@ -129,6 +131,10 @@ class MainWindow(QMainWindow):
         self.proxy.set_sort(settings.sort_mode)
 
         self.remove_flow = RemoveFlow(engine, self)
+        self.torrent_actions = TorrentActions(
+            self, engine, self._view_of,
+            remove=lambda tids: self.remove_flow.start(tids),
+            warn=lambda text: self._show_warning(text))
         self._queue: deque[tuple[AddRequest, float]] = deque()
         self._handling = False
         self._handled: dict[tuple[str, str], _Handled] = {}
@@ -324,6 +330,12 @@ class MainWindow(QMainWindow):
         list_layout.setContentsMargins(6, 2, 6, 6)
         self.torrent_list = TorrentListView()
         self.torrent_list.setModel(self.proxy)
+        actions = self.torrent_actions
+        self.torrent_list.toggle_requested.connect(actions.toggle)
+        self.torrent_list.open_folder_requested.connect(actions.open_folder)
+        self.torrent_list.relocate_requested.connect(actions.relocate)
+        self.torrent_list.activated_tid.connect(actions.activate)
+        self.torrent_list.menu_requested.connect(self.show_torrent_menu)
         list_layout.addWidget(self.torrent_list)
         self.empty_state = self._create_empty_state()
         self.not_found = self._create_not_found()
@@ -382,14 +394,25 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.details)
         return frame
 
-    def context_menu(self) -> QMenu:
-        """Контекстное меню: кнопки панели над выделенными плюс «Открыть папку»."""
-        menu = QMenu(self)
-        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        menu.addActions([self.act_resume, self.act_pause, self.act_remove])
-        menu.addSeparator()
-        menu.addActions([self.act_recheck, self.act_open_folder])
-        return menu
+    def context_menu(self, tids: list[str] | None = None) -> QMenu:
+        """Меню торрента для `tids` (по умолчанию — для выделенных)."""
+        return self.torrent_actions.menu(self.selected_tids() if tids is None else tids)
+
+    def show_torrent_menu(self, tid: str, pos: QPoint) -> None:
+        """Правая кнопка или «⋯» на карточке: меню для выделенных, если карточка среди них,
+        иначе карточка выделяется, и меню — для неё одной."""
+        tids = self.selected_tids()
+        if tid in tids:
+            tids = [tid] + [t for t in tids if t != tid]
+        else:
+            self.select_tid(tid)
+            tids = [tid]
+        menu = self.context_menu(tids)
+        # Не за правым краем окна: у «⋯» меню ложится на карточку, как в макете.
+        right = self.mapToGlobal(QPoint(self.width(), 0)).x()
+        x = max(self.mapToGlobal(QPoint(0, 0)).x(),
+                min(pos.x(), right - menu.sizeHint().width()))
+        menu.popup(QPoint(x, pos.y()))
 
     def _create_status_bar(self) -> None:
         bar = self.statusBar()
@@ -602,6 +625,11 @@ class MainWindow(QMainWindow):
     def selected_tids(self) -> list[str]:
         return [self.model.tid_at(r) for r in self._selected_source_rows()]
 
+    def _view_of(self, tid: str) -> TorrentView | None:
+        """Карточка торрента, какой её сейчас видно (None — её нет в списке)."""
+        row = self.model.row_of(tid)
+        return None if row is None else self.model.view_at(row)
+
     def _details_row(self) -> int | None:
         """Строка для панели подробностей: текущая, если она выделена, иначе первая выделенная."""
         selection = self.torrent_list.selectionModel()
@@ -755,13 +783,8 @@ class MainWindow(QMainWindow):
 
     def _open_folder(self) -> None:
         row = self._details_row()
-        if row is None:
-            return
-        path = self.model.view_at(row).save_path
-        try:
-            os.startfile(path)
-        except OSError as e:
-            self._show_warning(f"Не удалось открыть папку {path}: {e}")
+        if row is not None:
+            self.torrent_actions.open_folder(self.model.tid_at(row))
 
     def _show_info(self, text: str) -> None:
         QMessageBox.information(self, "TorrentClient", text)

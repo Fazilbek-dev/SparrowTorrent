@@ -1,5 +1,6 @@
 import base64
 import os
+import shutil
 from dataclasses import replace
 
 import pytest
@@ -13,13 +14,13 @@ from torrentclient.args import AddRequest
 from torrentclient.engine import TorrentRemoved, TorrentView
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
-from torrentclient.ui import main_window, status_bar, window_geometry
+from torrentclient.ui import main_window, status_bar, torrent_actions, window_geometry
 from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.main_window import MainWindow
 from torrentclient.ui.status_bar import ConnectionStatus, StatusLight
 from torrentclient.ui.window_geometry import fit_on_screens
 from torrentclient.ui.torrent_list import VIEW_ROLE
-from torrentclient.ui.wording import FORBIDDEN
+from torrentclient.ui.wording import FORBIDDEN, RELOCATE_NOTE, forbidden_words
 
 
 @pytest.fixture
@@ -585,26 +586,267 @@ def test_remove_action_and_removed_event_go_to_remove_flow(qtbot, window, engine
                     timeout=5000)
 
 
-def test_context_menu_items(qtbot, window, engine, payload, tmp_path, monkeypatch):
+def _items(menu):
+    return [a for a in menu.actions() if not a.isSeparator()]
+
+
+def _item(menu, text):
+    return next(a for a in _items(menu) if a.text() == text)
+
+
+MENU_TEXTS = ["Скачивать первым", "Приоритет", "Открыть папку",
+              "Скопировать magnet-ссылку", "Проверить файлы", "Удалить…"]
+
+
+def test_context_menu_items_and_order(qtbot, window, engine, payload, tmp_path):
     menu = window.context_menu()
-    texts = [a.text() for a in menu.actions() if not a.isSeparator()]
-    assert texts == ["Продолжить", "Пауза", "Удалить…", "Проверить файлы", "Открыть папку"]
-    assert not any(a.isEnabled() for a in menu.actions() if not a.isSeparator())
+    assert [a.text() for a in _items(menu)] == ["Пауза"] + MENU_TEXTS
+    assert not any(a.isEnabled() for a in _items(menu))
 
     tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
     _tick(qtbot, window)
     _select_row(window, 0)
-    assert all(a.isEnabled() for a in menu.actions() if not a.isSeparator())
+    menu = window.context_menu()
+    # Все выделенные на паузе — «Продолжить»; разделители перед «Проверить файлы» и «Удалить…».
+    assert [a.isSeparator() for a in menu.actions()] == [
+        False, False, False, False, False, True, False, True, False]
+    assert [a.text() for a in _items(menu)] == ["Продолжить"] + MENU_TEXTS
+    assert all(a.isEnabled() for a in _items(menu))
+    # Красный значок корзины у «Удалить…».
+    assert not _item(menu, "Удалить…").icon().isNull()
 
+    sub = _item(menu, "Приоритет").menu()
+    assert sub is not None and sub.toolTipsVisible()
+    prios = sub.actions()
+    assert [a.text() for a in prios] == ["Высокий", "Обычный", "Низкий"]
+    assert [a.toolTip() for a in prios] == [
+        "Высокий — начнёт качаться сразу, остальные подождут",
+        "Обычный — в порядке очереди",
+        "Низкий — начнёт, когда освободится место"]
+    assert all(a.isCheckable() for a in prios)
+    assert prios[0].actionGroup() is not None and prios[0].actionGroup().isExclusive()
+    assert [a.isChecked() for a in prios] == [False, True, False]
+    shown = [a.text() for a in _items(menu) + prios] + [a.toolTip() for a in prios]
+    assert [t for t in shown if forbidden_words(t)] == []
+
+    engine.resume([tid])
+    qtbot.waitUntil(lambda: window.model.view_at(0).state != "paused", timeout=5000)
+    assert _items(window.context_menu())[0].text() == "Пауза"
+    _item(window.context_menu(), "Пауза").trigger()
+    qtbot.waitUntil(lambda: window.model.view_at(0).state == "paused", timeout=5000)
+
+
+def test_menu_high_priority_changes_view(qtbot, window, engine, payload, tmp_path):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    sub = _item(window.context_menu(), "Приоритет").menu()
+    _item(sub, "Высокий").trigger()
+    _tick(qtbot, window)
+    assert window.model.view_at(0).priority == "high"
+    assert [v.priority for v in engine.torrents() if v.tid == tid] == ["high"]
+    prios = _item(window.context_menu(), "Приоритет").menu().actions()
+    assert [a.isChecked() for a in prios] == [True, False, False]
+
+
+def test_menu_move_to_top_recheck_and_remove(qtbot, window, engine, payload, tmp_path,
+                                            monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    moved, rechecked, removed = Recorder(), Recorder(), Recorder()
+    monkeypatch.setattr(engine, "move_to_top", moved)
+    monkeypatch.setattr(engine, "recheck", rechecked)
+    monkeypatch.setattr(window.remove_flow, "start", removed)
+    menu = window.context_menu()
+    for text in ("Скачивать первым", "Проверить файлы", "Удалить…"):
+        _item(menu, text).trigger()
+    assert moved.calls == [([tid],)]
+    assert rechecked.calls == [([tid],)]
+    assert removed.calls == [([tid],)]
+
+
+def test_menu_copies_magnet_link(qtbot, window, engine, payload, tmp_path, monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    copied = Recorder()
+    monkeypatch.setattr(window.torrent_actions, "set_clipboard_text", copied)
+    _item(window.context_menu(), "Скопировать magnet-ссылку").trigger()
+    [(text,)] = copied.calls
+    assert text.startswith("magnet:?") and tid in text
+
+
+def test_menu_open_folder_opens_content_path(qtbot, window, engine, payload, tmp_path,
+                                             monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    opened = Recorder()
+    monkeypatch.setattr(main_window.os, "startfile", opened)
+    _item(window.context_menu(), "Открыть папку").trigger()
+    assert opened.calls == [(engine.content_path(tid),)]
+    assert engine.content_path(tid) == str(tmp_path / "dl" / "Сериал S01")
+    # Кнопка панели и кнопка карточки — то же самое.
+    window.act_open_folder.trigger()
+    window.torrent_list.open_folder_requested.emit(tid)
+    assert opened.calls == [(engine.content_path(tid),)] * 3
+
+
+def test_toolbar_recheck_action(qtbot, window, engine, payload, tmp_path, monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
     rechecked = Recorder()
     monkeypatch.setattr(engine, "recheck", rechecked)
     window.act_recheck.trigger()
     assert rechecked.calls == [([tid],)]
 
+
+def test_more_button_menu_on_unselected_card_selects_it(qtbot, window, engine, tmp_path,
+                                                        monkeypatch):
+    first = make_payload(tmp_path / "a", "Первый")
+    second = make_payload(tmp_path / "b", "Второй")
+    t1 = engine.add_torrent_file(first.torrent, str(tmp_path / "dl"), start=False)
+    t2 = engine.add_torrent_file(second.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    window.select_tid(t1)
+    shown = []
+    monkeypatch.setattr(main_window.QMenu, "popup",
+                        lambda self, pos, *a: shown.append((self, pos)))
+    inside = window.mapToGlobal(QPoint(10, 20))
+    window.torrent_list.menu_requested.emit(t2, inside)
+    assert window.selected_tids() == [t2]
+    [(menu, pos)] = shown
+    assert pos == inside
+    assert [a.text() for a in _items(menu)] == ["Продолжить"] + MENU_TEXTS
+
+    # У правого края окна меню сдвигается влево и не вылезает за окно.
+    right = window.mapToGlobal(QPoint(window.width(), 0)).x()
+    window.torrent_list.menu_requested.emit(t2, QPoint(right - 5, inside.y()))
+    menu, pos = shown[-1]
+    assert pos.y() == inside.y()
+    assert pos.x() + menu.sizeHint().width() <= right
+
+
+def _card_button(window, row: int, key: str) -> QPoint:
+    view = window.torrent_list
+    index = view.model().index(row, 0)
+    rects = view.itemDelegate().button_rects(view.visualRect(index), index.data(VIEW_ROLE), True)
+    return rects[key].center()
+
+
+def test_card_toggle_button_pauses_and_resumes(qtbot, window, engine, payload, tmp_path):
+    engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    window.show()
+    qtbot.waitUntil(lambda: window.model.rowCount() == 1
+                    and window.model.view_at(0).state != "paused", timeout=5000)
+    viewport = window.torrent_list.viewport()
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=_card_button(window, 0, "toggle"))
+    qtbot.waitUntil(lambda: window.model.view_at(0).state == "paused", timeout=5000)
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=_card_button(window, 0, "toggle"))
+    qtbot.waitUntil(lambda: window.model.view_at(0).state != "paused", timeout=5000)
+
+
+def test_double_click_opens_folder_only_when_finished(qtbot, window, engine, payload, tmp_path,
+                                                      monkeypatch):
+    other = make_payload(tmp_path / "b", "Второй")
+    done = engine.add_torrent_file(payload.torrent, str(payload.parent))
+    unfinished = engine.add_torrent_file(other.torrent, str(tmp_path / "dl"), start=False)
+    qtbot.waitUntil(lambda: any(v.tid == done and v.state == "seeding"
+                                for v in window.model.views()), timeout=15000)
     opened = Recorder()
     monkeypatch.setattr(main_window.os, "startfile", opened)
-    window.act_open_folder.trigger()
-    assert opened.calls == [(str(tmp_path / "dl"),)]
+    window.torrent_list.activated_tid.emit(unfinished)
+    assert opened.calls == []
+    window.torrent_list.activated_tid.emit(done)
+    assert opened.calls == [(str(payload.parent / "Сериал S01"),)]
+
+
+@pytest.fixture
+def relocate_dialogs(window, monkeypatch):
+    """Подменяет пояснение перед выбором папки и сам выбор папки."""
+    class Answers:
+        confirm = True
+        folder = ""
+
+    answers = Answers()
+    confirms, pickers = Recorder(), Recorder()
+
+    def confirm(*args):
+        confirms(*args)
+        return answers.confirm
+
+    def pick(*args):
+        pickers(*args)
+        return answers.folder
+
+    monkeypatch.setattr(window.torrent_actions, "confirm_relocate", confirm)
+    monkeypatch.setattr(torrent_actions.QFileDialog, "getExistingDirectory", pick)
+    answers.confirms, answers.pickers = confirms, pickers
+    return answers
+
+
+def test_relocate_box_explains_and_offers_choice(window):
+    box, choose = torrent_actions.relocate_box(window)
+    try:
+        assert box.text() == RELOCATE_NOTE
+        assert choose.text() == "Выбрать папку…"
+        assert sorted(b.text() for b in box.buttons()) == ["Выбрать папку…", "Отмена"]
+        assert box.defaultButton() is choose
+    finally:
+        box.deleteLater()
+
+
+def test_relocate_cancelled_changes_nothing(qtbot, window, engine, payload, tmp_path,
+                                           monkeypatch, relocate_dialogs):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    moved = Recorder()
+    monkeypatch.setattr(engine, "relocate", moved)
+    relocate_dialogs.confirm = False
+    window.torrent_list.relocate_requested.emit(tid)
+    assert len(relocate_dialogs.confirms.calls) == 1
+    assert relocate_dialogs.pickers.calls == []
+    relocate_dialogs.confirm, relocate_dialogs.folder = True, ""
+    window.torrent_list.relocate_requested.emit(tid)
+    assert len(relocate_dialogs.pickers.calls) == 1
+    assert moved.calls == []
+
+
+def test_relocate_flow_clears_folder_error(qtbot, window, engine, make_engine, payload, tmp_path,
+                                           relocate_dialogs, messages):
+    # Вместо папки сохранения лежит файл: торрент встаёт с ошибкой «Папка не найдена».
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x")
+    tid = engine.add_torrent_file(payload.torrent, str(blocker / "dl"))
+    engine.connect_peer(tid, "127.0.0.1", seed.listen_port())
+
+    def errored():
+        seed.poll()
+        return any(v.tid == tid and v.state == "error" for v in window.model.views())
+
+    qtbot.waitUntil(errored, timeout=30000)
+    view = window.model.view_at(window.model.row_of(tid))
+    assert view.error_kind == "not_found"
+    seed.shutdown()
+
+    new = tmp_path / "новая"
+    shutil.copytree(payload.parent, new)
+    relocate_dialogs.folder = str(new)
+    window.torrent_list.relocate_requested.emit(tid)
+    assert len(relocate_dialogs.confirms.calls) == 1
+    # Выбор папки начинается с ближайшей существующей папки над прежней.
+    assert relocate_dialogs.pickers.calls[0][2] == str(tmp_path)
+
+    def fixed():
+        v = window.model.view_at(window.model.row_of(tid))
+        return v.error_kind == "" and v.state != "error" and v.save_path == str(new)
+
+    qtbot.waitUntil(fixed, timeout=30000)
+    assert messages[1].calls == []
 
 
 def test_open_missing_folder_warns(qtbot, window, engine, payload, tmp_path, monkeypatch,

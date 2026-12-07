@@ -7,13 +7,18 @@ from torrentclient.ui.wording import (
     ACTION_LABEL,
     FILE_PRIORITY_LABEL,
     FORBIDDEN,
+    MENU_LABEL,
+    OPEN_FOLDER_FAILED,
     PRIORITY_HINT,
     PRIORITY_LABEL,
     RELOCATE_BUTTON,
+    RELOCATE_CANCEL,
+    RELOCATE_CHOOSE,
     RELOCATE_NOTE,
     STATE_LABEL,
     can_relocate,
     error_text,
+    forbidden_words,
     people,
     remaining,
     size_line,
@@ -147,6 +152,8 @@ def _texts():
     out += list(PRIORITY_HINT.values()) + list(FILE_PRIORITY_LABEL.values())
     out.append(RELOCATE_NOTE)
     out += list(ACTION_LABEL.values()) + [RELOCATE_BUTTON]
+    out += list(MENU_LABEL.values()) + [RELOCATE_CHOOSE, RELOCATE_CANCEL]
+    out.append(OPEN_FOLDER_FAILED.format(path=PATH, error="[WinError 2]"))
     out += [remaining(eta) for eta in (None, 8, 623, 9665, 300_000)]
     for state in STATES:
         for kind in ("", "no_access", "not_found", "disk_full", "other"):
@@ -164,8 +171,18 @@ def _texts():
 
 def test_no_forbidden_words():
     for text in _texts():
-        for word in FORBIDDEN:
-            assert word not in text.casefold(), (word, text)
+        assert forbidden_words(text) == [], text
+
+
+def test_forbidden_words_match_word_starts():
+    assert FORBIDDEN == ("сид", "пир", "dht", "хеш", "рейтинг", "трекер")
+    assert forbidden_words("Сиды: 3, пиры: 4") == ["сид", "пир"]
+    assert forbidden_words("Узлы DHT") == ["dht"]
+    assert forbidden_words("Хеш-сумма; Трекеры; рейтинг") == ["хеш", "рейтинг", "трекер"]
+    assert forbidden_words("(пиров)") == ["пир"]
+    # «Скопировать» — не «пир»: слово запрещено, а не сочетание букв внутри другого слова.
+    assert forbidden_words("Скопировать magnet-ссылку") == []
+    assert forbidden_words("Проверить файлы") == []
 
 
 def test_card_action_labels():
@@ -173,3 +190,15 @@ def test_card_action_labels():
                             "more": "Ещё"}
     assert RELOCATE_BUTTON == "Выбрать другую папку"
     assert remaining(623) == f"Осталось 10{NBSP}мин 23{NBSP}с"
+
+
+def test_menu_labels():
+    assert MENU_LABEL == {
+        "move_top": "Скачивать первым",
+        "priority": "Приоритет",
+        "copy_magnet": "Скопировать magnet-ссылку",
+        "recheck": "Проверить файлы",
+        "remove": "Удалить…",
+    }
+    assert RELOCATE_CHOOSE == "Выбрать папку…"
+    assert RELOCATE_CANCEL == "Отмена"

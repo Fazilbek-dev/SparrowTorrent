@@ -1,0 +1,193 @@
+"""Действия над торрентами: меню торрента (правая кнопка и «⋯»), быстрые кнопки карточки,
+двойной щелчок по готовому и «Выбрать другую папку» — по разделам «Карточка торрента» и «Меню
+торрента» спецификации."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+
+from PySide6.QtCore import QObject, Qt
+from PySide6.QtGui import QActionGroup, QGuiApplication
+from PySide6.QtWidgets import QFileDialog, QMenu, QMessageBox, QPushButton, QWidget
+
+from torrentclient.engine import Engine, TorrentView
+from torrentclient.ui import icons
+from torrentclient.ui.theme import theme_manager
+from torrentclient.ui.wording import (
+    ACTION_LABEL,
+    MENU_LABEL,
+    OPEN_FOLDER_FAILED,
+    PRIORITY_HINT,
+    PRIORITY_LABEL,
+    RELOCATE_BUTTON,
+    RELOCATE_CANCEL,
+    RELOCATE_CHOOSE,
+    RELOCATE_NOTE,
+)
+
+PRIORITIES = ("high", "normal", "low")
+MENU_ICON_PX = 16
+
+
+def is_finished(v: TorrentView) -> bool:
+    """Готов: раздаётся или скачан целиком и остановлен."""
+    return v.state == "seeding" or (v.state == "paused" and v.total_size > 0
+                                    and v.progress >= 1)
+
+
+def wants_resume(views: list[TorrentView]) -> bool:
+    """«Продолжить» вместо «Пауза»: все торренты на паузе или с ошибкой."""
+    return bool(views) and all(v.state in ("paused", "error") for v in views)
+
+
+def existing_parent(path: str) -> str:
+    """Ближайшая существующая папка: сам `path` или выше. Пустая строка — таких нет."""
+    p = os.path.abspath(path)
+    while not os.path.isdir(p):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return ""
+        p = parent
+    return p
+
+
+def relocate_box(parent: QWidget | None) -> tuple[QMessageBox, QPushButton]:
+    """Пояснение перед выбором новой папки и его кнопка «Выбрать папку…»."""
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Information)
+    box.setWindowTitle(RELOCATE_BUTTON)
+    box.setText(RELOCATE_NOTE)
+    choose = box.addButton(RELOCATE_CHOOSE, QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(RELOCATE_CANCEL, QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(choose)
+    return box, choose
+
+
+class TorrentActions(QObject):
+    """Что делают меню торрента и кнопки карточки.
+
+    `view_of(tid)` — карточка торрента, какой её видит пользователь (None — её нет);
+    `remove(tids)` — удаление с вопросом; `warn(text)` — предупреждение."""
+
+    def __init__(self, parent: QWidget, engine: Engine,
+                 view_of: Callable[[str], TorrentView | None],
+                 remove: Callable[[list[str]], None], warn: Callable[[str], None]) -> None:
+        super().__init__(parent)
+        self._parent = parent
+        self._engine = engine
+        self._view_of = view_of
+        self._remove = remove
+        self._warn = warn
+
+    def _views(self, tids: list[str]) -> list[TorrentView]:
+        return [v for v in map(self._view_of, tids) if v is not None]
+
+    # --- меню ---
+
+    def menu(self, tids: list[str]) -> QMenu:
+        """Меню торрента для `tids` (первый — тот, над которым его открыли). Пустой список —
+        все пункты неактивны."""
+        tids = list(tids)
+        e = self._engine
+        menu = QMenu(self._parent)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        if wants_resume(self._views(tids)):
+            menu.addAction(ACTION_LABEL["resume"]).triggered.connect(lambda: e.resume(tids))
+        else:
+            menu.addAction(ACTION_LABEL["pause"]).triggered.connect(lambda: e.pause(tids))
+        menu.addAction(MENU_LABEL["move_top"]).triggered.connect(lambda: e.move_to_top(tids))
+        menu.addMenu(self._priority_menu(menu, tids))
+        menu.addAction(ACTION_LABEL["folder"]).triggered.connect(
+            lambda: self.open_folder(tids[0]))
+        menu.addAction(MENU_LABEL["copy_magnet"]).triggered.connect(
+            lambda: self.copy_magnet(tids))
+        menu.addSeparator()
+        menu.addAction(MENU_LABEL["recheck"]).triggered.connect(lambda: e.recheck(tids))
+        menu.addSeparator()
+        # Один красный пункт таблица стилей не раскрасит — красный у него значок.
+        trash = icons.icon("trash", theme_manager().palette().bad, MENU_ICON_PX)
+        menu.addAction(trash, MENU_LABEL["remove"]).triggered.connect(
+            lambda: self._remove(tids))
+        if not tids:
+            for a in menu.actions():
+                a.setEnabled(False)
+        return menu
+
+    def _priority_menu(self, parent: QMenu, tids: list[str]) -> QMenu:
+        """«Приоритет ▸ Высокий / Обычный / Низкий» с галочкой у текущего (если он у всех
+        один) и подсказками."""
+        sub = QMenu(MENU_LABEL["priority"], parent)
+        sub.setToolTipsVisible(True)
+        group = QActionGroup(sub)
+        group.setExclusive(True)
+        current = {v.priority for v in self._views(tids)}
+        for key in PRIORITIES:
+            a = sub.addAction(PRIORITY_LABEL[key])
+            a.setCheckable(True)
+            a.setToolTip(PRIORITY_HINT[key])
+            group.addAction(a)
+            a.setChecked(current == {key})
+            a.triggered.connect(lambda _=False, k=key: self._engine.set_priority(tids, k))
+        return sub
+
+    # --- отдельные действия ---
+
+    def toggle(self, tid: str) -> None:
+        """Кнопка карточки «Пауза»/«Продолжить»."""
+        v = self._view_of(tid)
+        if v is None:
+            return
+        if wants_resume([v]):
+            self._engine.resume([tid])
+        else:
+            self._engine.pause([tid])
+
+    def activate(self, tid: str) -> None:
+        """Двойной щелчок по карточке: у готового открывает папку с файлами."""
+        v = self._view_of(tid)
+        if v is not None and is_finished(v):
+            self.open_folder(tid)
+
+    def open_folder(self, tid: str) -> None:
+        """Папка торрента в Проводнике. Пока её нет (торрент не начинал качаться) — папка
+        сохранения, если она есть."""
+        path = self._engine.content_path(tid)
+        if path is None:
+            return
+        v = self._view_of(tid)
+        if (v is not None and path != v.save_path and not os.path.exists(path)
+                and os.path.isdir(v.save_path)):
+            path = v.save_path
+        try:
+            os.startfile(path)
+        except OSError as e:
+            self._warn(OPEN_FOLDER_FAILED.format(path=path, error=e))
+
+    def copy_magnet(self, tids: list[str]) -> None:
+        links = [link for link in map(self._engine.magnet_uri, tids) if link]
+        if links:
+            self.set_clipboard_text("\n".join(links))
+
+    def set_clipboard_text(self, text: str) -> None:
+        QGuiApplication.clipboard().setText(text)
+
+    # --- «Выбрать другую папку» ---
+
+    def relocate(self, tid: str) -> None:
+        """Пояснение, выбор папки, затем торрент ищет свои данные в ней (см. Engine.relocate)."""
+        v = self._view_of(tid)
+        if v is None or not self.confirm_relocate():
+            return
+        folder = QFileDialog.getExistingDirectory(self._parent, RELOCATE_BUTTON,
+                                                  existing_parent(v.save_path))
+        if folder:
+            self._engine.relocate(tid, os.path.normpath(folder))
+
+    def confirm_relocate(self) -> bool:
+        box, choose = relocate_box(self._parent)
+        try:
+            box.exec()
+            return box.clickedButton() is choose
+        finally:
+            box.deleteLater()
