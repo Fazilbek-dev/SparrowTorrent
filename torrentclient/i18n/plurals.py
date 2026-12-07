@@ -11,3 +11,9 @@ def slavic(n: int) -> int:
     if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
         return 1
     return 2
+
+
+def one_other(n: int) -> int:
+    """Две формы (английский, испанский, португальский, немецкий): 0 — ровно один; 1 —
+    остальные, в том числе 0 («0 files»)."""
+    return 0 if abs(n) == 1 else 1

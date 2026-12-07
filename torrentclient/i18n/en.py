@@ -1,0 +1,346 @@
+"""Английский словарь: основа для других переводов и запасной язык (ключа нет в словаре
+текущего языка — берётся отсюда).
+
+Устройство — как в `ru.py`. Переведён смысл русских текстов простыми словами, без жаргона на
+главном экране: «Sharing with others», а не «Seeding».
+"""
+from __future__ import annotations
+
+from torrentclient import APP_NAME
+from torrentclient.i18n.plurals import one_other
+
+NBSP = " "
+
+NAME = "English"
+
+TEXTS: dict[str, str] = {
+    "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": ("{app} is already running but isn't responding yet — it may still "
+                           "be starting up. Wait a moment and try again."),
+    "app.crash": "Something went wrong:\n{error}\n\nThe details have been saved to the log.",
+    "app.mutex_failed": "Couldn't create the mutex (code {code})",
+    "app.pipe_failed": "Couldn't open the pipe: {error}",
+    "app.about": "{app} {version}\n\nSource code: {url}",
+
+    # Общие кнопки.
+    "button.cancel": "Cancel",
+    "button.browse": "Browse…",
+
+    # Состояния торрента (метка на карточке).
+    "state.metadata": "Getting info",
+    "state.checking": "Checking",
+    "state.downloading": "Downloading",
+    "state.seeding": "Done",
+    "state.paused": "Paused",
+    "state.queued": "Queued",
+    "state.error": "Error",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "Getting torrent info…",
+    "status.checking": "Checking downloaded files…",
+    "status.searching": "Looking for people to download from…",
+    "status.stalled": "Waiting for people…",
+    "status.downloading": "Downloading",
+    "status.seeding": "Sharing with others",
+    "status.paused": "Paused by you",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "Will start sharing when there's room",
+    "status.queued_after": "Will continue after “{name}”",
+    "status.queued": "Starts when others finish",
+    "size.of": "{done} of {total}",
+    "status.remaining": "{eta} left",
+
+    # Ошибка торрента.
+    "error.no_access": "No access to the folder {path}",
+    "error.not_found": "Folder not found: {path}",
+    "error.disk_full": "The disk is full",
+    "error.other": "Error: {error}",
+
+    # Строка размера карточки.
+    "size.unknown": "Size not known yet",
+    "size.done": "Done · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("The files in the old folder can't be reached. Choose a new folder: if "
+                      "you moved the files there, they'll be found; otherwise the download "
+                      "starts over."),
+    "relocate.button": "Choose another folder",
+    "relocate.choose": "Choose folder…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "Pause",
+    "action.resume": "Resume",
+    "action.folder": "Open folder",
+    "action.more": "More",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "Download first",
+    "menu.priority": "Priority",
+    "menu.copy_magnet": "Copy magnet link",
+    "menu.recheck": "Check files",
+    "menu.remove": "Remove…",
+    "menu.open_folder_failed": "Couldn't open the folder {path}: {error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "High",
+    "priority.normal": "Normal",
+    "priority.low": "Low",
+    "priority.skip": "Don't download",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "Mixed",
+    "priority.hint.high": "High — starts right away, the others wait",
+    "priority.hint.normal": "Normal — waits its turn",
+    "priority.hint.low": "Low — starts when there's room",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "All",
+    "filter.downloading": "Downloading",
+    "filter.seeding": "Sharing",
+    "filter.paused": "Paused",
+    "filter.queued": "Queued",
+    "filter.error": "With errors",
+    "sidebar.title": "Torrents",
+    "sidebar.speed_now": "Speed now",
+    "sidebar.speed_in": "down",
+    "sidebar.speed_out": "up",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "Add torrent…",
+    "main.add_magnet": "Add magnet link…",
+    "main.settings": "Settings…",
+    "main.check_updates": "Check for updates…",
+    "main.about": "About",
+    "main.exit": "Exit",
+    "main.add_button": "Add torrent",
+    "main.magnet_button": "Magnet link",
+    "main.remove_button": "Remove",
+    "main.search": "Search by name",
+    "main.menu": "Settings and menu",
+    "main.sort": "Sort:",
+    "main.settings_save_failed": "Couldn't save the settings to disk.",
+    "main.open_failed": "Couldn't open the torrent: {error}",
+    "main.already_added": "This torrent is already in the list",
+    "main.file_filter": "Torrent files (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "Add magnet link",
+    "magnet.label": "Magnet link:",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "Newest first",
+    "sort.name": "By name",
+    "sort.size": "By size",
+    "sort.progress": "By progress",
+    "sort.priority": "By priority",
+
+    # Пустой список.
+    "empty.title": "Your downloads will show up here",
+    "empty.hint": "or drag a .torrent file into the window",
+    "empty.nothing_found": "Nothing found",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "Connecting…",
+    "connection.online": "Connected",
+    "connection.no_incoming": "No incoming connections — downloads may be slower",
+    "connection.offline": "No connection",
+    "connection.no_incoming_tip": ("Speed may be lower. Turn on UPnP on your router or "
+                                   "forward port {port} manually."),
+    "connection.offline_tip": "Can't reach anyone. Check your internet connection.",
+    "limit.tip": "Click to change the limit",
+    "limit.none": "No limit",
+    "limit.current": "(limit {speed})",
+    # «Free on D: 412 GB»; без буквы диска — «Free on disk: 412 GB».
+    "space.free_drive": "Free on {drive} {size}",
+    "space.free_place": "Free on {place}: {size}",
+    "space.disk": "disk",
+    "space.enough": "{free} — enough",
+    "space.short": "Not enough space: {size} more needed",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "Files",
+    "details.details": "Details",
+    "details.column.name": "Name",
+    "details.column.size": "Size",
+    "details.column.done": "Done",
+    "details.column.priority": "Priority",
+    "details.location": "Location",
+    "details.advanced": "Advanced",
+    "details.copy": "Copy",
+    "details.peers": "People",
+    "details.column.address": "Address",
+    "details.column.state": "Status",
+    "details.column.client": "App",
+    "details.column.have": "They have",
+    "details.added": "Added: {date}",
+    "details.added_unknown": "Added: —",
+    "details.ratio": "Uploaded: {ratio} of downloaded",
+    # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
+    # строки не попадают.
+    "details.ratio_hint": "Only matters on private trackers",
+    "details.advanced_hint": "hash, trackers, people",
+    "details.hash": "Hash",
+    "details.trackers": "Trackers",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "Updating",
+    "tracker.working": "Working",
+    "tracker.error": "Error: {error}",
+    "tracker.error_code": "code {code}",
+    "tracker.not_contacted": "Not contacted yet",
+
+    # Окно «Добавить торрент».
+    "add.title": "Add torrent",
+    "add.magnet_title": "Magnet link",  # вместо названия, если в ссылке его нет
+    "add.save_to": "Save to",
+    "add.subfolder": "Put in a separate folder",
+    "add.subfolder_named": "Put in a separate folder “{name}”",
+    "add.subfolder_hint": "If off, the files go straight into the chosen folder",
+    "add.select_all": "Select all",
+    "add.clear_all": "Clear all",
+    "add.start": "Start right away",
+    "add.first": "Download first",
+    "add.button": "Add",
+    "add.no_files_yet": "The file list will appear once the app gets the torrent info",
+    "add.selected": "Selected {selected} of {total}",
+
+    # Окно «Настройки».
+    "settings.title": "Settings",
+    "settings.section.general": "General",
+    "settings.section.speed": "Speed",
+    "settings.section.appearance": "Appearance",
+    "settings.section.expert": "Advanced",
+    "settings.save": "Save",
+    # «Основные».
+    "settings.dir": "Download folder",
+    "settings.subfolder": "Put each torrent in its own folder",
+    "settings.subfolder_hint": "You can change this for each torrent when adding it",
+    "settings.tray": "Close button minimizes to the tray",
+    "settings.tray_hint": "Downloads keep going; to quit, use the icon menu next to the clock",
+    "settings.assoc": "Open .torrent files and magnet links with this app",
+    "settings.updates": "Check for updates automatically",
+    "settings.updates_hint": "Once a day; an update is installed only if you agree",
+    # «Скорость».
+    "settings.limits": "Speed limits",
+    "settings.limit_down": "Limit downloading to",
+    "settings.limit_up": "Limit uploading to",
+    "settings.no_limit": "no limit",
+    "settings.queue": "How many torrents run at once",
+    "settings.max_down": "Download at once",
+    "settings.max_seed": "Share at once",
+    "settings.max_total": "Active in total",
+    "settings.queue_hint": "The rest wait as “Queued” and start by themselves when there's room",
+    # «Внешний вид».
+    "theme.dark": "Dark",
+    "theme.light": "Light",
+    "theme.system": "Same as Windows",
+    "settings.accent": "Accent color",
+    "accent.teal": "Teal",
+    "accent.blue": "Blue",
+    "accent.purple": "Purple",
+    "accent.orange": "Orange",
+    "accent.pink": "Pink",
+    "settings.text_size": "Text size",
+    "text_size.normal": "Normal",
+    "text_size.large": "Large",
+    "settings.appearance_hint": "Changes show right away; “Cancel” brings back the old look",
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "Port",
+    "settings.port_placeholder": "chosen automatically",
+    "settings.port_hint": "0 — choose automatically",
+    "settings.port_error": "Port: 0 or a number from {low} to {high}",
+    "settings.encryption": "Encryption",
+    "encryption.prefer": "Prefer",
+    "encryption.require": "Require",
+    "settings.encryption_hint": "“Require” — encrypted connections only, but fewer people",
+    "settings.dht": "DHT",
+    "settings.dht_hint": "Find people without a tracker",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "Find people on your home network",
+    "settings.upnp": "UPnP and NAT-PMP",
+    "settings.upnp_hint": "Open the port on your router automatically",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("Done. If .torrent files open in another app, Windows will ask you to pick "
+                   "one — choose “{app}”."),
+    "assoc.already": ("Done. .torrent files open with “{app}”. The first time you click a "
+                      "magnet link, your browser will ask for permission — that's normal."),
+    "assoc.failed": "Couldn't register the app: {error}",
+    "assoc.settings_failed": "Couldn't open Windows settings: {error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "Torrent file ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "Also delete the downloaded files (to the Recycle Bin)",
+    "remove.no_bin": "This drive has no Recycle Bin, so the files will be deleted for good. "
+                     "Delete?",
+    "remove.button": "Remove",
+    "remove.more": "… and {n} more",
+    "remove.recycle_failed": "Couldn't move to the Recycle Bin",
+    "remove.delete_failed": "Couldn't delete",
+    "remove.shared": "Other torrents in the list need these files, so they were left in place:",
+    "remove.left": "{failure} ({error}). The files were left in place:",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "Path not found: {path}",
+    "recycle.no_bin": "{path} has no Recycle Bin, deletion cancelled",
+    "recycle.busy": "The files are in use; couldn't move them to the Recycle Bin (code {code})",
+    "recycle.failed_code": "Couldn't move to the Recycle Bin (code {code})",
+    "recycle.aborted": "Moving to the Recycle Bin was interrupted",
+    "recycle.failed_path": "Couldn't move to the Recycle Bin: {path}",
+
+    # Обновление программы.
+    "update.no_network": "Couldn't check for updates: can't reach GitHub. Try again later.",
+    "update.up_to_date": "You have the latest version ({version}).",
+    "update.not_authentic": ("The update failed the authenticity check and won't be "
+                             "installed."),
+    "update.download_failed": "Couldn't download the update. Try again later.",
+    "update.launch_failed": "Couldn't start the update installer.",
+    "update.available": "Update available",
+    "update.version": "Version {version} is available (you have {current}).",
+    "update.now": "Update now",
+    "update.later": "Later",
+    "update.downloading": "Downloading the update…",
+
+    # Значок в трее.
+    "tray.open": "Open",
+    "tray.pause_all": "Pause all",
+    "tray.resume_all": "Resume all",
+    "tray.finished": "Downloaded: {name}",
+    "tray.update": "{app} {version}. Click to update.",
+}
+
+PLURALS: dict[str, tuple[str, ...]] = {
+    # «Connected to 1 person», «Connected to 5 people».
+    "people.count": ("Connected to {n} person", "Connected to {n} people"),
+    # «5.7 GB (2 files)».
+    "add.files_summary": ("{size} ({n} file)", "{size} ({n} files)"),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("Remove {n} torrent from the list?", "Remove {n} torrents from the list?"),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path} — {n} file of this torrent (nothing else in the folder is "
+                        "touched)",
+                        "{path} — {n} files of this torrent (nothing else in the folder is "
+                        "touched)"),
+}
+
+
+# Две формы: 1 / остальные (и 0).
+plural_index = one_other
+
+
+NUMBERS = {
+    "decimal": ".",
+    "units": ("B", "KB", "MB", "GB", "TB", "PB"),
+    "speed": "{size}/s",
+    "bits": f"≈{NBSP}{{n}}{NBSP}Mbit/s",
+    "percent": f"{{n}}{NBSP}%",
+    # Время до конца: «8 s», «10 min 23 s», «2 h 41 min 05 s», «3 d 4 h».
+    "eta": {
+        "s": f"{{s}}{NBSP}s",
+        "ms": f"{{m}}{NBSP}min {{s:02d}}{NBSP}s",
+        "hms": f"{{h}}{NBSP}h {{m:02d}}{NBSP}min {{s:02d}}{NBSP}s",
+        "dh": f"{{d}}{NBSP}d {{h}}{NBSP}h",
+    },
+}
+
+# Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием).
+FORBIDDEN: tuple[str, ...] = ("seed", "peer", "dht", "hash", "ratio", "tracker")

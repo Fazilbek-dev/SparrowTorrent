@@ -313,7 +313,7 @@ def test_texts_follow_current_language(monkeypatch):
         i18n.set_language("de")
         assert state_label("paused") == "Pausiert"
         assert subfolder_text("") == "Ordner"
-        assert state_label("error") == "Ошибка"  # перевода нет — русский
+        assert state_label("error") == "Error"  # перевода нет — английский
         assert forbidden_words("Seeds: 3") == ["seed"]
     finally:
         i18n.set_language("ru")

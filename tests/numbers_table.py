@@ -1,0 +1,63 @@
+"""Таблица «Числа» спецификации языков — одна на все тесты.
+
+Источник: `docs/superpowers/specs/2026-12-07-sparrow-torrent-languages-design.md`, раздел
+«Числа» (разделитель, байты, скорость, мегабиты — для всех 11 языков), плюс то, что решено
+вне таблицы: знак процента («63 %», в турецком «%63») и время там, где его вид уже выбран.
+Ей равны `NUMBERS` настоящих словарей (`test_i18n_catalogs.py`), из неё же собраны тестовые
+словари `test_formatting.py`.
+"""
+from __future__ import annotations
+
+N = " "  # неразрывный пробел перед единицей
+
+_LATIN = ("B", "KB", "MB", "GB", "TB", "PB")
+_CYRILLIC = ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ")
+_FRENCH = ("o", "Ko", "Mo", "Go", "To", "Po")
+_MBIT = f"≈{N}{{n}}{N}Mbit/s"
+
+
+def _row(decimal: str, units: tuple[str, ...], speed: str = "{size}/s",
+         bits: str = _MBIT) -> dict:
+    return {"decimal": decimal, "units": units, "speed": speed, "bits": bits}
+
+
+# Столбцы таблицы спецификации.
+SPEC: dict[str, dict] = {
+    "ru": _row(",", _CYRILLIC, "{size}/с", f"≈{N}{{n}}{N}Мбит/с"),
+    "uk": _row(",", _CYRILLIC, "{size}/с", f"≈{N}{{n}}{N}Мбіт/с"),
+    "en": _row(".", _LATIN),
+    **{code: _row(",", _LATIN) for code in ("es", "pt", "de", "tr", "uz")},
+    "fr": _row(",", _FRENCH),
+    **{code: _row(".", _LATIN) for code in ("zh", "ja")},
+}
+
+# Знак процента — где выбран (спецификация: «63 %», в турецком «%63»).
+_PCT = f"{{n}}{N}%"
+PERCENT: dict[str, str] = {"ru": _PCT, "uk": _PCT, "en": _PCT, "fr": _PCT, "de": _PCT,
+                           "ja": _PCT, "tr": "%{n}"}
+
+# Время до конца — где его вид уже выбран; остальные языки выбирают короткие единицы сами
+# (задача 6), тест проверяет только устройство шаблонов.
+ETA: dict[str, dict[str, str]] = {
+    "ru": {"s": f"{{s}}{N}с", "ms": f"{{m}}{N}мин {{s:02d}}{N}с",
+           "hms": f"{{h}}{N}ч {{m:02d}}{N}мин {{s:02d}}{N}с", "dh": f"{{d}}{N}дн {{h}}{N}ч"},
+    "en": {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
+           "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}d {{h}}{N}h"},
+}
+
+
+def expected(code: str) -> dict:
+    """Части `NUMBERS` языка, которые уже решены: столбцы таблицы, а также проценты и время,
+    если они выбраны."""
+    out = dict(SPEC[code])
+    if code in PERCENT:
+        out["percent"] = PERCENT[code]
+    if code in ETA:
+        out["eta"] = ETA[code]
+    return out
+
+
+def stub_numbers(code: str) -> dict:
+    """Полный `NUMBERS` для тестового словаря: решённое — из таблицы, нерешённое — английское
+    (заглушка, пока нет настоящего словаря)."""
+    return {"percent": _PCT, "eta": ETA["en"], **expected(code)}

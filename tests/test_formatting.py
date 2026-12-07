@@ -14,6 +14,8 @@ from torrentclient.ui.formatting import (
     format_speed,
 )
 
+import numbers_table  # общая таблица «Числа» (tests/numbers_table.py)
+
 N = " "
 
 
@@ -67,31 +69,19 @@ def test_format_rate_shows_zero():
     assert format_rate(4_194_304) == f"4,0{N}МБ/с"
 
 
-def _stub(decimal, units, speed, bits, percent, eta, of="{done} of {total}"):
-    """Тестовый словарь языка: только `NUMBERS` и «из» (настоящие словари — задачи 4 и 6)."""
+def _stub(code, of="{done} of {total}"):
+    """Тестовый словарь языка: только `NUMBERS` (из общей таблицы «Числа», `numbers_table`) и
+    «из». Так числа проверяются независимо от текстов настоящих словарей."""
     mod = types.ModuleType("stub")
     mod.TEXTS = {"size.of": of}
     mod.PLURALS = {}
     mod.FORBIDDEN = ()
     mod.plural_index = lambda n: 0
-    mod.NUMBERS = {"decimal": decimal, "units": units, "speed": speed, "bits": bits,
-                   "percent": percent, "eta": eta}
+    mod.NUMBERS = numbers_table.stub_numbers(code)
     return mod
 
 
-_EN_ETA = {"s": f"{{s}}{N}s", "ms": f"{{m}}{N}min {{s:02d}}{N}s",
-           "hms": f"{{h}}{N}h {{m:02d}}{N}min {{s:02d}}{N}s", "dh": f"{{d}}{N}d {{h}}{N}h"}
-_EN_UNITS = ("B", "KB", "MB", "GB", "TB", "PB")
-_STUBS = {
-    "en": _stub(".", _EN_UNITS, "{size}/s", f"≈{N}{{n}}{N}Mbit/s", f"{{n}}{N}%", _EN_ETA),
-    "fr": _stub(",", ("o", "Ko", "Mo", "Go", "To", "Po"), "{size}/s", f"≈{N}{{n}}{N}Mbit/s",
-                f"{{n}}{N}%", _EN_ETA),
-    "de": _stub(",", _EN_UNITS, "{size}/s", f"≈{N}{{n}}{N}Mbit/s", f"{{n}}{N}%", _EN_ETA),
-    "tr": _stub(",", _EN_UNITS, "{size}/s", f"≈{N}{{n}}{N}Mbit/s", "%{n}", _EN_ETA),
-    "uk": _stub(",", ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ"), "{size}/с", f"≈{N}{{n}}{N}Мбіт/с",
-                f"{{n}}{N}%", _EN_ETA),
-    "ja": _stub(".", _EN_UNITS, "{size}/s", f"≈{N}{{n}}{N}Mbit/s", f"{{n}}{N}%", _EN_ETA),
-}
+_STUBS = {code: _stub(code) for code in ("en", "fr", "de", "tr", "uk", "ja")}
 
 
 @pytest.fixture

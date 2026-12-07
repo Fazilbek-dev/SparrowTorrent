@@ -47,8 +47,9 @@ def test_missing_key_falls_back_to_russian(monkeypatch):
     assert i18n.t("app.title") == APP_NAME
 
 
-def test_missing_language_module_falls_back_to_russian():
-    """Словаря языка ещё нет (переводы — в задачах 4 и 6): тексты и числа — русские."""
+def test_missing_language_module_falls_back():
+    """Словаря языка ещё нет (переводы — задача 6): тексты и числа — английские (потом
+    русские)."""
     for code in i18n.LANGUAGES:
         i18n.set_language(code)
         assert i18n.t("app.title") == APP_NAME
@@ -86,7 +87,7 @@ def test_empty_entry_falls_back(monkeypatch):
     i18n.set_language("de")
     assert i18n.t("app.title") == APP_NAME
     assert i18n.raw("test.k") == "русский"
-    assert i18n.tp("people.count", 2) == "Подключено 2 человека"
+    assert i18n.tp("people.count", 2) == "Connected to 2 people"  # английский есть
 
 
 def test_numbers_and_forbidden_are_read_only():
