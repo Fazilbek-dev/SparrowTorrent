@@ -112,15 +112,15 @@ def changelog_path(root: Path, code: str) -> Path:
 
 
 def release_notes(root: Path, version: str) -> tuple[dict[str, str], list[str]]:
-    """Раздел версии на каждом языке и коды языков, где его нет (нет файла, раздела или
-    раздел пуст)."""
+    """Раздел версии на каждом языке и коды языков, где его нет (нет файла, раздела, раздел
+    пуст или файл не в UTF-8)."""
     notes: dict[str, str] = {}
     missing: list[str] = []
     for code in LANGUAGES:
         try:
             section = changelog_section(
                 changelog_path(root, code).read_text(encoding="utf-8"), version)
-        except (OSError, KeyError):
+        except (OSError, KeyError, UnicodeDecodeError):
             section = ""
         if section:
             notes[code] = section
@@ -148,7 +148,8 @@ def _cmd_notes(args) -> int:
     if missing:
         files = ", ".join(str(changelog_path(args.root, code)) for code in missing)
         print(f"Нет раздела «## {args.version}» в журнале изменений на языках: "
-              f"{', '.join(missing)} ({files}). Допишите разделы. Файлы не записаны.",
+              f"{', '.join(missing)} ({files}). Допишите разделы (файлы — в UTF-8). "
+              "Файлы не записаны.",
               file=sys.stderr)
         return 1
     if args.check:

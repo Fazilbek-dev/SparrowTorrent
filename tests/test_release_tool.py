@@ -123,6 +123,16 @@ def test_release_refuses_empty_section(tmp_path, capsys):
     assert "fr" in capsys.readouterr().err
 
 
+def test_release_refuses_non_utf8_translation(tmp_path, capsys):
+    _changelogs(tmp_path)
+    (tmp_path / "docs" / "changelog" / "CHANGELOG.de.md").write_bytes(
+        "## 0.4.0\n\n- Größe\n".encode("cp1252"))
+    assert _notes(tmp_path, tmp_path / "dist") == 1
+    err = capsys.readouterr().err
+    assert "de" in err and "CHANGELOG.de.md" in err
+    assert not (tmp_path / "dist").exists()
+
+
 def test_release_notes_check_only_writes_nothing(tmp_path, capsys):
     from tools.release import main
 

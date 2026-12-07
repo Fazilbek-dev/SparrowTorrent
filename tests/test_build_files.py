@@ -64,6 +64,11 @@ def test_release_switch_and_commands_in_build_script():
     assert "--notes-file dist\\release-body.md" in create
     notes = "tools.release notes --version $version --root . --out-dir dist"
     assert notes in text and text.index(notes) < text.index("gh release create")
+    # Лишний файл языка из прошлой сборки не уходит в выпуск: число файлов = число языков.
+    count = "$notesCount = @(Resolve-Path 'dist\\release-notes.*.md').Count"
+    guard = "if ($notesCount -ne \"$codes\".Trim().Split(' ').Count) { throw "
+    assert count in text and guard in text
+    assert text.index(notes) < text.index(count) < text.index(guard) < text.index("gh release create")
 
 
 def test_release_refuses_without_changelog_in_every_language():

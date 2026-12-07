@@ -136,9 +136,19 @@ def test_notes_fall_back_to_english_then_russian():
                                    f"{tag}/release-notes.md"]
 
 
-def test_notes_network_error_tries_next_file():
+def test_notes_network_error_stops_the_chain():
+    """Описание — только для показа: при сбое сети окно обновления не ждёт ещё двух попыток."""
+    tag = f"{BASE}/v0.3.1"
     http = make_http("0.3.1", notes="Русский".encode(), notes_by_language={
-        "uz": NetworkError("обрыв"), "en": IntegrityError("большой")})
+        "uz": NetworkError("обрыв"), "en": b"English"})
+    assert check_for_update("0.3.0", http=http, public_key=PUB, language="uz").notes == ""
+    notes = [u for u in http.requested if "release-notes" in u]
+    assert notes == [f"{tag}/release-notes.uz.md"]
+
+
+def test_notes_too_large_tries_next_file():
+    http = make_http("0.3.1", notes="Русский".encode(), notes_by_language={
+        "uz": IntegrityError("большой"), "en": IntegrityError("большой")})
     assert check_for_update("0.3.0", http=http, public_key=PUB, language="uz").notes == "Русский"
 
 

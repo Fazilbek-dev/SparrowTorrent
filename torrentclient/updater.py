@@ -168,13 +168,16 @@ def _notes_names(language: str) -> list[str]:
 
 
 def _notes(http: Http, version: str, language: str) -> str:
-    """Список изменений — только для показа. Файла нет или сбой сети — берётся следующий;
-    не вышло ни с одним — пустой текст."""
+    """Список изменений — только для показа. Файла нет (или он слишком большой) — берётся
+    следующий; не вышло ни с одним — пустой текст. Сбой сети — сразу пустой текст: ради
+    описания окно обновления не ждёт новых попыток."""
     for name in _notes_names(language):
         try:
             raw = http.get(_release_file_url(version, name), max_bytes=_NOTES_MAX)
-        except (FileNotFoundError, NetworkError, IntegrityError):
+        except (FileNotFoundError, IntegrityError):
             continue
+        except NetworkError:
+            return ""
         return raw.decode("utf-8", errors="replace")
     return ""
 
