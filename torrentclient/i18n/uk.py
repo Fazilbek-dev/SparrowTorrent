@@ -1,0 +1,356 @@
+"""Украинский словарь.
+
+Устройство — как в `ru.py`. Переведён смысл русских текстов простыми словами, без жаргона на
+главном экране: «Роздається іншим», а не «Сідується». Термины: торент, magnet-посилання,
+роздача, черга, пріоритет, учасники, Пауза/Продовжити, Видалити, Кошик, Параметри (как
+в украинской Windows), Огляд…, Скасувати, Зберегти, область сповіщень (трей). Кавычки «…»,
+апостроф — ’.
+"""
+from __future__ import annotations
+
+from torrentclient import APP_NAME
+from torrentclient.i18n.plurals import slavic
+
+NBSP = " "
+
+NAME = "Українська"
+
+TEXTS: dict[str, str] = {
+    "app.title": APP_NAME,
+    # Сообщения до создания окна (`__main__`, `single_instance`).
+    "app.not_responding": ("{app} уже запущено, але програма поки не відповідає — можливо, вона "
+                           "ще завантажується. Зачекайте трохи й спробуйте знову."),
+    "app.crash": "Сталася непередбачена помилка:\n{error}\n\nПодробиці записано в журнал.",
+    "app.mutex_failed": "Не вдалося створити м’ютекс (код {code})",
+    "app.pipe_failed": "Не вдалося відкрити канал: {error}",
+    "app.about": "{app} {version}\n\nВихідний код: {url}",
+
+    # Общие кнопки.
+    "button.cancel": "Скасувати",
+    "button.browse": "Огляд…",
+
+    # Состояния торрента (метка на карточке).
+    "state.metadata": "Відомості",
+    "state.checking": "Перевірка",
+    "state.downloading": "Завантажується",
+    "state.seeding": "Готово",
+    "state.paused": "На паузі",
+    "state.queued": "У черзі",
+    "state.error": "Помилка",
+
+    # Строка состояния карточки (`wording.status_line`).
+    "status.metadata": "Отримуємо відомості про торент…",
+    "status.checking": "Перевіряємо завантажені файли…",
+    "status.searching": "Шукаємо, у кого завантажити…",
+    "status.stalled": "Чекаємо на учасників…",
+    "status.downloading": "Завантажується",
+    "status.seeding": "Роздається іншим",
+    "status.paused": "Зупинено вручну",
+    # Готовый торрент ждёт в очереди, пока освободится место для раздачи.
+    "status.queued_done": "Роздача почнеться, коли звільниться місце",
+    "status.queued_after": "Продовжить після «{name}»",
+    "status.queued": "Почнеться, коли завершаться інші",
+    "size.of": "{done} з {total}",
+    "status.remaining": "Залишилося {eta}",
+
+    # Ошибка торрента.
+    "error.no_access": "Немає доступу до папки {path}",
+    "error.not_found": "Папку не знайдено: {path}",
+    "error.disk_full": "На диску закінчилося місце",
+    "error.other": "Помилка: {error}",
+
+    # Строка размера карточки.
+    "size.unknown": "Розмір поки невідомий",
+    "size.done": "Готово · {size}",
+
+    # Торрент потерял папку.
+    "relocate.note": ("Завантажене в старій папці недоступне. Виберіть нову папку: якщо ви "
+                      "перенесли туди файли, їх буде знайдено, інакше завантаження почнеться "
+                      "заново."),
+    "relocate.button": "Вибрати іншу папку",
+    "relocate.choose": "Вибрати папку…",
+
+    # Кнопки на карточке торрента.
+    "action.pause": "Пауза",
+    "action.resume": "Продовжити",
+    "action.folder": "Відкрити папку",
+    "action.more": "Ще",
+
+    # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
+    "menu.move_top": "Завантажувати першим",
+    "menu.priority": "Пріоритет",
+    "menu.copy_magnet": "Копіювати magnet-посилання",
+    "menu.recheck": "Перевірити файли",
+    "menu.remove": "Видалити…",
+    "menu.open_folder_failed": "Не вдалося відкрити папку {path}: {error}",
+
+    # Приоритет торрента и файла.
+    "priority.high": "Високий",
+    "priority.normal": "Звичайний",
+    "priority.low": "Низький",
+    "priority.skip": "Не завантажувати",
+    # Приоритет папки, у файлов которой приоритеты разные.
+    "priority.mixed": "Різний",
+    "priority.hint.high": "Високий — почне завантажуватися одразу, решта зачекають",
+    "priority.hint.normal": "Звичайний — у порядку черги",
+    "priority.hint.low": "Низький — почне, коли звільниться місце",
+
+    # Фильтры слева (ключи — как в `torrent_list.FILTERS`).
+    "filter.all": "Усі",
+    "filter.downloading": "Завантажуються",
+    "filter.seeding": "Роздаються",
+    "filter.paused": "На паузі",
+    "filter.queued": "У черзі",
+    "filter.error": "З помилкою",
+    "sidebar.title": "Торенти",
+    "sidebar.speed_now": "Швидкість зараз",
+    "sidebar.speed_in": "вхід",
+    "sidebar.speed_out": "вихід",
+
+    # Главное окно: меню, панель действий, поиск, порядок карточек.
+    "main.add_file": "Додати торент…",
+    "main.add_magnet": "Додати magnet-посилання…",
+    "main.settings": "Параметри…",
+    "main.check_updates": "Перевірити оновлення…",
+    "main.about": "Про програму",
+    "main.exit": "Вихід",
+    "main.add_button": "Додати торент",
+    "main.magnet_button": "Magnet-посилання",
+    "main.remove_button": "Видалити",
+    "main.search": "Пошук за назвою",
+    "main.menu": "Параметри та меню",
+    "main.sort": "Сортування:",
+    "main.settings_save_failed": "Не вдалося зберегти параметри на диск.",
+    "main.open_failed": "Не вдалося відкрити торент: {error}",
+    "main.already_added": "Цей торент уже є в списку",
+    "main.file_filter": "Торент-файли (*.torrent)",
+    # Окно «Добавить magnet-ссылку».
+    "magnet.title": "Додати magnet-посилання",
+    "magnet.label": "Magnet-посилання:",
+
+    # Порядок карточек (ключи — как в `Settings.sort_mode`).
+    "sort.newest": "Спочатку нові",
+    "sort.name": "За назвою",
+    "sort.size": "За розміром",
+    "sort.progress": "За готовністю",
+    "sort.priority": "За пріоритетом",
+
+    # Пустой список.
+    "empty.title": "Тут з’являться ваші завантаження",
+    "empty.hint": "або перетягніть .torrent-файл у вікно",
+    "empty.nothing_found": "Нічого не знайдено",
+
+    # Строка состояния: связь с сетью, лимиты, место на диске.
+    "connection.connecting": "Підключаємося…",
+    "connection.online": "Підключено до мережі",
+    "connection.no_incoming": "Немає вхідних підключень — завантаження може бути повільнішим",
+    "connection.offline": "Немає мережі",
+    "connection.no_incoming_tip": ("Швидкість може бути нижчою. Увімкніть UPnP на роутері або "
+                                   "перенаправте порт {port} вручну."),
+    "connection.offline_tip": ("Не вдається зв’язатися ні з ким. Перевірте підключення до "
+                               "інтернету."),
+    "limit.tip": "Натисніть, щоб змінити ліміт",
+    "limit.none": "Без обмеження",
+    "limit.current": "(ліміт {speed})",
+    # «Вільно на D: 412 ГБ»; без буквы диска — «Вільно на диску: 412 ГБ».
+    "space.free_drive": "Вільно на {drive} {size}",
+    "space.free_place": "Вільно на {place}: {size}",
+    "space.disk": "диску",
+    "space.enough": "{free} — вистачить",
+    "space.short": "Не вистачить місця: потрібно ще {size}",
+
+    # Панель выбранного торрента (под списком): строки, кроме «опытных» ниже, — как на
+    # главном экране, без жаргона.
+    "details.files": "Файли",
+    "details.details": "Докладніше",
+    "details.column.name": "Ім’я",
+    "details.column.size": "Розмір",
+    "details.column.done": "Готово",
+    "details.column.priority": "Пріоритет",
+    "details.location": "Розташування",
+    "details.advanced": "Для досвідчених",
+    "details.copy": "Копіювати",
+    "details.peers": "Учасники",
+    "details.column.address": "Адреса",
+    "details.column.state": "Стан",
+    "details.column.client": "Програма",
+    "details.column.have": "Є в них",
+    "details.added": "Додано: {date}",
+    "details.added_unknown": "Додано: —",
+    "details.ratio": "Віддано: {ratio} від завантаженого",
+    # «Для опытных»: здесь можно назвать трекеры и хеш (как в `ru.py`); на главный экран эти
+    # строки не попадают.
+    "details.ratio_hint": "Важливо лише на закритих трекерах",
+    "details.advanced_hint": "хеш, трекери, учасники",
+    "details.hash": "Хеш",
+    "details.trackers": "Трекери",
+
+    # Состояние трекера в таблице «Трекеры».
+    "tracker.updating": "Оновлюється",
+    "tracker.working": "Працює",
+    "tracker.error": "Помилка: {error}",
+    "tracker.error_code": "код {code}",
+    "tracker.not_contacted": "Ще не опитувався",
+
+    # Окно «Добавить торрент».
+    "add.title": "Додати торент",
+    "add.magnet_title": "Magnet-посилання",  # вместо названия, если в ссылке его нет
+    "add.save_to": "Зберегти в",
+    "add.subfolder": "Скласти в окрему папку",
+    "add.subfolder_named": "Скласти в окрему папку «{name}»",
+    "add.subfolder_hint": "Якщо вимкнути, файли опиняться просто у вибраній папці",
+    "add.select_all": "Вибрати всі",
+    "add.clear_all": "Зняти всі",
+    "add.start": "Почати одразу",
+    "add.first": "Завантажувати першим",
+    "add.button": "Додати",
+    "add.no_files_yet": "Список файлів з’явиться, коли програма отримає відомості про торент",
+    "add.selected": "Вибрано {selected} з {total}",
+
+    # Окно «Настройки».
+    "settings.title": "Параметри",
+    "settings.section.general": "Основні",
+    "settings.section.speed": "Швидкість",
+    "settings.section.appearance": "Вигляд",
+    "settings.section.expert": "Для досвідчених",
+    "settings.save": "Зберегти",
+    # «Основные».
+    "settings.dir": "Папка для завантажень",
+    "settings.subfolder": "Складати кожен торент в окрему папку",
+    "settings.subfolder_hint": "Можна змінити для кожного торента під час додавання",
+    "settings.tray": "Хрестик згортає в область сповіщень",
+    "settings.tray_hint": "Завантаження триватимуть; вийти можна з меню значка біля годинника",
+    "settings.assoc": "Відкривати .torrent і magnet цією програмою",
+    "settings.updates": "Перевіряти оновлення автоматично",
+    "settings.updates_hint": "Раз на день; оновлення встановлюється лише з вашої згоди",
+    # «Скорость».
+    "settings.limits": "Обмеження швидкості",
+    "settings.limit_down": "Обмежити завантаження до",
+    "settings.limit_up": "Обмежити віддачу до",
+    "settings.no_limit": "без обмеження",
+    "settings.queue": "Скільки торентів працює одночасно",
+    "settings.max_down": "Одночасно завантажувати",
+    "settings.max_seed": "Одночасно роздавати",
+    "settings.max_total": "Усього активних",
+    "settings.queue_hint": "Решта чекають «У черзі» й почнуть самі, коли звільниться місце",
+    # «Внешний вид».
+    "settings.language": "Мова",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "Як у Windows ({name})",
+    "theme.dark": "Темна",
+    "theme.light": "Світла",
+    "theme.system": "Як у Windows",
+    "settings.accent": "Колір акценту",
+    "accent.teal": "Бірюзовий",
+    "accent.blue": "Синій",
+    "accent.purple": "Фіолетовий",
+    "accent.orange": "Помаранчевий",
+    "accent.pink": "Рожевий",
+    "settings.text_size": "Розмір тексту",
+    "text_size.normal": "Звичайний",
+    "text_size.large": "Великий",
+    "settings.appearance_hint": "Зміни видно одразу; «Скасувати» поверне попередній вигляд",
+    # «Для опытных». Раздел по спецификации называет DHT и трекер (пояснение в одну строку).
+    "settings.port": "Порт",
+    "settings.port_placeholder": "вибереться автоматично",
+    "settings.port_hint": "0 — вибрати автоматично",
+    "settings.port_error": "Порт: 0 або число від {low} до {high}",
+    "settings.encryption": "Шифрування",
+    "encryption.prefer": "Віддавати перевагу",
+    "encryption.require": "Вимагати",
+    "settings.encryption_hint": "«Вимагати» — лише із шифруванням, але учасників менше",
+    "settings.dht": "DHT",
+    "settings.dht_hint": "Пошук учасників без трекера",
+    "settings.lsd": "LSD",
+    "settings.lsd_hint": "Пошук учасників у домашній мережі",
+    "settings.upnp": "UPnP і NAT-PMP",
+    "settings.upnp_hint": "Автоматично відкрити порт на роутері",
+    # Сообщения кнопки ассоциаций.
+    "assoc.done": ("Готово. Якщо .torrent-файли відкриваються іншою програмою, Windows "
+                   "попросить вибрати застосунок — виберіть «{app}»."),
+    "assoc.already": ("Готово. Файли .torrent відкриваються програмою «{app}». Під час першого "
+                      "клацання magnet-посилання браузер запитає дозвіл — це нормально."),
+    "assoc.failed": "Не вдалося зареєструвати програму: {error}",
+    "assoc.settings_failed": "Не вдалося відкрити параметри Windows: {error}",
+    # Тип файла .torrent в Проводнике.
+    "assoc.file_type": "Торент-файл ({app})",
+
+    # Удаление торрентов.
+    "remove.checkbox": "Видалити завантажені файли (у Кошик)",
+    "remove.no_bin": "На цьому диску немає Кошика, файли буде видалено назавжди. Видалити?",
+    "remove.button": "Видалити",
+    # Кнопка второго вопроса (диск без Корзины): удаление безвозвратное.
+    "remove.delete_permanently": "Видалити назавжди",
+    "remove.more": "… і ще {n}",
+    "remove.recycle_failed": "Не вдалося перемістити в Кошик",
+    "remove.delete_failed": "Не вдалося видалити",
+    "remove.shared": "Ці файли потрібні іншим торентам зі списку, тому їх залишено на місці:",
+    "remove.left": "{failure} ({error}). Файли залишилися на місці:",
+    # Ошибки Корзины (`winshell`): их текст показывается в «{error}» выше.
+    "recycle.not_found": "Не знайдено шлях: {path}",
+    "recycle.no_bin": "Для {path} немає Кошика, видалення скасовано",
+    "recycle.busy": "Файли зайняті, не вдалося перемістити в Кошик (код {code})",
+    "recycle.failed_code": "Не вдалося перемістити в Кошик (код {code})",
+    "recycle.aborted": "Переміщення в Кошик перервано",
+    "recycle.failed_path": "Не вдалося перемістити в Кошик: {path}",
+
+    # Обновление программы.
+    "update.no_network": ("Не вдалося перевірити оновлення: немає зв’язку з GitHub. Спробуйте "
+                          "пізніше."),
+    "update.up_to_date": "У вас остання версія ({version}).",
+    "update.not_authentic": ("Оновлення не пройшло перевірку автентичності й не буде "
+                             "встановлене."),
+    "update.download_failed": "Не вдалося завантажити оновлення. Спробуйте пізніше.",
+    "update.launch_failed": "Не вдалося запустити інсталятор оновлення.",
+    "update.available": "Доступне оновлення",
+    "update.version": "Доступна версія {version} (у вас {current}).",
+    "update.now": "Оновити зараз",
+    "update.later": "Пізніше",
+    "update.downloading": "Завантаження оновлення…",
+
+    # Значок в трее.
+    "tray.open": "Відкрити",
+    "tray.pause_all": "Призупинити все",
+    "tray.resume_all": "Продовжити все",
+    "tray.finished": "Завантажено: {name}",
+    "tray.update": "{app} {version}. Натисніть, щоб оновити.",
+}
+
+PLURALS: dict[str, tuple[str, ...]] = {
+    # «Підключена 1 людина», «Підключені 2 людини», «Підключено 5 людей».
+    "people.count": ("Підключена {n} людина", "Підключені {n} людини", "Підключено {n} людей"),
+    # «5,7 ГБ (2 файли)».
+    "add.files_summary": ("{size} ({n} файл)", "{size} ({n} файли)", "{size} ({n} файлів)"),
+    # Вопрос перед удалением из списка.
+    "remove.confirm": ("Видалити {n} торент зі списку?", "Видалити {n} торенти зі списку?",
+                       "Видалити {n} торентів зі списку?"),
+    # Строка второго подтверждения: что будет удалено в папке.
+    "remove.files_of": ("{path} — {n} файл торента (решту в папці не буде змінено)",
+                        "{path} — {n} файли торента (решту в папці не буде змінено)",
+                        "{path} — {n} файлів торента (решту в папці не буде змінено)"),
+}
+
+
+# Три формы: 1, 21… / 2–4, 22–24… / остальные (и 11–14).
+plural_index = slavic
+
+
+NUMBERS = {
+    "decimal": ",",
+    "units": ("Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ"),
+    "speed": "{size}/с",
+    "bits": f"≈{NBSP}{{n}}{NBSP}Мбіт/с",
+    "percent": f"{{n}}{NBSP}%",
+    # Время до конца: «8 с», «10 хв 23 с», «2 год 41 хв 05 с», «3 дн 4 год».
+    "eta": {
+        "s": f"{{s}}{NBSP}с",
+        "ms": f"{{m}}{NBSP}хв {{s:02d}}{NBSP}с",
+        "hms": f"{{h}}{NBSP}год {{m:02d}}{NBSP}хв {{s:02d}}{NBSP}с",
+        "dh": f"{{d}}{NBSP}дн {{h}}{NBSP}год",
+    },
+}
+
+# Слова, которых не должно быть на главном экране (запрещено слово с любым окончанием):
+# сід, пір, DHT, хеш/геш, рейтинг, коефіцієнт и співвідношення (ratio), трекер.
+FORBIDDEN: tuple[str, ...] = ("сід", "пір", "dht", "хеш", "геш", "рейтинг", "коефіцієнт",
+                              "співвідношення", "трекер")

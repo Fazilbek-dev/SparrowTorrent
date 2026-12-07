@@ -31,6 +31,9 @@ from torrentclient.ui.torrent_list import VIEW_ROLE, TorrentListView
 from torrentclient.ui.wording import display_state, size_line, state_label, status_line
 
 CYRILLIC = re.compile(r"[Ѐ-ӿ]")
+# Буквы, которые есть в русском, но не в украинском: по ним видно русский текст, оставшийся
+# после перехода на украинский (кириллица там своя).
+RUSSIAN_ONLY = re.compile(r"[ыэъёЫЭЪЁ]")
 
 
 @pytest.fixture(autouse=True)
@@ -267,14 +270,27 @@ def test_switch_to_english_leaves_no_cyrillic(qtbot, window, engine, payload, tm
     assert QCoreApplication.translate("QPlatformTheme", "Cancel") == "Отмена"
 
 
-# Остальные языки латиницей и иероглифами, чей словарь уже есть (английский — выше, подробнее).
-_SWITCH_CODES = [c for c in i18n.LANGUAGES if c not in ("ru", "uk", "en")
+# Остальные языки, чей словарь уже есть (английский — выше, подробнее).
+_SWITCH_CODES = [c for c in i18n.LANGUAGES if c not in ("ru", "en")
                  and importlib.util.find_spec(f"{i18n.__name__}.{c}")]
 
 
+def _russian_left(code: str, texts: list[str]) -> list[str]:
+    """Надписи, оставшиеся от русского: для языков не кириллицей — любая кириллица, для
+    украинского — русские буквы (ы, э, ъ, ё) и русские тексты словаря, которых нет в
+    украинском."""
+    if code == "uk":
+        ru, uk = (importlib.import_module(f"{i18n.__name__}.{c}") for c in ("ru", "uk"))
+        russian = set(ru.TEXTS.values()) - set(uk.TEXTS.values())
+        return [s for s in texts
+                if RUSSIAN_ONLY.search(s.replace(APP_NAME, "")) or s in russian]
+    return _cyrillic(texts)
+
+
 @pytest.mark.parametrize("code", _SWITCH_CODES)
-def test_switch_to_language_leaves_no_cyrillic(code, qtbot, window, engine, payload, tmp_path):
+def test_switch_to_language_leaves_no_russian(code, qtbot, window, engine, payload, tmp_path):
     _prepare(qtbot, window, engine, payload, tmp_path)
+    assert _russian_left(code, _all_widget_texts(window))  # проверка видит русский текст
     window._apply_settings(replace(window._settings, language=code))
     assert i18n.current() == code
 
@@ -290,9 +306,9 @@ def test_switch_to_language_leaves_no_cyrillic(code, qtbot, window, engine, payl
                 and (shown("space.free_drive", text) or shown("space.free_place", text)))
 
     qtbot.waitUntil(free_space_done, timeout=5000)
-    assert not CYRILLIC.search(window.free_label.full_text())
+    assert _russian_left(code, [window.free_label.full_text()]) == []
     texts = _all_widget_texts(window)
-    assert _cyrillic(texts) == []
+    assert _russian_left(code, texts) == []
     for key in ("filter.all", "main.add_button", "details.files", "details.details",
                 "details.advanced", "tray.open", "limit.tip"):
         assert i18n.t(key) in texts, key
