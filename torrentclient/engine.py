@@ -25,7 +25,12 @@
   переименований не видит, настоящий путь — `handle.get_renamed_files().file_path(layout, i)`.
   Переименования хранятся в данных возобновления, поэтому при восстановлении правило не нужно.
 - `meta.json` (`Storage.load_meta`) читается один раз при запуске и записывается при каждом
-  изменении; для magnet-ссылки там лежит выбор `subfolder` и признак `subfolder_applied`.
+  изменении; для magnet-ссылки там лежит выбор `subfolder` и признак `subfolder_applied`,
+  для торрента с заданным приоритетом — `priority` (нет записи — «обычный»; при добавлении
+  обычный не записывается, чтобы данные 0.2.1 не менялись без надобности).
+- Приоритет торрента — это порядок очереди сессии: `queue_position_set` в 2.1.3 нет, поэтому
+  торренты по очереди отправляются в конец (`queue_position_bottom`) в нужном порядке. Скорость
+  приоритет не меняет. Раздаваемые торренты в очереди загрузок не стоят (`queue_position` −1).
 """
 
 from __future__ import annotations
@@ -34,7 +39,7 @@ import logging
 import os
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -63,6 +68,11 @@ _SAVE_FLAGS = lt.torrent_handle.save_info_dict | lt.torrent_handle.flush_disk_ca
 SAVE_INTERVAL = 60.0
 # Сколько при запуске ждать, пока восстановленные торренты проверят данные возобновления, секунды.
 RESTORE_WAIT = 5.0
+
+Priority = Literal["high", "normal", "low"]
+_PRIORITY_RANK: dict[str, int] = {"high": 0, "normal": 1, "low": 2}
+# Сколько секунд после повышения торрента ушедший в очередь считается потеснённым им.
+DISPLACE_WINDOW = 10.0
 
 State = Literal["metadata", "checking", "downloading", "seeding", "paused", "queued", "error"]
 ErrorKind = Literal["", "no_access", "not_found", "disk_full", "other"]
@@ -116,6 +126,9 @@ class TorrentView:
     save_path: str
     error: str
     error_kind: ErrorKind = ""
+    priority: Priority = "normal"
+    # Имя торрента, который потеснил этот в очередь («Продолжит после „…“»); иначе "".
+    waiting_for: str = ""
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -244,6 +257,11 @@ def _state(st) -> State:
     return "downloading"
 
 
+def _check_priority(priority: str) -> None:
+    if priority not in _PRIORITY_RANK:
+        raise ValueError(f"priority: недопустимый приоритет {priority!r}")
+
+
 def _tid(ih) -> str:
     return str(ih.v1) if ih.has_v1() else str(ih.v2)[:40]
 
@@ -257,7 +275,7 @@ def _candidate_tids(ih) -> list[str]:
     return out
 
 
-def _view(tid: str, st) -> TorrentView:
+def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "") -> TorrentView:
     rate = st.download_payload_rate
     remaining = st.total_wanted - st.total_wanted_done
     return TorrentView(
@@ -278,6 +296,8 @@ def _view(tid: str, st) -> TorrentView:
         save_path=st.save_path,
         error=st.errc.message() if st.errc.value() else "",
         error_kind=error_kind(st.errc.value(), st.errc.category().name()),
+        priority=priority,
+        waiting_for=waiting_for,
     )
 
 
@@ -436,6 +456,11 @@ class Engine:
         # Magnet-ссылки, чьи файлы переименовываются (отдельная папка выключена): номера файлов,
         # для которых ещё не пришёл ответ, и прежняя корневая папка на диске.
         self._renaming: dict[str, tuple[set[int], Path]] = {}
+        # Торренты, потеснённые в очередь повышением другого: {tid: имя потеснившего}.
+        self._waiting: dict[str, str] = {}
+        # Последнее изменение порядка очереди: {tid: первый обогнавший его торрент} и до какого
+        # момента (monotonic) уход качающегося торрента в очередь объясняется этим обгоном.
+        self._overtaken: tuple[dict[str, str], float] | None = None
         self._restore()
 
     def _session_params(self, s: Settings):
@@ -483,7 +508,7 @@ class Engine:
             if pending:
                 time.sleep(0.01)
         for tid in restored:
-            self._views[tid] = _view(tid, self._handles[tid].status())
+            self._views[tid] = self._make_view(tid, self._handles[tid].status())
             m = self._meta.get(tid)
             if (m is not None and "subfolder" in m and m.get("subfolder_applied")
                     and self._handles[tid].torrent_file() is None):
@@ -493,6 +518,8 @@ class Engine:
             # Сведения есть, а выбор не применён (закрылась сразу после их прихода): применяется
             # сейчас. Правило считается от исходных путей торрента, повтор ничего не портит.
             self._apply_subfolder(tid)
+        # Порядок очереди из данных возобновления не восстанавливается: он задаётся приоритетами.
+        self._reorder()
 
     def _ensure_port(self, s: Settings) -> None:
         """Порт вне 1024–65535 (0 — «ещё не выбран») заменяется случайным и сохраняется."""
@@ -509,7 +536,8 @@ class Engine:
     # --- добавление ---
 
     def add_torrent_file(self, path: str, save_path: str, start: bool = True,
-                         file_priorities: list[int] | None = None, subfolder: bool = True) -> str:
+                         file_priorities: list[int] | None = None, subfolder: bool = True,
+                         priority: Priority = "normal") -> str:
         data = Path(path).read_bytes()
         atp = lt.load_torrent_buffer(data)
         layout = atp.ti.layout()
@@ -518,19 +546,21 @@ class Engine:
         renames = _subfolder_renames(layout, subfolder)
         if renames:
             atp.renamed_files = renames
-        tid = self._add(atp, atp.ti.info_hashes(), save_path, start)
+        tid = self._add(atp, atp.ti.info_hashes(), save_path, start, priority)
         self._storage.save_torrent_file(tid, data)
         return tid
 
     def add_magnet(self, uri: str, save_path: str, start: bool = True,
-                   subfolder: bool = True) -> str:
+                   subfolder: bool = True, priority: Priority = "normal") -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
-        tid = self._add(atp, atp.info_hashes, save_path, start)
-        self._meta_update(tid, subfolder=subfolder, subfolder_applied=False)
-        return tid
+        return self._add(atp, atp.info_hashes, save_path, start, priority,
+                         {"subfolder": subfolder, "subfolder_applied": False})
 
-    def _add(self, atp, ih, save_path: str, start: bool) -> str:
+    def _add(self, atp, ih, save_path: str, start: bool, priority: Priority,
+             meta: dict | None = None) -> str:
+        """`meta` — что записать в meta.json вместе с приоритетом (обычный не записывается)."""
+        _check_priority(priority)
         existing = self._find(ih)
         if existing is not None:
             raise AlreadyAddedError(existing)
@@ -547,7 +577,14 @@ class Engine:
         # удалить файлы нового торрента из Storage и выдать TorrentRemoved.
         self._removing.discard(tid)
         self._handles[tid] = h
-        self._views[tid] = _view(tid, h.status())
+        values = dict(meta or {})
+        if priority != "normal":
+            values["priority"] = priority
+        if values:
+            self._meta_update(tid, **values)
+        # Новый торрент стоит в конце очереди; обычный или высокий встаёт перед низкими.
+        self._reorder()
+        self._views[tid] = self._make_view(tid, h.status())
         # Сразу, а не через SAVE_INTERVAL: magnet-ссылку без метаданных иначе нечем восстановить.
         self._save(tid)
         return tid
@@ -590,7 +627,8 @@ class Engine:
                 for st in a.status:
                     tid = self._lookup(st.info_hashes)
                     if tid is not None:
-                        self._views[tid] = _view(tid, st)
+                        self._track_waiting(tid, _state(st))
+                        self._views[tid] = self._make_view(tid, st)
             elif isinstance(a, lt.torrent_removed_alert):
                 tid = next((t for t in _candidate_tids(a.info_hashes) if t in self._removing), None)
                 if tid is not None:
@@ -691,6 +729,94 @@ class Engine:
             del self._renaming[tid]
             _remove_empty_dirs(root)
 
+    # --- приоритет торрента и очередь ---
+
+    def _priority(self, tid: str) -> Priority:
+        p = self._meta.get(tid, {}).get("priority")
+        return p if p in _PRIORITY_RANK else "normal"
+
+    def _make_view(self, tid: str, st) -> TorrentView:
+        return _view(tid, st, self._priority(tid), self._waiting.get(tid, ""))
+
+    def _set_waiting(self, tid: str, name: str) -> None:
+        """Запоминает (или с "" сбрасывает) имя потеснившего торрента и обновляет вид сразу."""
+        if name:
+            self._waiting[tid] = name
+        elif self._waiting.pop(tid, None) is None:
+            return
+        view = self._views.get(tid)
+        if view is not None:
+            self._views[tid] = replace(view, waiting_for=name)
+
+    def set_priority(self, tids: list[str], priority: Priority) -> None:
+        """Приоритет торрентов. «Высокий» занимает место в очереди сразу (libtorrent сам ставит
+        в очередь последний из качающихся); торренты на паузе только меняют место в очереди."""
+        _check_priority(priority)
+        self._set_priority(tids, priority)
+        self._reorder()
+
+    def move_to_top(self, tids: list[str]) -> None:
+        """«Скачивать первым»: высокий приоритет и первое место в очереди (в порядке `tids`)."""
+        tids = [t for t in tids if t in self._handles]
+        self._set_priority(tids, "high")
+        self._reorder(first=tids)
+
+    def _set_priority(self, tids: list[str], priority: Priority) -> None:
+        for tid in tids:
+            if tid not in self._handles:
+                continue
+            self._meta_update(tid, priority=priority)
+            view = self._views.get(tid)
+            if view is not None:
+                self._views[tid] = replace(view, priority=priority)
+
+    def _reorder(self, first: list[str] | None = None) -> None:
+        """Выстраивает очередь: приоритет (высокий, обычный, низкий), затем `first` в своём
+        порядке, затем прежняя позиция. Если порядок изменился, запоминает, кого какой торрент
+        обогнал (см. _track_waiting)."""
+        rank_first = {tid: i for i, tid in enumerate(first or [])}
+        queue = []
+        for tid, h in self._handles.items():
+            pos = h.queue_position()
+            if pos >= 0:
+                queue.append((pos, tid, h))
+        old = [tid for _, tid, _ in sorted(queue, key=lambda q: q[0])]
+        queue.sort(key=lambda q: (_PRIORITY_RANK[self._priority(q[1])],
+                                  rank_first.get(q[1], len(rank_first)), q[0]))
+        new = [tid for _, tid, _ in queue]
+        if new == old:
+            return
+        for _, _, h in queue:
+            h.queue_position_bottom()
+        # Обогнавший — тот, кто был позади, а стал впереди; на паузе места не займёт и не в счёт.
+        # Из нескольких — первый в новом порядке: он и занимает место.
+        before = {tid: i for i, tid in enumerate(old)}
+        overtaken = {}
+        ahead: list[str] = []  # пройденные в новом порядке, кроме торрентов на паузе
+        for tid in new:
+            by = next((m for m in ahead if before[m] > before[tid]), None)
+            if by is not None:
+                overtaken[tid] = by
+            if int(self._handles[tid].flags()) & _AUTO_MANAGED:
+                ahead.append(tid)
+        self._overtaken = (overtaken, time.monotonic() + DISPLACE_WINDOW) if overtaken else None
+
+    def _track_waiting(self, tid: str, state: State) -> None:
+        """По смене состояния из poll(): «Скачивается» → «В очереди» вскоре после того, как
+        торрент обогнали в очереди, запоминает имя обогнавшего; любое состояние, кроме очереди,
+        имя сбрасывает. Торрент, добавленный после перестановки, ею не объясняется."""
+        if state != "queued":
+            self._set_waiting(tid, "")
+            return
+        old = self._views.get(tid)
+        if (old is None or old.state != "downloading" or self._overtaken is None
+                or time.monotonic() > self._overtaken[1]):
+            return
+        by = self._overtaken[0].get(tid)
+        if by is not None and by in self._handles:
+            view = self._views.get(by)
+            self._set_waiting(tid, view.name if view is not None else by)
+
     # --- данные возобновления ---
 
     def save_dirty(self) -> None:
@@ -731,6 +857,7 @@ class Engine:
         return self._lookup(handle.info_hashes())
 
     def _forget(self, tid: str) -> None:
+        self._waiting.pop(tid, None)
         self._handles.pop(tid, None)
         self._views.pop(tid, None)
         self._downloading.discard(tid)
@@ -750,6 +877,8 @@ class Engine:
         for h in self._each(tids):
             h.unset_flags(lt.torrent_flags.auto_managed)
             h.pause()
+        for tid in tids:
+            self._set_waiting(tid, "")
 
     def resume(self, tids: list[str]) -> None:
         for tid in tids:
