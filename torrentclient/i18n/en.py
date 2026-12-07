@@ -232,6 +232,9 @@ TEXTS: dict[str, str] = {
     "settings.queue_hint": ("The rest wait as “Queued” and start by themselves when another "
                             "one finishes"),
     # «Внешний вид».
+    "settings.language": "Language",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "Same as Windows ({name})",
     "theme.dark": "Dark",
     "theme.light": "Light",
     "theme.system": "Same as Windows",

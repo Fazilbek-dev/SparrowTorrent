@@ -6,6 +6,11 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, get_args, get_origin, get_type_hints
 
+from torrentclient.i18n import LANGUAGES
+
+# Язык, если в settings.json его нет: такой файл записала 0.3.x, у которой был только русский.
+LANGUAGE_BEFORE_0_4 = "ru"
+
 
 @dataclass
 class Settings:
@@ -32,10 +37,13 @@ class Settings:
     sort_mode: Literal["newest", "name", "size", "progress", "priority"] = "newest"
     # Положение, размер, монитор и «развёрнуто» главного окна: base64 от saveGeometry().
     window_geometry: str = ""
+    # Язык интерфейса: «system» (как в Windows) или код из `i18n.LANGUAGES`.
+    language: str = "system"
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:
-        """Неизвестные ключи игнорируются, значения неверного типа заменяются умолчанием."""
+        """Неизвестные ключи игнорируются, значения неверного типа заменяются умолчанием.
+        Нет языка — файл от 0.3.x: язык остаётся русским."""
         defaults = cls()
         values: dict[str, Any] = {}
         hints = get_type_hints(cls)
@@ -47,6 +55,8 @@ class Settings:
             choices = get_args(hints[f.name]) if get_origin(hints[f.name]) is Literal else ()
             if choices:
                 ok = isinstance(value, str) and value in choices
+            elif f.name == "language":
+                ok = value == "system" or value in LANGUAGES
             elif isinstance(default, bool):
                 ok = isinstance(value, bool)
             elif isinstance(default, int):
@@ -55,6 +65,8 @@ class Settings:
                 ok = isinstance(value, str)
             if ok:
                 values[f.name] = value
+        if "language" not in d:
+            values["language"] = LANGUAGE_BEFORE_0_4
         return cls(**values)
 
     def to_dict(self) -> dict:

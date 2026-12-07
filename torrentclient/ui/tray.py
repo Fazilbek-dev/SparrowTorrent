@@ -30,12 +30,13 @@ class Tray(QObject):
         self.available = QSystemTrayIcon.isSystemTrayAvailable()
         self.icon = QSystemTrayIcon(app_icon(), self)
         self.menu = QMenu(window)
-        self.open_action = self.menu.addAction(t("tray.open"))
+        self.open_action = self.menu.addAction("")
         self.menu.addSeparator()
-        self.pause_action = self.menu.addAction(t("tray.pause_all"))
-        self.resume_action = self.menu.addAction(t("tray.resume_all"))
+        self.pause_action = self.menu.addAction("")
+        self.resume_action = self.menu.addAction("")
         self.menu.addSeparator()
-        self.exit_action: QAction = self.menu.addAction(t("main.exit"))
+        self.exit_action: QAction = self.menu.addAction("")
+        self.retranslate()
         self.open_action.triggered.connect(window.bring_to_front)
         self.pause_action.triggered.connect(lambda: self._engine.pause_all())
         self.resume_action.triggered.connect(lambda: self._engine.resume_all())
@@ -49,6 +50,15 @@ class Tray(QObject):
         self.icon.setToolTip(APP_NAME)
         if self.available:
             self.icon.show()
+
+    def retranslate(self) -> None:
+        """Пункты меню на текущем языке; подсказку со скоростями окно обновляет каждую секунду
+        (`update_tooltip`)."""
+        for action, key in ((self.open_action, "tray.open"),
+                            (self.pause_action, "tray.pause_all"),
+                            (self.resume_action, "tray.resume_all"),
+                            (self.exit_action, "main.exit")):
+            action.setText(t(key))
 
     def _on_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.DoubleClick:

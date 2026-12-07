@@ -73,6 +73,12 @@ class IconTextButton(QPushButton):
         self.updateGeometry()
         self.update()
 
+    def setText(self, text: str) -> None:
+        """Новая подпись (например, после смены языка); у сжатой кнопки — и в подсказке."""
+        super().setText(text)
+        if self._compact and not self._tip:
+            self.setToolTip(text)
+
     def _shown_text(self) -> str:
         return "" if self._compact and not self.icon().isNull() else self.text()
 

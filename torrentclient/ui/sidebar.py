@@ -178,9 +178,10 @@ class FilterSidebar(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 13, 10, 13)
         layout.setSpacing(0)
-        layout.addWidget(self._caption(t("sidebar.title"), 9, 8))
+        self._title = self._caption(9, 8)
+        layout.addWidget(self._title)
         for key in FILTERS:
-            row = FilterRow(key, filter_label(key), FILTER_ICON[key])
+            row = FilterRow(key, "", FILTER_ICON[key])
             row.clicked.connect(lambda _=False, k=key: self._on_clicked(k))
             self._group.addButton(row)
             self._rows[key] = row
@@ -188,16 +189,28 @@ class FilterSidebar(QFrame):
         self._rows["all"].setChecked(True)
         layout.addWidget(self._speed_box())
         layout.addStretch(1)
+        self.retranslate()
 
         theme_manager().changed.connect(self._on_theme)
         self._update_width()
 
+    def retranslate(self) -> None:
+        """Надписи на текущем языке (при построении и при смене языка)."""
+        self._title.setText(t("sidebar.title"))
+        for key, row in self._rows.items():
+            row.setText(filter_label(key))
+            row.updateGeometry()
+        self._speed_title.setText(t("sidebar.speed_now"))
+        self._down_note.setText(t("sidebar.speed_in"))
+        self._up_note.setText(t("sidebar.speed_out"))
+        self.set_speeds(*self._speeds)
+
     # --- Построение ---
 
     @staticmethod
-    def _caption(text: str, side: int, bottom: int) -> QLabel:
+    def _caption(side: int, bottom: int) -> QLabel:
         """Подпись раздела: мелко, прописными, с разрядкой (`.side-title` макета)."""
-        label = QLabel(text)
+        label = QLabel()
         label.setProperty("role", "caption")
         font = label.font()
         font.setCapitalization(QFont.Capitalization.AllUppercase)
@@ -218,21 +231,23 @@ class FilterSidebar(QFrame):
         inner = QVBoxLayout()
         inner.setContentsMargins(5, 0, 5, 0)
         inner.setSpacing(0)
-        inner.addWidget(self._caption(t("sidebar.speed_now"), 0, 8))
-        self.down_label, self.down_bits = self._speed_row(inner, "link", t("sidebar.speed_in"))
+        self._speed_title = self._caption(0, 8)
+        inner.addWidget(self._speed_title)
+        self.down_label, self.down_bits, self._down_note = self._speed_row(inner, "link")
         inner.addSpacing(6)
-        self.up_label, self.up_bits = self._speed_row(inner, "good", t("sidebar.speed_out"))
+        self.up_label, self.up_bits, self._up_note = self._speed_row(inner, "good")
         outer.addLayout(inner)
-        self.set_speeds(0, 0)
+        self._speeds = (0, 0)
         return box
 
     @staticmethod
-    def _speed_row(layout: QVBoxLayout, role: str, side: str) -> tuple[QLabel, QLabel]:
+    def _speed_row(layout: QVBoxLayout, role: str) -> tuple[QLabel, QLabel, QLabel]:
+        """Строка скорости: (скорость, «≈ … Мбит/с» под ней, подпись «загрузка» / «отдача»)."""
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         speed = QLabel()
         speed.setProperty("role", role)
-        note = QLabel(side)
+        note = QLabel()
         note.setProperty("role", "hint")
         row.addWidget(speed)
         row.addStretch(1)
@@ -241,7 +256,7 @@ class FilterSidebar(QFrame):
         bits = QLabel()
         bits.setProperty("role", "hint")
         layout.addWidget(bits)
-        return speed, bits
+        return speed, bits, note
 
     # --- Фильтры ---
 
@@ -271,6 +286,7 @@ class FilterSidebar(QFrame):
     # --- Скорость ---
 
     def set_speeds(self, down: int, up: int) -> None:
+        self._speeds = (down, up)
         self.down_label.setText(f"↓ {format_rate(down)}")
         self.up_label.setText(f"↑ {format_rate(up)}")
         # «≈ … Мбит/с» при нуле не показывается, и строка под скоростью не остаётся пустой.

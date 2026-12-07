@@ -255,13 +255,20 @@ class StatusPanel(QWidget):
         self.up_label = QPushButton()
         for button, kind in ((self.down_label, "down"), (self.up_label, "up")):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            button.setToolTip(t("limit.tip"))
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.clicked.connect(lambda _=False, k=kind, b=button: self.limit_clicked.emit(k, b))
             layout.addWidget(button)
         layout.addStretch(1)
         self.free_label = _ShrinkLabel()
         layout.addWidget(self.free_label)
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        """Постоянные надписи на текущем языке. Скорости, связь и свободное место окно
+        обновляет само (`set_speeds`, `set_connection`, `set_free_space`)."""
+        for button in (self.down_label, self.up_label):
+            button.setToolTip(t("limit.tip"))
+        self.conn_light.updateGeometry()  # наименьшая ширина — по подписи «Нет сети»
 
     def set_speeds(self, down: int, up: int, down_limit_kib: int, up_limit_kib: int) -> None:
         self.down_label.setText(speed_text("↓", down, down_limit_kib))

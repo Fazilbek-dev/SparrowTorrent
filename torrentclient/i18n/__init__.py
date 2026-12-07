@@ -12,10 +12,19 @@ from __future__ import annotations
 import importlib
 from collections.abc import Mapping
 from types import MappingProxyType, ModuleType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from torrentclient.settings import Settings
 
 # Коды языков в порядке списка в настройках.
 LANGUAGES: tuple[str, ...] = ("ru", "en", "es", "pt", "fr", "de", "tr", "uk", "uz", "zh", "ja")
 _SOURCE = "ru"  # исходный словарь: в нём есть все ключи
+# Подписи языков в списке настроек, на самом языке, — для языков, чей словарь ещё не добавлен
+# (у добавленного подпись — его `NAME`).
+_NAMES = {"ru": "Русский", "en": "English", "es": "Español", "pt": "Português (Brasil)",
+          "fr": "Français", "de": "Deutsch", "tr": "Türkçe", "uk": "Українська",
+          "uz": "O‘zbekcha", "zh": "简体中文", "ja": "日本語"}
 _FALLBACK = "en"  # следующий после текущего языка
 
 # Китайский традиционным письмом (словаря для него нет) — английский; остальной китайский
@@ -56,6 +65,12 @@ def set_language(code: str) -> None:
     if code not in LANGUAGES:
         raise ValueError(f"unknown language: {code!r}")
     _current = code
+
+
+def native_name(code: str) -> str:
+    """Подпись языка в списке настроек — на самом языке («English», «日本語»)."""
+    cat = _catalog(code)
+    return cat.NAME if cat is not None else _NAMES[code]
 
 
 def raw(key: str) -> str:
@@ -112,3 +127,22 @@ def resolve_system(ui_languages: list[str]) -> str:
         if lang in LANGUAGES:
             return lang
     return _FALLBACK
+
+
+def system_ui_languages() -> list[str]:
+    """Языки интерфейса Windows по порядку («ru-RU», «en-US»)."""
+    from PySide6.QtCore import QLocale  # Qt нужен только здесь; без QApplication тоже работает
+
+    return list(QLocale.system().uiLanguages())
+
+
+def system_language() -> str:
+    """Язык, который сейчас значит «Как в Windows»."""
+    return resolve_system(system_ui_languages())
+
+
+def apply_settings_language(settings: Settings) -> str:
+    """Делает текущим язык из настроек («system» — язык Windows) и возвращает его код."""
+    code = settings.language if settings.language in LANGUAGES else system_language()
+    set_language(code)
+    return code

@@ -236,6 +236,9 @@ TEXTS: dict[str, str] = {
     "settings.max_total": "Всего активных",
     "settings.queue_hint": "Остальные ждут «В очереди» и начнут сами, когда освободится место",
     # «Внешний вид».
+    "settings.language": "Язык",
+    # В скобках — язык, который сейчас значит «как в Windows», на самом языке.
+    "settings.language_system": "Как в Windows ({name})",
     "theme.dark": "Тёмная",
     "theme.light": "Светлая",
     "theme.system": "Как в Windows",

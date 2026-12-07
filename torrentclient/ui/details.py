@@ -180,9 +180,7 @@ class FileTree(QTreeWidget):
 
     def __init__(self, parent: QWidget | None = None, show_progress: bool = True) -> None:
         super().__init__(parent)
-        columns = file_columns()
-        self.setHeaderLabels(list(columns))
-        self.setColumnCount(len(columns))
+        self.setColumnCount(len(file_columns()))
         self.setColumnHidden(COL_DONE, not show_progress)
         self.setItemDelegate(_FileDelegate(self))
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
@@ -214,6 +212,24 @@ class FileTree(QTreeWidget):
         self._hover = QModelIndex()
         # (готовность, приоритеты) из движка при последнем показе; None — сверить заново.
         self._shown: tuple | None = None
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        """Язык сменился: заголовки колонок, размеры, проценты и приоритеты — заново."""
+        header = self.headerItem()
+        for column, text in enumerate(file_columns()):
+            header.setText(column, text)
+        self._shown = None
+        self._filling = True
+        try:
+            for index, item in enumerate(self._items):
+                item.setText(COL_SIZE, format_size(self._sizes[index]))
+                self._show_file(index)
+            for folder, indexes in self._folders:
+                folder.setText(COL_SIZE, format_size(sum(self._sizes[i] for i in indexes)))
+            self._show_folders()
+        finally:
+            self._filling = False
 
     # --- данные ---
 
@@ -525,9 +541,9 @@ class _LinkLabel(QLabel):
             self.clicked.emit()
 
 
-def _read_only_table(headers: tuple[str, ...]) -> QTableWidget:
-    table = QTableWidget(0, len(headers))
-    table.setHorizontalHeaderLabels(list(headers))
+def _read_only_table(columns: int) -> QTableWidget:
+    """Таблица только для чтения; заголовки колонок ставит владелец (и при смене языка)."""
+    table = QTableWidget(0, columns)
     table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     table.setShowGrid(False)
@@ -553,8 +569,9 @@ def _fill_table(table: QTableWidget, rows: list[list[str]]) -> None:
                 item.setText(text)
 
 
-def _caption(text: str) -> QLabel:
-    label = QLabel(text)
+def _caption() -> QLabel:
+    """Мелкая подпись над частью панели; текст ставит `DetailsPanel._set_texts`."""
+    label = QLabel()
     label.setProperty("role", "small")
     return label
 
@@ -577,12 +594,38 @@ class DetailsPanel(QTabWidget):
         self.files_tab = FileTree()
         self.files_tab.edited.connect(self._on_files_edited)
         self.details_tab = self._create_details_tab()
-        tabs = details_tabs()
-        self.addTab(self.files_tab, tabs["files"])
-        self.addTab(self.details_tab, tabs["details"])
+        self.addTab(self.files_tab, "")
+        self.addTab(self.details_tab, "")
+        self._set_texts()
         self.currentChanged.connect(lambda _: self.refresh())
         theme_manager().changed.connect(self._on_theme)
         self._on_theme()
+
+    def _set_texts(self) -> None:
+        """Постоянные надписи панели на текущем языке."""
+        tabs = details_tabs()
+        self.setTabText(self.indexOf(self.files_tab), tabs["files"])
+        self.setTabText(self.indexOf(self.details_tab), tabs["details"])
+        self.location_title.setText(t("details.location"))
+        self.open_folder_button.setText(action_label("folder"))
+        self.ratio_hint.setText(t("details.ratio_hint"))
+        self.advanced_button.setText(t("details.advanced"))
+        self.advanced_hint.setText(t("details.advanced_hint"))
+        self.hash_caption.setText(t("details.hash"))
+        self.copy_hash_button.setText(t("details.copy"))
+        self.trackers_caption.setText(t("details.trackers"))
+        self.peers_caption.setText(t("details.peers"))
+        self.trackers_table.setHorizontalHeaderLabels(list(tracker_columns()))
+        self.peers_table.setHorizontalHeaderLabels(list(peer_columns()))
+
+    def retranslate(self) -> None:
+        """Язык сменился: надписи, заголовки колонок, приоритеты файлов и строки «Подробнее»
+        (дата, отдача, люди, состояние трекеров) — заново. Открытая вкладка и блок «Для
+        опытных» остаются как были."""
+        self._set_texts()
+        self.files_tab.retranslate()
+        self._fill_files()
+        self._fill_details()
 
     # --- «Подробнее»: построение ---
 
@@ -603,9 +646,9 @@ class DetailsPanel(QTabWidget):
         box = QVBoxLayout(location)
         box.setContentsMargins(12, 10, 12, 12)
         box.setSpacing(6)
-        self.location_title = _caption(t("details.location"))
+        self.location_title = _caption()
         self.path_label = _PathLabel()
-        self.open_folder_button = QPushButton(action_label("folder"))
+        self.open_folder_button = QPushButton()
         self.open_folder_button.setProperty("compact", True)
         self.open_folder_button.clicked.connect(self._on_open_folder)
         button_row = QHBoxLayout()
@@ -622,7 +665,7 @@ class DetailsPanel(QTabWidget):
         facts.setContentsMargins(0, 2, 0, 0)
         self.added_line = _InfoLine()
         self.ratio_line = _InfoLine()
-        self.ratio_hint = QLabel(t("details.ratio_hint"))
+        self.ratio_hint = QLabel()
         self.ratio_hint.setProperty("role", "hint")
         self.people_line = _LinkLabel()
         self.people_line.clicked.connect(lambda: self.advanced_button.setChecked(True))
@@ -643,13 +686,12 @@ class DetailsPanel(QTabWidget):
         toggle_row = QHBoxLayout()
         toggle_row.setSpacing(8)
         self.advanced_button = QToolButton()
-        self.advanced_button.setText(t("details.advanced"))
         self.advanced_button.setCheckable(True)
         self.advanced_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         # Раскрывашка, а не переключатель: у раскрытой нет заливки, только стрелка вниз.
         self.advanced_button.setStyleSheet("QToolButton:checked { background: transparent; }")
         self.advanced_button.toggled.connect(self._on_advanced_toggled)
-        self.advanced_hint = QLabel(t("details.advanced_hint"))
+        self.advanced_hint = QLabel()
         self.advanced_hint.setProperty("role", "hint")
         toggle_row.addWidget(self.advanced_button)
         toggle_row.addWidget(self.advanced_hint)
@@ -664,23 +706,26 @@ class DetailsPanel(QTabWidget):
         hash_row.setSpacing(10)
         self.hash_label = QLabel()
         self.hash_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.copy_hash_button = QPushButton(t("details.copy"))
+        self.copy_hash_button = QPushButton()
         self.copy_hash_button.setProperty("compact", True)
         self.copy_hash_button.clicked.connect(self._copy_hash)
-        hash_row.addWidget(_caption(t("details.hash")))
+        self.hash_caption = _caption()
+        hash_row.addWidget(self.hash_caption)
         hash_row.addWidget(self.hash_label)
         hash_row.addWidget(self.copy_hash_button)
         hash_row.addStretch(1)
         advanced.addLayout(hash_row)
         tables = QHBoxLayout()
         tables.setSpacing(16)
-        self.trackers_table = _read_only_table(tracker_columns())
-        self.peers_table = _read_only_table(peer_columns())
-        for title, table, stretch in ((t("details.trackers"), self.trackers_table, 2),
-                                      (t("details.peers"), self.peers_table, 3)):
+        self.trackers_table = _read_only_table(len(tracker_columns()))
+        self.peers_table = _read_only_table(len(peer_columns()))
+        self.trackers_caption = _caption()
+        self.peers_caption = _caption()
+        for caption, table, stretch in ((self.trackers_caption, self.trackers_table, 2),
+                                        (self.peers_caption, self.peers_table, 3)):
             column = QVBoxLayout()
             column.setSpacing(6)
-            column.addWidget(_caption(title))
+            column.addWidget(caption)
             column.addWidget(table)
             tables.addLayout(column, stretch)
         advanced.addLayout(tables)

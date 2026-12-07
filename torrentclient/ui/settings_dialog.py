@@ -1,6 +1,8 @@
 """Окно «Настройки» (макет, раздел 4): разделы слева — «Основные», «Скорость», «Внешний вид»,
 «Для опытных».
 
+Язык («Внешний вид», над темами) предпросмотра не имеет: он применяется по «Сохранить».
+
 Тема, цвет акцента и размер текста применяются сразу через `preview` (только вид: на диск и в
 движок ничего не уходит); «Отмена» возвращает прежний вид. Лимиты скорости вводятся в МБ/с
 (1 МБ = 1024 КиБ), а хранятся, как раньше, в КиБ/с.
@@ -36,7 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, winshell
+from torrentclient import APP_NAME, i18n, winshell
 from torrentclient.i18n import numbers, t
 from torrentclient.settings import Settings
 from torrentclient.ui.formatting import NBSP, format_bits
@@ -463,6 +465,12 @@ class SettingsDialog(QDialog):
         s = self._s
         page, col = self._page(settings_sections()[2])
 
+        col.addWidget(_label(t("settings.language"), "small"))
+        col.addSpacing(8)
+        self.language_combo = self._language_combo(s.language)
+        col.addWidget(self.language_combo, 0, Qt.AlignmentFlag.AlignLeft)
+        col.addSpacing(18)
+
         tiles = QHBoxLayout()
         tiles.setContentsMargins(0, 0, 0, 0)
         tiles.setSpacing(9)
@@ -528,6 +536,20 @@ class SettingsDialog(QDialog):
         col.addStretch(1)
         self._mark_text_size()
         return page
+
+    @staticmethod
+    def _language_combo(current: str) -> QComboBox:
+        """«Как в Windows (English)» — в скобках язык, который это сейчас значит, — и все языки,
+        каждый подписан на самом себе."""
+        combo = QComboBox()
+        system = i18n.native_name(i18n.system_language())
+        combo.addItem(t("settings.language_system", name=system), "system")
+        for code in i18n.LANGUAGES:
+            combo.addItem(i18n.native_name(code), code)
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        combo.setMaxVisibleItems(combo.count())  # весь список сразу, без прокрутки
+        combo.setMinimumWidth(200)
+        return combo
 
     def _build_advanced(self) -> QWidget:
         s = self._s
@@ -765,4 +787,5 @@ class SettingsDialog(QDialog):
             theme=look.theme,
             accent=look.accent,
             large_text=look.large_text,
+            language=self.language_combo.currentData(),
         )

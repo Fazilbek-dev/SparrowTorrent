@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, __version__
+from torrentclient import APP_NAME, __version__, i18n
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -46,6 +46,7 @@ from torrentclient.storage import Storage
 from torrentclient.ui import icons, window_geometry
 from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
+from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.remove_flow import RemoveFlow
 from torrentclient.ui.settings_dialog import SettingsDialog
 from torrentclient.ui.sidebar import FilterSidebar
@@ -136,7 +137,6 @@ class MainWindow(QMainWindow):
         self._storage = storage
         self._settings = settings
         self._theme = theme
-        self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
 
         self.model = TorrentListModel(self)
@@ -188,6 +188,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self.setAcceptDrops(True)
         self._create_status_bar()
+        self._set_texts()
 
         selection = self.torrent_list.selectionModel()
         selection.selectionChanged.connect(self._on_selection_changed)
@@ -224,17 +225,18 @@ class MainWindow(QMainWindow):
     # --- построение ---
 
     def _create_actions(self) -> None:
-        self.act_add_file = QAction(t("main.add_file"), self)
-        self.act_add_magnet = QAction(t("main.add_magnet"), self)
-        self.act_resume = QAction(action_label("resume"), self)
-        self.act_pause = QAction(action_label("pause"), self)
-        self.act_remove = QAction(menu_label("remove"), self)
-        self.act_recheck = QAction(menu_label("recheck"), self)
-        self.act_open_folder = QAction(action_label("folder"), self)
-        self.act_settings = QAction(t("main.settings"), self)
-        self.act_check_updates = QAction(t("main.check_updates"), self)
-        self.act_about = QAction(t("main.about"), self)
-        self.act_exit = QAction(t("main.exit"), self)
+        # Надписи всех постоянных элементов окна ставит `_set_texts` (и при смене языка).
+        self.act_add_file = QAction(self)
+        self.act_add_magnet = QAction(self)
+        self.act_resume = QAction(self)
+        self.act_pause = QAction(self)
+        self.act_remove = QAction(self)
+        self.act_recheck = QAction(self)
+        self.act_open_folder = QAction(self)
+        self.act_settings = QAction(self)
+        self.act_check_updates = QAction(self)
+        self.act_about = QAction(self)
+        self.act_exit = QAction(self)
         self.act_add_file.triggered.connect(self._add_file)
         self.act_add_magnet.triggered.connect(self._add_magnet)
         self.act_resume.triggered.connect(lambda: self._engine.resume(self.selected_tids()))
@@ -256,10 +258,10 @@ class MainWindow(QMainWindow):
         self.gear_menu.addSeparator()
         self.gear_menu.addAction(self.act_exit)
 
-    def _action_button(self, action: QAction, text: str, icon_name: str,
+    def _action_button(self, action: QAction, icon_name: str,
                        primary: bool = False) -> IconTextButton:
         """Кнопка со значком и текстом, которая запускает `action` и доступна вместе с ним."""
-        button = IconTextButton(text)
+        button = IconTextButton()
         if primary:
             button.setProperty("primary", True)
         button.clicked.connect(action.trigger)
@@ -274,15 +276,11 @@ class MainWindow(QMainWindow):
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(14, 12, 14, 12)
         layout.setSpacing(8)
-        self.add_button = self._action_button(self.act_add_file, t("main.add_button"), "add",
-                                              primary=True)
-        self.magnet_button = self._action_button(self.act_add_magnet, t("main.magnet_button"),
-                                                 "magnet")
-        self.resume_button = self._action_button(self.act_resume, action_label("resume"),
-                                                 "play")
-        self.pause_button = self._action_button(self.act_pause, action_label("pause"), "pause")
-        self.remove_button = self._action_button(self.act_remove, t("main.remove_button"),
-                                                 "trash")
+        self.add_button = self._action_button(self.act_add_file, "add", primary=True)
+        self.magnet_button = self._action_button(self.act_add_magnet, "magnet")
+        self.resume_button = self._action_button(self.act_resume, "play")
+        self.pause_button = self._action_button(self.act_pause, "pause")
+        self.remove_button = self._action_button(self.act_remove, "trash")
         layout.addWidget(self.add_button)
         layout.addWidget(self.magnet_button)
         sep = QFrame()
@@ -299,7 +297,6 @@ class MainWindow(QMainWindow):
         self.search_edit = SearchEdit()
         self.search_edit.setMinimumWidth(SearchEdit.MIN_WIDTH)
         self.search_edit.setClearButtonEnabled(True)
-        self.search_edit.setPlaceholderText(t("main.search"))
         self._search_icon = self.search_edit.addAction(
             icons.icon("search", theme_manager().palette().faint),
             QLineEdit.ActionPosition.LeadingPosition)
@@ -308,8 +305,6 @@ class MainWindow(QMainWindow):
 
         self.gear_button = IconTextButton()
         self.gear_button.setProperty("iconOnly", True)
-        self.gear_button.setToolTip(t("main.menu"))
-        self.gear_button.setAccessibleName(t("main.menu"))
         self.gear_button.clicked.connect(self._show_gear_menu)
         self._icon_buttons.append((self.gear_button, "gear", False))
         layout.addWidget(self.gear_button)
@@ -330,16 +325,18 @@ class MainWindow(QMainWindow):
         header.setContentsMargins(14, 10, 14, 0)
         header.setSpacing(6)
         header.addStretch(1)
-        sort_label = QLabel(t("main.sort"))
-        sort_label.setProperty("role", "small")
+        self.sort_label = QLabel()
+        self.sort_label.setProperty("role", "small")
         self.sort_combo = QComboBox()
         self.sort_combo.setProperty("compact", True)
-        for key, text in sort_labels().items():
-            self.sort_combo.addItem(text, key)
+        # Ширина — по самой длинной подписи на текущем языке (и после смены языка тоже).
+        self.sort_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        for key in sort_labels():
+            self.sort_combo.addItem("", key)
         self.sort_combo.setCurrentIndex(max(0, self.sort_combo.findData(self.proxy.sort_mode())))
         self.sort_combo.currentIndexChanged.connect(self._on_sort_changed)
-        sort_label.setBuddy(self.sort_combo)
-        header.addWidget(sort_label)
+        self.sort_label.setBuddy(self.sort_combo)
+        header.addWidget(self.sort_label)
         header.addWidget(self.sort_combo)
         layout.addWidget(self.sort_bar)
 
@@ -374,19 +371,18 @@ class MainWindow(QMainWindow):
         self._empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._empty_icon)
         layout.addSpacing(18)
-        title = QLabel(t("empty.title"))
-        title.setProperty("role", "title")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(title)
+        self.empty_title = QLabel()
+        self.empty_title.setProperty("role", "title")
+        self.empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.empty_title)
         layout.addSpacing(18)
-        self.empty_add_button = self._action_button(self.act_add_file, t("main.add_button"), "add",
-                                                    primary=True)
+        self.empty_add_button = self._action_button(self.act_add_file, "add", primary=True)
         layout.addWidget(self.empty_add_button, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(10)
-        hint = QLabel(t("empty.hint"))
-        hint.setProperty("role", "muted")
-        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(hint)
+        self.empty_hint = QLabel()
+        self.empty_hint.setProperty("role", "muted")
+        self.empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.empty_hint)
         layout.addStretch(1)
         return page
 
@@ -399,10 +395,10 @@ class MainWindow(QMainWindow):
         self._not_found_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self._not_found_icon)
         layout.addSpacing(10)
-        label = QLabel(t("empty.nothing_found"))
-        label.setProperty("role", "muted")
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(label)
+        self.not_found_label = QLabel()
+        self.not_found_label.setProperty("role", "muted")
+        self.not_found_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.not_found_label)
         layout.addStretch(1)
         return page
 
@@ -413,6 +409,64 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 4, 0, 0)
         layout.addWidget(self.details)
         return frame
+
+    # --- надписи и язык ---
+
+    def _set_texts(self) -> None:
+        """Надписи окна на текущем языке: заголовок, действия, панель кнопок, сортировка, пустые
+        экраны. Вызывается при построении и при смене языка."""
+        self.setWindowTitle(APP_NAME)
+        for action, text in ((self.act_add_file, t("main.add_file")),
+                             (self.act_add_magnet, t("main.add_magnet")),
+                             (self.act_resume, action_label("resume")),
+                             (self.act_pause, action_label("pause")),
+                             (self.act_remove, menu_label("remove")),
+                             (self.act_recheck, menu_label("recheck")),
+                             (self.act_open_folder, action_label("folder")),
+                             (self.act_settings, t("main.settings")),
+                             (self.act_check_updates, t("main.check_updates")),
+                             (self.act_about, t("main.about")),
+                             (self.act_exit, t("main.exit"))):
+            action.setText(text)
+        for button, text in ((self.add_button, t("main.add_button")),
+                             (self.magnet_button, t("main.magnet_button")),
+                             (self.resume_button, action_label("resume")),
+                             (self.pause_button, action_label("pause")),
+                             (self.remove_button, t("main.remove_button")),
+                             (self.empty_add_button, t("main.add_button"))):
+            button.setText(text)
+        self.search_edit.setPlaceholderText(t("main.search"))
+        self.gear_button.setToolTip(t("main.menu"))
+        self.gear_button.setAccessibleName(t("main.menu"))
+        self.sort_label.setText(t("main.sort"))
+        for i, text in enumerate(sort_labels().values()):
+            self.sort_combo.setItemText(i, text)
+        self.empty_title.setText(t("empty.title"))
+        self.empty_hint.setText(t("empty.hint"))
+        self.not_found_label.setText(t("empty.nothing_found"))
+
+    def retranslate(self) -> None:
+        """Язык сменился: все постоянные надписи окна и его частей — заново, без пересоздания
+        окна. Выделение, фильтр, поиск, порядок, открытые вкладки и блоки, идущие обновление
+        и удаление не трогаются. Карточки, счётчики и строка состояния обновляются сразу, не
+        дожидаясь таймера."""
+        self._set_texts()
+        self.sidebar.retranslate()
+        self.details.retranslate()
+        self.status_panel.retranslate()
+        self.tray.retranslate()
+        self.toolbar.update_compact()
+        self.torrent_list.viewport().update()
+        self._refresh_status()
+        self._refresh_free_space()
+
+    def _switch_language(self, s: Settings) -> None:
+        """Язык из настроек — сразу, без перезапуска: тексты, стандартные кнопки Qt, окно."""
+        i18n.apply_settings_language(s)
+        app = QApplication.instance()
+        if app is not None:
+            install_qt_translations(app)
+        self.retranslate()
 
     def context_menu(self, tids: list[str] | None = None) -> QMenu:
         """Меню торрента для `tids` (по умолчанию — для выделенных)."""
@@ -568,12 +622,15 @@ class MainWindow(QMainWindow):
 
     def _apply_settings(self, new: Settings) -> None:
         """Принимает новые настройки: сохраняет на диск, применяет к сессии (в том числе порт,
-        он начинает слушаться сразу, перезапуск не нужен) и, если изменился вид, — тему."""
+        он начинает слушаться сразу, перезапуск не нужен), если изменился вид, — тему, если
+        язык, — язык."""
         old = self._settings
         self._store_settings(new)
         self._engine.apply_settings(new)
         if self._theme is not None and _appearance(old) != _appearance(new):
             self._theme.apply(new)
+        if old.language != new.language:
+            self._switch_language(new)
         self._refresh_status()
         self._refresh_free_space()
 

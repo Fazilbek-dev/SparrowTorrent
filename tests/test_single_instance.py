@@ -11,8 +11,10 @@ import pytest
 from PySide6.QtCore import QCoreApplication
 from PySide6.QtNetwork import QLocalServer
 
+from torrentclient import APP_NAME, i18n
 from torrentclient.__main__ import run_service_command
 from torrentclient.args import AddRequest
+from torrentclient.settings import Settings
 from torrentclient.single_instance import (
     RUNNING_MUTEX,
     SingleInstance,
@@ -83,11 +85,55 @@ def unique_name():
 
 
 def test_service_commands_register_and_unregister(classes):
-    assert run_service_command(["prog", "--register-associations"], classes) == 0
+    load = lambda: Settings(language="ru")  # noqa: E731 — настоящий settings.json не читается
+    assert run_service_command(["prog", "--register-associations"], classes, load) == 0
     assert associations_registered(launch_command(), classes)
-    assert run_service_command(["prog", "--unregister-associations"], classes) == 0
+    assert run_service_command(["prog", "--unregister-associations"], classes, load) == 0
     assert not associations_registered(launch_command(), classes)
-    assert run_service_command(["prog", "x.torrent"]) is None
+    assert run_service_command(["prog", "x.torrent"], classes, load) is None
+
+
+def _file_type_name(classes: str) -> str:
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, classes + r"\TorrentClient.torrent") as k:
+        return winreg.QueryValueEx(k, "")[0]
+
+
+@pytest.fixture
+def russian_after():
+    """Язык — общее состояние: после теста снова русский."""
+    yield
+    i18n.set_language("ru")
+
+
+def test_register_command_names_file_type_in_settings_language(classes, russian_after):
+    load = lambda: Settings(language="en")  # noqa: E731
+    assert run_service_command(["prog", "--register-associations"], classes, load) == 0
+    assert _file_type_name(classes) == f"Torrent file ({APP_NAME})"
+
+
+def test_register_command_uses_windows_language_for_system(classes, russian_after,
+                                                           monkeypatch):
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["en-GB"])
+    load = lambda: Settings(language="system")  # noqa: E731
+    assert run_service_command(["prog", "--register-associations"], classes, load) == 0
+    assert _file_type_name(classes) == f"Torrent file ({APP_NAME})"
+
+
+def test_register_command_is_russian_when_settings_unreadable(classes, russian_after):
+    def broken() -> Settings:
+        raise OSError("settings unavailable")
+
+    i18n.set_language("en")
+    assert run_service_command(["prog", "--register-associations"], classes, broken) == 0
+    assert _file_type_name(classes) == f"Торрент-файл ({APP_NAME})"
+    assert i18n.current() == "ru"
+
+
+def test_service_command_does_not_read_settings_for_normal_launch():
+    def unexpected() -> Settings:
+        raise AssertionError("settings read for a normal launch")
+
+    assert run_service_command(["prog", "x.torrent"], load_settings=unexpected) is None
 
 
 def test_server_name_has_user():

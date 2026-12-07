@@ -384,3 +384,44 @@ def test_update_check_is_returned_and_keeps_other_update_fields(qtbot):
     result = dialog.value()
     assert result.auto_check_updates is True
     assert result.skipped_version == "0.3.0" and result.last_update_check == 123
+
+
+# --- язык ---
+
+def test_language_list_on_appearance_page(qtbot, monkeypatch):
+    from torrentclient import i18n
+    monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["en-US", "ru-RU"])
+    dialog = _dialog(qtbot, Settings(language="system"))
+    combo = dialog.language_combo
+    assert dialog.pages.widget(2).isAncestorOf(combo)  # «Внешний вид»
+    items = [combo.itemText(i) for i in range(combo.count())]
+    codes = [combo.itemData(i) for i in range(combo.count())]
+    assert combo.count() == 12
+    assert codes == ["system", *i18n.LANGUAGES]
+    # «Как в Windows (English)»: в скобках — что выбрано сейчас, на своём языке.
+    assert items[0] == "Как в Windows (English)"
+    assert items[1:] == ["Русский", "English", "Español", "Português (Brasil)", "Français",
+                         "Deutsch", "Türkçe", "Українська", "O‘zbekcha", "简体中文", "日本語"]
+    assert combo.currentData() == "system"
+    assert dialog.value().language == "system"
+
+
+def test_language_choice_is_returned(qtbot):
+    dialog = _dialog(qtbot, Settings(language="ru"))
+    combo = dialog.language_combo
+    assert combo.currentData() == "ru"
+    combo.setCurrentIndex(combo.findData("en"))
+    assert dialog.value().language == "en"
+    combo.setCurrentIndex(combo.findData("uz"))  # словаря ещё нет — выбрать всё равно можно
+    assert dialog.value().language == "uz"
+
+
+def test_language_list_is_above_themes(qtbot):
+    dialog = _dialog(qtbot)
+    dialog.show()
+    dialog.nav.setCurrentRow(2)
+    tile = dialog.theme_tiles["dark"]
+    combo = dialog.language_combo
+    page = dialog.pages.widget(2)
+    top = combo.mapTo(page, combo.rect().topLeft()).y()
+    assert top < tile.mapTo(page, tile.rect().topLeft()).y()

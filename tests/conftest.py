@@ -90,7 +90,8 @@ class Payload:
 
 
 def make_payload(root: Path, name: str = "Сериал S01", trackers: tuple[str, ...] = (),
-                 v1_only: bool = False) -> Payload:
+                 v1_only: bool = False,
+                 file_names: tuple[str, str] = ("серия 1.bin", "серия 2.bin")) -> Payload:
     """Папка `root/src/<name>` с двумя файлами (300 и 200 КиБ) и `root/<name>.torrent` для неё.
 
     `v1_only`: без pad-файлов, поэтому кусок на границе файлов принадлежит обоим.
@@ -99,8 +100,8 @@ def make_payload(root: Path, name: str = "Сериал S01", trackers: tuple[str
     folder = parent / name
     folder.mkdir(parents=True)
     file1 = os.urandom(300 * 1024)
-    (folder / "серия 1.bin").write_bytes(file1)
-    (folder / "серия 2.bin").write_bytes(os.urandom(200 * 1024))
+    (folder / file_names[0]).write_bytes(file1)
+    (folder / file_names[1]).write_bytes(os.urandom(200 * 1024))
     fs = lt.list_files(str(folder))
     ct = lt.create_torrent(fs, 0, lt.create_torrent.v1_only) if v1_only else lt.create_torrent(fs)
     for url in trackers:

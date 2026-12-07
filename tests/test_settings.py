@@ -51,3 +51,19 @@ def test_literal_fields_reject_unknown_values():
     s = Settings.from_dict({"theme": "neon", "accent": "red", "sort_mode": 3, "theme2": 1})
     assert (s.theme, s.accent, s.sort_mode) == ("dark", "teal", "newest")
     assert Settings.from_dict({"theme": "system"}).theme == "system"
+
+
+def test_language_defaults():
+    assert Settings.from_dict({"download_dir": "D:\\x"}).language == "ru"  # обновление с 0.3.x
+    assert Settings().language == "system"                                # первый запуск
+    assert Settings.from_dict({"language": "xx"}).language == "system"
+    assert Settings.from_dict({"language": 3}).language == "system"
+    assert Settings.from_dict({"language": "de"}).language == "de"
+    assert Settings.from_dict({"language": "system"}).language == "system"
+
+
+def test_language_roundtrip_and_first_run(tmp_path):
+    st = Storage(tmp_path)
+    assert st.load_settings().language == "system"  # файла нет — первый запуск
+    st.save_settings(Settings(language="ja"))
+    assert st.load_settings().language == "ja"

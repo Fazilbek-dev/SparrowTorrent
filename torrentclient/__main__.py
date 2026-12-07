@@ -5,18 +5,20 @@ from __future__ import annotations
 import logging
 import sys
 import traceback
+from collections.abc import Callable
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QTranslator
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from torrentclient import APP_NAME, INTERNAL_NAME, __version__
+from torrentclient import APP_NAME, INTERNAL_NAME, __version__, i18n
 from torrentclient.app_log import setup_logging
 from torrentclient.args import parse_args
 from torrentclient.engine import Engine
 from torrentclient.i18n import t
+from torrentclient.settings import Settings
 from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
 from torrentclient.storage import Storage, default_root
 from torrentclient.ui.main_window import MainWindow
+from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.theme import ThemeManager
 from torrentclient.winshell import (
     launch_command,
@@ -32,9 +34,33 @@ def not_responding() -> str:
     return t("app.not_responding", app=APP_NAME)
 
 
-def run_service_command(argv: list[str], classes_key: str = r"Software\Classes") -> int | None:
-    """Служебные команды установщика: окно не открывают, единственный экземпляр не трогают."""
+def read_settings() -> Settings | None:
+    """Настройки из папки данных; None — прочитать не удалось (нет APPDATA, нет доступа)."""
+    try:
+        return Storage(default_root()).load_settings()
+    except Exception:  # до окна и журнала: язык тогда русский, программа работает дальше
+        return None
+
+
+def apply_language(settings: Settings | None) -> str:
+    """Язык интерфейса из настроек — до любых окон и сообщений. Настроек нет — русский."""
+    if settings is None:
+        i18n.set_language("ru")
+        return "ru"
+    return i18n.apply_settings_language(settings)
+
+
+def run_service_command(argv: list[str], classes_key: str = r"Software\Classes",
+                        load_settings: Callable[[], Settings | None] = read_settings,
+                        ) -> int | None:
+    """Служебные команды установщика: окно не открывают, единственный экземпляр не трогают.
+    Видимое имя типа файла записывается на языке из настроек."""
     if "--register-associations" in argv[1:]:
+        try:
+            settings = load_settings()
+        except Exception:
+            settings = None
+        apply_language(settings)
         register_associations(launch_command(), classes_key)
         return 0
     if "--unregister-associations" in argv[1:]:
@@ -53,19 +79,6 @@ def _install_excepthook() -> None:
             pass
 
     sys.excepthook = hook
-
-
-def install_qt_translations(app: QApplication) -> QTranslator | None:
-    """Стандартные надписи Qt — по-русски: кнопки «ОК» / «Отмена» в окнах сообщений, меню
-    полей ввода («Копировать», «Вставить»). Нет файла переводов — надписи остаются
-    английскими, программа работает."""
-    translator = QTranslator(app)
-    folder = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
-    if translator.load(QLocale(QLocale.Language.Russian), "qtbase", "_", folder):
-        app.installTranslator(translator)
-        return translator
-    translator.deleteLater()
-    return None
 
 
 def connect_shutdown(app, window, engine) -> None:
@@ -87,6 +100,9 @@ def main() -> int:
     code = run_service_command(sys.argv)
     if code is not None:
         return code
+    # Язык — до любых окон, в том числе сообщений второй копии программы.
+    early = read_settings()
+    apply_language(early)
 
     app = QApplication(sys.argv)
     app.setApplicationName(INTERNAL_NAME)
@@ -114,7 +130,7 @@ def main() -> int:
     setup_logging(storage.logs_dir)
     _install_excepthook()
     log.info("Запуск %s %s", APP_NAME, __version__)
-    settings = storage.load_settings()
+    settings = early if early is not None else storage.load_settings()
     theme.apply(settings)
     engine = Engine(storage, settings)
     try:
