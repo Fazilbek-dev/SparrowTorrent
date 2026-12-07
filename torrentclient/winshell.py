@@ -74,6 +74,23 @@ def _volume_root(path: str):
     return drive + "\\"
 
 
+def is_network_path(path: str) -> bool:
+    """Путь на сетевом ресурсе: UNC (\\\\сервер\\папка) или буква подключённого сетевого диска.
+    Сама проверка к сети не обращается (GetDriveTypeW читает только список дисков), поэтому
+    годится, чтобы не трогать недоступную папку в потоке окна. Относительный путь — не сетевой."""
+    if not path:
+        return False
+    if path.startswith(("\\\\", "//")):
+        return True
+    drive = os.path.splitdrive(path)[0]
+    if not drive:
+        return False
+    k32 = _kernel32()
+    k32.GetDriveTypeW.argtypes = [wintypes.LPCWSTR]
+    k32.GetDriveTypeW.restype = wintypes.UINT
+    return k32.GetDriveTypeW(drive + "\\") == _DRIVE_REMOTE
+
+
 def _volume_guid(root: str) -> str | None:
     """`{GUID}` тома, на котором лежит корень `root` (например, «C:\\»), или None."""
     k32 = _kernel32()

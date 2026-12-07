@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 
@@ -236,9 +237,17 @@ class StatusPanel(QWidget):
     вид «down» (скачивание) или «up» (отдача)."""
 
     limit_clicked = Signal(str, QWidget)
+    # Ответ фоновой проверки места: путь и свободные байты (None — неизвестно).
+    _free_space_ready = Signal(str, object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        # Свободное место узнаётся в фоновом потоке: недоступный сетевой диск отвечает
+        # секундами, и окно не должно ждать. Одновременно — не больше одной проверки; путь,
+        # запрошенный во время неё, проверяется следом (только последний).
+        self._space_busy = False
+        self._space_next: str | None = None
+        self._free_space_ready.connect(self._on_free_space)
         layout = QHBoxLayout(self)
         # Поля и промежутки — с учётом полей подписей и кнопок из QSS (6 px по бокам): текст
         # начинается в 14 px от края, между частями 18 px (`.statusbar` макета).
@@ -273,7 +282,36 @@ class StatusPanel(QWidget):
         self.conn_light.set_state(kind, CONNECTION_LABEL[kind], tip)
 
     def set_free_space(self, path: str) -> None:
-        free = disk.free_space(path)
+        """Запрашивает свободное место на диске `path`; подпись обновится, когда придёт ответ."""
+        if self._space_busy:
+            self._space_next = path
+            return
+        self._space_busy = True
+        # Поток-демон: зависшая проверка недоступного диска не задерживает выход из программы.
+        threading.Thread(target=self._check_free_space, args=(path,), daemon=True,
+                         name="free-space").start()
+
+    def free_space_busy(self) -> bool:
+        return self._space_busy
+
+    def _check_free_space(self, path: str) -> None:
+        try:
+            free = disk.free_space(path)
+        except Exception:  # проверка места не должна ронять программу
+            free = None
+        try:
+            self._free_space_ready.emit(path, free)
+        except RuntimeError:
+            pass  # окно уже закрыто, пока шла проверка
+
+    def _on_free_space(self, path: str, free: int | None) -> None:
+        self._space_busy = False
+        nxt, self._space_next = self._space_next, None
+        if nxt is not None:
+            # Пока шла проверка, запросили ещё раз (другую папку или ту же, но позже): ответ мог
+            # устареть, проверяем снова и показываем только свежий.
+            self.set_free_space(nxt)
+            return
         text = "" if free is None else free_space_text(disk.drive_label(path), free)
         self.free_label.set_full_text(text)
         self.free_label.setToolTip(f"{text}\n{path}" if text else path)

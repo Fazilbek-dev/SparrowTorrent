@@ -9,7 +9,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, replace
 
-from PySide6.QtCore import QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
@@ -492,8 +492,9 @@ class MainWindow(QMainWindow):
                 self.tray.notify_finished(ev.name)
 
     def _details_shown(self) -> bool:
-        """Панель подробностей видна: окно не скрыто и разделитель её не свернул."""
-        return self.details.isVisible() and self.splitter.sizes()[1] > 0
+        """Панель подробностей видна: окно не скрыто, не свёрнуто и разделитель её не свернул."""
+        return (self.details.isVisible() and not self.isMinimized()
+                and self.splitter.sizes()[1] > 0)
 
     def _tick_details(self) -> None:
         """Ежесекундное обновление панели — только пока её видно (выбор другого торрента
@@ -626,6 +627,16 @@ class MainWindow(QMainWindow):
         self.save_window_geometry()
         self._quitting = True
         QApplication.quit()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        # Окно вернули из трея: панель подробностей могла устареть, пока его не было видно.
+        self._tick_details()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and not self.isMinimized():
+            self._tick_details()  # развернули после «свернуть»
 
     def closeEvent(self, event) -> None:
         if QGuiApplication.instance().isSavingSession():

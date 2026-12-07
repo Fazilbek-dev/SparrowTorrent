@@ -15,18 +15,24 @@ UI = Path(__file__).resolve().parent.parent / "torrentclient" / "ui"
 
 
 def _engine_calls() -> set[str]:
-    """Методы, которые интерфейс вызывает у движка (`self._engine.x(…)`, `engine.x(…)`,
-    `e.x(…)` в меню торрента)."""
+    """Методы движка, которыми пользуется интерфейс: и вызовы (`self._engine.x(…)`,
+    `engine.x(…)`, `e.x(…)` в меню торрента), и ссылки без вызова (`map(self._engine.x, …)`)."""
     names = set()
     for path in UI.glob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            if not isinstance(node, ast.Attribute) or node.attr.startswith("_"):
                 continue
-            owner = node.func.value
+            owner = node.value
+            if isinstance(owner, ast.Name) and owner.id == "e" and not hasattr(Engine, node.attr):
+                continue  # `e` бывает и исключением (`e.tid` у AlreadyAddedError)
             if (isinstance(owner, ast.Attribute) and owner.attr == "_engine") or (
                     isinstance(owner, ast.Name) and owner.id in ("engine", "e")):
-                names.add(node.func.attr)
+                names.add(node.attr)
     return names
+
+
+def test_engine_references_without_calls_are_found():
+    assert "magnet_uri" in _engine_calls()  # torrent_actions: map(self._engine.magnet_uri, …)
 
 
 def test_demo_engine_answers_every_call_the_ui_makes():

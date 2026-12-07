@@ -230,3 +230,11 @@ def test_launch_command_source_and_frozen(monkeypatch):
 def test_recycle_flags_include_nuke_warning():
     assert winshell._RECYCLE_FLAGS & 0x4000  # FOF_WANTNUKEWARNING
     assert winshell._RECYCLE_FLAGS & 0x0040  # FOF_ALLOWUNDO
+
+
+def test_is_network_path(tmp_path):
+    assert winshell.is_network_path("\\\\server\\share\\Загрузки")
+    assert winshell.is_network_path("//server/share")
+    assert not winshell.is_network_path(str(tmp_path))
+    assert not winshell.is_network_path("")
+    assert not winshell.is_network_path("относительная")

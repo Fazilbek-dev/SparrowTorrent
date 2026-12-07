@@ -22,6 +22,8 @@ from torrentclient.ui.window_geometry import fit_on_screens
 from torrentclient.ui.torrent_list import VIEW_ROLE
 from torrentclient.ui.wording import FORBIDDEN, RELOCATE_NOTE, forbidden_words
 
+N = " "  # неразрывный пробел перед единицей («412 ГБ»)
+
 
 @pytest.fixture
 def engine(make_engine):
@@ -199,15 +201,75 @@ def test_speed_limit_menu_labels_have_megabits(window):
     assert "1,0 МБ/с ≈ 8,4 Мбит/с" in texts
 
 
-def test_free_space_label(window, monkeypatch, tmp_path):
+def test_free_space_label(qtbot, window, monkeypatch, tmp_path):
     monkeypatch.setattr(status_bar.disk, "free_space", lambda path: 412 * 1024 ** 3)
     monkeypatch.setattr(status_bar.disk, "drive_label", lambda path: "D:")
     window._refresh_free_space()
-    assert window.free_label.full_text() == "Свободно на D: 412 ГБ"
+    qtbot.waitUntil(lambda: window.free_label.full_text() == f"Свободно на D: 412{N}ГБ",
+                    timeout=3000)
     assert window.free_timer.interval() == 10_000 and window.free_timer.isActive()
     monkeypatch.setattr(status_bar.disk, "free_space", lambda path: None)
     window._refresh_free_space()
-    assert window.free_label.full_text() == ""
+    qtbot.waitUntil(lambda: window.free_label.full_text() == "", timeout=3000)
+
+
+def test_free_space_check_never_blocks_the_window(qtbot, window, monkeypatch):
+    """Недоступный сетевой диск: проверка висит, а окно — нет; вторая не начинается, пока
+    висит первая, а последний запрошенный путь проверяется, когда первая закончится."""
+    import threading
+    import time
+
+    release = threading.Event()
+    calls = []
+
+    def slow(path):
+        calls.append(path)
+        if len(calls) == 1:
+            release.wait(10)
+        return 5 * 1024 ** 3
+
+    qtbot.waitUntil(lambda: not window.status_panel.free_space_busy(), timeout=3000)
+    monkeypatch.setattr(status_bar.disk, "free_space", slow)
+    monkeypatch.setattr(status_bar.disk, "drive_label", lambda path: "Z:")
+    started = time.monotonic()
+    window.status_panel.set_free_space(r"\server\share")
+    window.status_panel.set_free_space(r"\server\share")
+    window.status_panel.set_free_space(r"D:\Загрузки")
+    assert time.monotonic() - started < 0.5
+    qtbot.waitUntil(lambda: len(calls) == 1, timeout=3000)
+    QApplication.processEvents()
+    assert len(calls) == 1  # пока первая висит, вторая не запущена
+    release.set()
+    qtbot.waitUntil(lambda: window.free_label.full_text() == f"Свободно на Z: 5,0{N}ГБ",
+                    timeout=3000)
+    assert calls == [r"\server\share", r"D:\Загрузки"]
+
+
+def test_details_not_refreshed_while_minimized(qtbot, window, engine, payload, tmp_path,
+                                               monkeypatch):
+    engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    window.show()
+    qtbot.waitExposed(window)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    window.timer.stop()  # проверяем вызовы сами, без ежесекундного таймера
+    window.splitter.setSizes([400, 300])  # панель подробностей раскрыта
+    calls = []
+    monkeypatch.setattr(window.details, "set_torrent", lambda view: calls.append(view))
+    window._tick_details()
+    assert calls
+    calls.clear()
+    window.setWindowState(Qt.WindowState.WindowMinimized)
+    window._tick_details()
+    assert calls == []
+    window.setWindowState(Qt.WindowState.WindowNoState)
+    QApplication.processEvents()
+    assert calls  # после разворачивания панель сразу свежая
+    calls.clear()
+    window.hide()
+    window.show()  # из трея
+    QApplication.processEvents()
+    assert calls
 
 
 def test_sidebar_speeds_follow_totals(window, engine, monkeypatch):

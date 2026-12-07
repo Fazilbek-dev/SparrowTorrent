@@ -45,6 +45,7 @@ from typing import Literal
 
 import libtorrent as lt
 
+from torrentclient import winshell
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 
@@ -368,13 +369,24 @@ def _top_level_paths(save_path: str, paths: list[str]) -> list[str]:
 
 
 def _dir_names(path: str) -> frozenset[str] | None:
-    """Имена в папке `path` (без учёта регистра). Папки нет — пусто; не прочитать — None."""
+    """Имена в папке `path` (без учёта регистра). Папки нет — пусто; не прочитать — None.
+    Сетевую папку не читаем (None): вызывается в потоке окна, а недоступный сетевой диск
+    отвечает секундами. Без списка уборка после переименования осторожнее (см. _apply_subfolder)."""
+    if winshell.is_network_path(path):
+        return None
     try:
         return frozenset(n.casefold() for n in os.listdir(path))
     except FileNotFoundError:
         return frozenset()
     except OSError:
         return None
+
+
+def _same_folder(a: str | None, b: str | None) -> bool:
+    """Один и тот же путь к папке без учёта регистра, вида разделителей и «\\» в конце."""
+    if not a or not b:
+        return False
+    return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
 
 
 def _remove_empty_dirs(d: Path) -> None:
@@ -769,7 +781,7 @@ class Engine:
             save_path = h.status().save_path
             root = Path(save_path) / top
             folder, names = self._names_before.get(tid, (None, None))
-            if folder == save_path and names is not None:
+            if _same_folder(folder, save_path) and names is not None:
                 existed = top.casefold() in names
             else:
                 existed = root.exists()

@@ -292,3 +292,22 @@ def test_content_path_and_magnet_uri(make_engine, tmp_path, payload):
     assert e.content_path(magnet) == str(dl)  # сведений нет — папка сохранения
     assert e.content_path("0" * 40) is None
     assert e.magnet_uri("0" * 40) == ""
+
+
+def test_folder_listing_skipped_on_network_paths(monkeypatch):
+    from torrentclient import engine
+
+    def must_not_list(path):
+        raise AssertionError("сетевую папку нельзя читать в потоке окна")
+
+    monkeypatch.setattr(engine.os, "listdir", must_not_list)
+    monkeypatch.setattr(engine.winshell, "is_network_path", lambda path: True)
+    assert engine._dir_names(r"\server\share\dl") is None
+
+
+def test_same_folder_ignores_case_and_separators():
+    from torrentclient.engine import _same_folder
+
+    assert _same_folder("D:/Загрузки/", r"d:\загрузки")
+    assert not _same_folder(r"D:\Загрузки", r"D:\Другое")
+    assert not _same_folder(None, r"D:\Загрузки")
