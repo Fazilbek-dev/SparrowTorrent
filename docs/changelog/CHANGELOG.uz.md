@@ -1,5 +1,13 @@
 # O‘zgarishlar jurnali
 
+## 0.5.2
+
+Torrentlar kamroq xalaqit beradi: internet kerak bo‘lganda sokin rejim, o‘zingiz belgilagan muddatcha tarqatish va filmni yuklab bo‘lishini kutmay ko‘rish imkoniyati.
+
+- Sokin rejim: oynaning pastida, tezliklar yonidagi toshbaqa. U yoqilgan paytda sokin cheklovlar amal qiladi (odatda yuklab olish 1 MB/s, uzatish 205 KB/s). “Sozlamalar → Tezlik” bo‘limida ularni o‘zgartirish va jadvalni yoqish mumkin: vaqt va hafta kunlari, masalan ish kunlari soat 9 dan 18 gacha. Toshbaqani bosish jadvaldagi eng yaqin o‘zgarishgacha amal qiladi.
+- “Tarqatish muddati…” “Sozlamalar → Asosiy” bo‘limida: cheklovsiz (avvalgidek), hajmicha tarqatguncha, 24 soat yoki 7 kun. Keyin torrent “Tarqatish yakunlandi” yozuvi bilan pauzaga qo‘yiladi yoki ro‘yxatdan olib tashlanadi; fayllar qoladi. Alohida torrent uchun o‘z qiymatini uning menyusida belgilash mumkin. Bunday torrentda “Davom ettirish” cheklovni olib tashlaydi, “Hammasini davom ettirish” esa unga tegmaydi.
+- “Yuklanayotganda ko‘rish” torrent menyusida va “Fayllar” yorlig‘ida (video faylni sichqonchaning o‘ng tugmasi bilan bosing). Fayl tartib bilan yuklanadi, avval boshi va oxiri. Boshi tayyor bo‘lganda kartada “Ko‘rishga tayyor” paydo bo‘ladi, “Ko‘rish” tugmasi esa faylni pleyeringizda ochadi. Yuklash video ijrosidan sekinroq bo‘lsa, pleyer to‘xtab kutadi.
+
 ## 0.5.1
 
 Manzilingizni boshqa ishtirokchilar va trekerlardan yashirish mumkin: VPN orqali yoki SOCKS5 proksi orqali. Odatda hammasi avvalgidek ishlaydi, yoqish esa “Sozlamalar → Qo‘shimcha → Manzilimni yashirish” bo‘limida.

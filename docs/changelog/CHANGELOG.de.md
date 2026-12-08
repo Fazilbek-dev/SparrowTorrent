@@ -1,5 +1,13 @@
 # Änderungsprotokoll
 
+## 0.5.2
+
+Torrents stören weniger: ein Ruhemodus für Zeiten, in denen Sie das Internet brauchen, Teilen so lange, wie Sie es festlegen, und einen Film können Sie ansehen, ohne das Ende des Downloads abzuwarten.
+
+- Ruhemodus: eine Schildkröte unten im Fenster neben den Geschwindigkeiten. Solange sie eingeschaltet ist, gelten die ruhigen Begrenzungen (standardmäßig 1 MB/s Download, 205 KB/s Upload). Unter „Einstellungen → Geschwindigkeit“ können Sie sie ändern und einen Zeitplan einschalten: Uhrzeit und Wochentage, zum Beispiel werktags von 9 bis 18 Uhr. Ein Klick auf die Schildkröte gilt bis zur nächsten Änderung im Zeitplan.
+- „Teilen bis…“ unter „Einstellungen → Allgemein“: ohne Begrenzung (wie bisher), bis ich ebenso viel geteilt habe, 24 Stunden oder 7 Tage. Danach wird der Torrent mit „Teilen beendet“ pausiert oder aus der Liste entfernt; die Dateien bleiben. Ein einzelner Torrent kann in seinem Menü einen eigenen Wert bekommen. „Fortsetzen“ bei so einem Torrent hebt die Begrenzung auf, „Alle fortsetzen“ lässt sie unberührt.
+- „Ansehen, während es lädt“ im Torrent-Menü und auf der Registerkarte „Dateien“ (Rechtsklick auf eine Videodatei). Die Datei wird der Reihe nach geladen, Anfang und Ende zuerst. Ist der Anfang fertig, erscheint auf der Karte „Bereit zum Ansehen“, und die Schaltfläche „Ansehen“ öffnet die Datei in Ihrem Player. Lädt der Download langsamer, als das Video läuft, hält der Player an und wartet.
+
 ## 0.5.1
 
 Sie können Ihre Adresse jetzt vor anderen Peers und Trackern verbergen: über ein VPN oder über einen SOCKS5-Proxy. Standardmäßig funktioniert alles wie bisher; eingeschaltet wird es unter „Einstellungen → Erweitert → Meine Adresse verbergen“.

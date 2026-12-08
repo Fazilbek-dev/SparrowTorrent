@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.5.2
+
+Les torrents gênent moins : un mode discret pour quand vous avez besoin d’internet, un partage aussi longtemps que vous le décidez, et un film que l’on peut regarder sans attendre la fin du téléchargement.
+
+- Mode discret : une tortue en bas de la fenêtre, à côté des vitesses. Tant qu’elle est activée, les limites discrètes s’appliquent (par défaut 1 Mo/s en téléchargement, 205 Ko/s en envoi). Dans « Paramètres → Vitesse », vous pouvez les modifier et activer un horaire : heure et jours de la semaine, par exemple en semaine de 9 h à 18 h. Un clic sur la tortue vaut jusqu’au prochain changement de l’horaire.
+- « Partager jusqu’à… » dans « Paramètres → Général » : sans limite (comme avant), jusqu’à avoir partagé autant, 24 heures ou 7 jours. Ensuite, le torrent se met en pause avec « Partage terminé » ou est retiré de la liste ; les fichiers restent. Un torrent peut avoir sa propre valeur dans son menu. « Reprendre » sur un tel torrent lève la limite, tandis que « Tout reprendre » n’y touche pas.
+- « Regarder pendant le téléchargement » dans le menu du torrent et dans l’onglet « Fichiers » (clic droit sur un fichier vidéo). Le fichier se télécharge dans l’ordre, le début et la fin d’abord. Quand le début est prêt, la carte affiche « Prêt à regarder », et le bouton « Regarder » ouvre le fichier dans votre lecteur. Si le téléchargement est plus lent que la lecture, le lecteur s’arrêtera et attendra.
+
 ## 0.5.1
 
 Vous pouvez désormais masquer votre adresse aux autres pairs et aux trackers : via un VPN ou via un proxy SOCKS5. Par défaut, tout fonctionne comme avant ; cela s’active dans « Paramètres → Avancé → Masquer mon adresse ».

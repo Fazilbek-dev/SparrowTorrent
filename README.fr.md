@@ -47,6 +47,12 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 
 **Priorité des fichiers.** Dans l’onglet « Fichiers », chaque fichier a « Haute », « Normale », « Basse » ou « Ne pas télécharger ». Une case décochée signifie « Ne pas télécharger ».
 
+**Mode discret.** La tortue en bas de la fenêtre active des limites de vitesse discrètes (par défaut 1 Mo/s en téléchargement, 205 Ko/s en envoi) pour que les torrents ne gênent pas quand vous avez besoin d’internet. Dans « Paramètres → Vitesse », vous pouvez définir vos propres limites et un horaire par heure et jours de la semaine.
+
+**Partager jusqu’à.** « Paramètres → Général » : sans limite, jusqu’à avoir partagé autant, 24 heures ou 7 jours, puis mettre en pause (« Partage terminé ») ou retirer de la liste (les fichiers restent). Un torrent peut avoir sa propre valeur dans son menu.
+
+**Regarder pendant le téléchargement.** Dans le menu du torrent ou par clic droit sur un fichier vidéo dans l’onglet « Fichiers ». Le fichier se télécharge dans l’ordre ; quand son début est prêt, le bouton « Regarder » l’ouvre dans votre lecteur. Si le téléchargement est plus lent que la lecture, le lecteur attendra.
+
 **Masquer mon adresse.** « Paramètres → Avancé » : « Ne pas masquer » (par défaut), « Via le VPN » (les torrents ne fonctionnent que par la connexion choisie ; si elle disparaît, ils se mettent en pause, et si elle revient, ils reprennent) ou « Via un proxy SOCKS5 » (le mot de passe est stocké chiffré par Windows, il y a un bouton « Vérifier »). Si le proxy ne laisse pas passer l’UDP, les torrents sans trackers ne trouveront pas de pairs : pour la pleine vitesse, prenez un VPN ou « Ne pas masquer ».
 
 **Programmes dans les torrents.** Les programmes (`.exe`, `.msi`, `.bat`, raccourcis `.lnk`, etc.) présents dans un torrent ne sont pas téléchargés par défaut : une barre avec le bouton « Les télécharger aussi » apparaît au-dessus de la liste des fichiers. Les fichiers qui se font passer pour autre chose (par exemple `film.mp4.exe`) sont affichés en rouge et ne peuvent être cochés qu’à la main. Chaque fichier téléchargé reçoit la marque « provenant d’Internet », comme depuis un navigateur, donc Windows demande confirmation avant de lancer un programme.

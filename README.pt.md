@@ -47,6 +47,12 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 
 **Prioridade dos arquivos.** Na aba “Arquivos” cada arquivo tem “Alta”, “Normal”, “Baixa” ou “Não baixar”. Uma caixa desmarcada significa “Não baixar”.
 
+**Modo silencioso.** A tartaruga na parte de baixo da janela liga limites de velocidade silenciosos (por padrão, 1 MB/s de download e 205 KB/s de envio) para que os torrents não atrapalhem quando você precisa da internet. Em “Configurações → Velocidade” você pode definir seus próprios limites e um horário por hora e dias da semana.
+
+**Compartilhar até.** “Configurações → Geral”: sem limite, até eu compartilhar o mesmo tanto, 24 horas ou 7 dias, e depois pausar (“Compartilhamento concluído”) ou remover da lista (os arquivos ficam). Um torrent pode ter seu próprio valor no menu dele.
+
+**Assistir durante o download.** No menu do torrent ou com o botão direito em um arquivo de vídeo na aba “Arquivos”. O arquivo é baixado em ordem; quando o começo está pronto, o botão “Assistir” o abre no seu player. Se o download for mais lento que a reprodução, o player vai esperar.
+
 **Ocultar meu endereço.** “Configurações → Avançado”: “Não ocultar” (padrão), “Pela VPN” (os torrents funcionam só pela conexão escolhida; se ela some, são pausados, e quando volta, continuam) ou “Por um proxy SOCKS5” (a senha é guardada criptografada pelo Windows, há um botão “Verificar”). Se o proxy não deixa passar UDP, torrents sem trackers não encontram pares: para a velocidade total, use uma VPN ou “Não ocultar”.
 
 **Programas em torrents.** Programas (`.exe`, `.msi`, `.bat`, atalhos `.lnk` e assim por diante) dentro de um torrent não são baixados por padrão: acima da lista de arquivos aparece uma barra com o botão “Baixar também”. Arquivos que se passam por outra coisa (por exemplo, `filme.mp4.exe`) aparecem em vermelho e só podem ser marcados à mão. Todo arquivo baixado recebe a marca de “veio da internet”, como os de um navegador, então o Windows pergunta antes de executar um programa.

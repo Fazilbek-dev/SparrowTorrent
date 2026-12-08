@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.5.2
+
+Los torrents estorban menos: un modo silencioso para cuando necesitas internet, compartir durante el tiempo que decidas, y puedes ver una película sin esperar a que termine de descargarse.
+
+- Modo silencioso: una tortuga abajo en la ventana, junto a las velocidades. Mientras está activado, se aplican los límites silenciosos (por defecto 1 MB/s de descarga y 205 KB/s de subida). En “Configuración → Velocidad” puedes cambiarlos y activar un horario: hora y días de la semana, por ejemplo de lunes a viernes de 9 a 18. Un clic en la tortuga vale hasta el próximo cambio del horario.
+- “Compartir hasta…” en “Configuración → General”: sin límite (como antes), hasta compartir tanto como pesa, 24 horas o 7 días. Después el torrent se pone en pausa con “Compartir terminado” o se quita de la lista; los archivos se quedan. Un torrent concreto puede tener su propio valor en su menú. “Reanudar” en un torrent así quita el límite, y “Reanudar todo” no lo toca.
+- “Ver mientras se descarga” en el menú del torrent y en la pestaña “Archivos” (clic derecho en un archivo de video). El archivo se descarga en orden, primero el principio y el final. Cuando el principio está listo, la tarjeta muestra “Listo para ver” y el botón “Ver” abre el archivo en tu reproductor. Si la descarga es más lenta que la reproducción, el reproductor se detendrá y esperará.
+
 ## 0.5.1
 
 Ahora puedes ocultar tu dirección a otros pares y a los trackers: mediante una VPN o un proxy SOCKS5. Por defecto todo funciona como antes; se activa en “Configuración → Avanzado → Ocultar mi dirección”.

@@ -47,6 +47,12 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 **Priorität der Dateien.** Auf der Registerkarte „Dateien“ hat jede Datei „Hoch“, „Normal“, „Niedrig“ oder „Nicht herunterladen“. Ein entferntes Häkchen bedeutet „Nicht herunterladen“.
 
+**Ruhemodus.** Die Schildkröte unten im Fenster schaltet ruhige Geschwindigkeitsbegrenzungen ein (standardmäßig 1 MB/s Download, 205 KB/s Upload), damit Torrents nicht stören, wenn Sie das Internet brauchen. Unter „Einstellungen → Geschwindigkeit“ können Sie eigene Begrenzungen und einen Zeitplan nach Uhrzeit und Wochentagen festlegen.
+
+**Teilen bis.** „Einstellungen → Allgemein“: ohne Begrenzung, bis ich ebenso viel geteilt habe, 24 Stunden oder 7 Tage, und danach pausieren („Teilen beendet“) oder aus der Liste entfernen (Dateien bleiben). Ein Torrent kann in seinem Menü einen eigenen Wert haben.
+
+**Ansehen, während es lädt.** Im Torrent-Menü oder per Rechtsklick auf eine Videodatei auf der Registerkarte „Dateien“. Die Datei wird der Reihe nach geladen; ist ihr Anfang fertig, öffnet die Schaltfläche „Ansehen“ sie in Ihrem Player. Lädt der Download langsamer, als das Video läuft, wartet der Player.
+
 **Meine Adresse verbergen.** „Einstellungen → Erweitert“: „Nicht verbergen“ (Standard), „Über VPN“ (Torrents laufen nur über die gewählte Verbindung; fällt sie weg, werden sie pausiert, ist sie wieder da, laufen sie weiter) oder „Über einen SOCKS5-Proxy“ (das Passwort wird von Windows verschlüsselt gespeichert, es gibt die Schaltfläche „Prüfen“). Leitet der Proxy kein UDP durch, finden Torrents ohne Tracker keine Peers: Für volle Geschwindigkeit nehmen Sie ein VPN oder „Nicht verbergen“.
 
 **Programme in Torrents.** Programme (`.exe`, `.msi`, `.bat`, `.lnk`-Verknüpfungen und so weiter) in einem Torrent werden standardmäßig nicht heruntergeladen: Über der Dateiliste erscheint eine Leiste mit der Schaltfläche „Auch diese laden“. Dateien, die sich als etwas anderes ausgeben (zum Beispiel `film.mp4.exe`), werden rot angezeigt und lassen sich nur von Hand anhaken. Jede heruntergeladene Datei bekommt die Markierung „aus dem Internet“ wie aus einem Browser, deshalb fragt Windows vor dem Start eines Programms nach.

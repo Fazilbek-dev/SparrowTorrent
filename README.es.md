@@ -47,6 +47,12 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 **Prioridad de archivos.** En la pestaña “Archivos” cada archivo tiene “Alta”, “Normal”, “Baja” o “No descargar”. Una casilla sin marcar significa “No descargar”.
 
+**Modo silencioso.** La tortuga de abajo en la ventana activa límites de velocidad silenciosos (por defecto 1 MB/s de descarga y 205 KB/s de subida) para que los torrents no estorben cuando necesitas internet. En “Configuración → Velocidad” puedes fijar tus propios límites y un horario por hora y días de la semana.
+
+**Compartir hasta.** “Configuración → General”: sin límite, hasta compartir tanto como pesa, 24 horas o 7 días, y después pausar (“Compartir terminado”) o quitar de la lista (los archivos se quedan). Un torrent puede tener su propio valor en su menú.
+
+**Ver mientras se descarga.** En el menú del torrent o con clic derecho en un archivo de video en la pestaña “Archivos”. El archivo se descarga en orden; cuando su principio está listo, el botón “Ver” lo abre en tu reproductor. Si la descarga es más lenta que la reproducción, el reproductor esperará.
+
 **Ocultar mi dirección.** “Configuración → Avanzado”: “No ocultar” (por defecto), “A través de VPN” (los torrents funcionan solo a través de la conexión elegida; si desaparece, se ponen en pausa, y cuando vuelve, continúan) o “A través de un proxy SOCKS5” (Windows guarda la contraseña cifrada, hay un botón “Comprobar”). Si el proxy no deja pasar UDP, los torrents sin trackers no encontrarán pares: para la máxima velocidad usa una VPN o “No ocultar”.
 
 **Programas en torrents.** Los programas (`.exe`, `.msi`, `.bat`, accesos directos `.lnk` y similares) dentro de un torrent no se descargan por defecto: sobre la lista de archivos aparece una barra con el botón “Descargarlos también”. Los archivos que se hacen pasar por otra cosa (por ejemplo, `pelicula.mp4.exe`) se muestran en rojo y solo se pueden marcar a mano. Cada archivo descargado recibe la marca “de Internet”, como los de un navegador, así que Windows pregunta antes de ejecutar un programa.

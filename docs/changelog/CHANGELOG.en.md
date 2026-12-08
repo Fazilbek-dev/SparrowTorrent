@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2
+
+Torrents get in the way less: a quiet mode for when you need the internet, sharing for as long as you decide, and you can watch a movie before it finishes downloading.
+
+- Quiet mode: a turtle at the bottom of the window, next to the speeds. While it’s on, the quiet limits apply (by default 1 MB/s download, 205 KB/s upload). In “Settings → Speed” you can change them and turn on a schedule: time and days of the week, for example weekdays from 9 to 18. Clicking the turtle lasts until the next change in the schedule.
+- “Share until…” in “Settings → General”: no limit (as before), until I’ve shared as much, 24 hours or 7 days. Then the torrent pauses with “Sharing finished” or is removed from the list; the files stay. A single torrent can have its own value in its menu. “Resume” on such a torrent lifts the limit, while “Resume all” leaves it alone.
+- “Watch while downloading” in the torrent menu and on the “Files” tab (right-click a video file). The file downloads in order, its start and end first. When the start is ready, the card shows “Ready to watch”, and the “Watch” button opens the file in your player. If downloading is slower than playback, the player will stop and wait.
+
 ## 0.5.1
 
 You can now hide your address from other peers and trackers: through a VPN or through a SOCKS5 proxy. By default everything works as before; turn it on in “Settings → Advanced → Hide my address”.

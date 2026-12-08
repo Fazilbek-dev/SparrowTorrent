@@ -47,6 +47,12 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 **Fayllar ustuvorligi.** “Fayllar” yorlig‘ida har bir faylda “Yuqori”, “Oddiy”, “Past” yoki “Yuklab olinmasin” bor. Olib tashlangan belgi “Yuklab olinmasin” degani.
 
+**Sokin rejim.** Oynaning pastidagi toshbaqa sokin tezlik cheklovlarini yoqadi (odatda yuklab olish 1 MB/s, uzatish 205 KB/s), shunda internet kerak bo‘lganda torrentlar xalaqit bermaydi. “Sozlamalar → Tezlik” bo‘limida o‘z cheklovlaringizni va vaqt hamda hafta kunlari bo‘yicha jadvalni belgilash mumkin.
+
+**Tarqatish muddati.** “Sozlamalar → Asosiy”: cheklovsiz, hajmicha tarqatguncha, 24 soat yoki 7 kun, so‘ng pauza (“Tarqatish yakunlandi”) yoki ro‘yxatdan olib tashlash (fayllar qoladi). Torrent uchun uning menyusida o‘z qiymatini tanlash mumkin.
+
+**Yuklanayotganda ko‘rish.** Torrent menyusida yoki “Fayllar” yorlig‘ida video faylni o‘ng tugma bilan bosib. Fayl tartib bilan yuklanadi; boshi tayyor bo‘lganda “Ko‘rish” tugmasi uni pleyerda ochadi. Yuklash ijrodan sekinroq bo‘lsa, pleyer kutadi.
+
 **Manzilimni yashirish.** “Sozlamalar → Qo‘shimcha”: “Yashirmaslik” (odatda), “VPN orqali” (torrentlar faqat tanlangan ulanish orqali ishlaydi; u yo‘qolsa — pauza, qaytsa — davom etadi) yoki “SOCKS5 proksi orqali” (parol Windows vositalari bilan shifrlangan holda saqlanadi, “Tekshirish” tugmasi bor). Proksi UDP o‘tkazmasa, trekersiz torrentlar ishtirokchilarni topa olmaydi: to‘liq tezlik uchun VPN yoki “Yashirmaslik” dan foydalaning.
 
 **Torrentlardagi dasturlar.** Torrent ichidagi dasturlar (`.exe`, `.msi`, `.bat`, `.lnk` yorliqlari va hokazo) odatda yuklab olinmaydi: fayllar ro‘yxati tepasida “Ularni ham yuklab olish” tugmali qator paydo bo‘ladi. Boshqa narsa bo‘lib ko‘rinadigan fayllar (masalan, `film.mp4.exe`) qizil rangda ko‘rsatiladi va ularni faqat qo‘lda belgilash mumkin. Yuklab olingan har bir faylga brauzerdagidek “internetdan” belgisi qo‘yiladi, shuning uchun Windows dasturni ishga tushirishdan oldin so‘raydi.

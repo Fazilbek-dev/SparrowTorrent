@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## 0.5.2
+
+Torrentler daha az engel olur: internete ihtiyaç duyduğunuzda sessiz mod, karar verdiğiniz kadar paylaşma ve bir filmi indirme bitmeden izleyebilme.
+
+- Sessiz mod: pencerenin altında, hızların yanında bir kaplumbağa. Açık olduğu sürece sessiz sınırlar geçerlidir (varsayılan olarak indirme 1 MB/s, yükleme 205 KB/s). “Ayarlar → Hız” bölümünde bunları değiştirebilir ve bir zamanlama açabilirsiniz: saat ve haftanın günleri, örneğin hafta içi 9 ile 18 arası. Kaplumbağaya tıklamak, zamanlamadaki bir sonraki değişikliğe kadar geçerlidir.
+- “Paylaşma sınırı…” “Ayarlar → Genel” bölümünde: sınırsız (eskisi gibi), boyutu kadar paylaşana dek, 24 saat ya da 7 gün. Sonra torrent “Paylaşım tamamlandı” yazısıyla duraklatılır ya da listeden kaldırılır; dosyalar kalır. Tek bir torrentin kendi değeri menüsünden verilebilir. Böyle bir torrentte “Sürdür” sınırı kaldırır, “Tümünü sürdür” ise ona dokunmaz.
+- “İndirirken izle”, torrent menüsünde ve “Dosyalar” sekmesinde (bir video dosyasına sağ tıklayın). Dosya sırayla indirilir, önce başı ve sonu. Başlangıç hazır olunca kartta “İzlemeye hazır” görünür ve “İzle” düğmesi dosyayı oynatıcınızda açar. İndirme, videonun oynamasından yavaşsa oynatıcı durup bekler.
+
 ## 0.5.1
 
 Adresinizi diğer eşlerden ve izleyicilerden gizleyebilirsiniz: VPN üzerinden ya da SOCKS5 proxy üzerinden. Varsayılan olarak her şey eskisi gibi çalışır; “Ayarlar → Gelişmiş → Adresimi gizle” bölümünden açılır.

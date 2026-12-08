@@ -47,6 +47,12 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 **File priority.** On the “Files” tab every file has “High”, “Normal”, “Low” or “Don't download”. An unchecked box means “Don't download”.
 
+**Quiet mode.** The turtle at the bottom of the window turns on quiet speed limits (by default 1 MB/s download, 205 KB/s upload) so torrents don't get in the way when you need the internet. In “Settings → Speed” you can set your own limits and a schedule by time and days of the week.
+
+**Share until.** “Settings → General”: no limit, until I've shared as much, 24 hours or 7 days, and then pause (“Sharing finished”) or remove from the list (the files stay). A torrent can have its own value in its menu.
+
+**Watch while downloading.** In the torrent menu or by right-clicking a video file on the “Files” tab. The file downloads in order; when its start is ready, the “Watch” button opens it in your player. If downloading is slower than playback, the player will wait.
+
 **Hide my address.** “Settings → Advanced”: “Don't hide” (the default), “Through VPN” (torrents work only through the chosen connection; if it drops they pause, when it's back they continue) or “Through a SOCKS5 proxy” (the password is stored encrypted by Windows, there's a “Check” button). If the proxy doesn't pass UDP, torrents without trackers won't find peers: for full speed use a VPN or “Don't hide”.
 
 **Programs in torrents.** Programs (`.exe`, `.msi`, `.bat`, `.lnk` shortcuts and so on) inside a torrent aren't downloaded by default: a bar with a “Download them too” button appears above the file list. Files that pose as something else (for example, `movie.mp4.exe`) are shown in red, and you can only tick them by hand. Every downloaded file gets the “from the internet” mark, as from a browser, so Windows asks before running a program.

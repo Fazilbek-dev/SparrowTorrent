@@ -47,6 +47,12 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 
 **Dosya önceliği.** “Dosyalar” sekmesinde her dosyanın önceliği “Yüksek”, “Normal”, “Düşük” veya “İndirilmesin” olur. İşareti kaldırılmış kutu “İndirilmesin” demektir.
 
+**Sessiz mod.** Pencerenin altındaki kaplumbağa, sessiz hız sınırlarını açar (varsayılan olarak indirme 1 MB/s, yükleme 205 KB/s); böylece internete ihtiyaç duyduğunuzda torrentler engel olmaz. “Ayarlar → Hız” bölümünde kendi sınırlarınızı ve saate ve haftanın günlerine göre bir zamanlama belirleyebilirsiniz.
+
+**Paylaşma sınırı.** “Ayarlar → Genel”: sınırsız, boyutu kadar paylaşana dek, 24 saat ya da 7 gün; sonra duraklat (“Paylaşım tamamlandı”) ya da listeden kaldır (dosyalar kalır). Bir torrentin menüsünde kendi değeri olabilir.
+
+**İndirirken izle.** Torrent menüsünde ya da “Dosyalar” sekmesinde bir video dosyasına sağ tıklayarak. Dosya sırayla indirilir; başı hazır olunca “İzle” düğmesi onu oynatıcınızda açar. İndirme oynatmadan yavaşsa oynatıcı bekler.
+
 **Adresimi gizle.** “Ayarlar → Gelişmiş”: “Gizleme” (varsayılan), “VPN üzerinden” (torrentler yalnızca seçilen bağlantı üzerinden çalışır; bağlantı kopunca duraklatılır, geri gelince devam eder) ya da “SOCKS5 proxy üzerinden” (parola Windows tarafından şifrelenerek saklanır, “Denetle” düğmesi vardır). Proxy UDP geçirmiyorsa izleyicisiz torrentler eş bulamaz: tam hız için VPN’i ya da “Gizleme”yi kullanın.
 
 **Torrentlerdeki programlar.** Torrentin içindeki programlar (`.exe`, `.msi`, `.bat`, `.lnk` kısayolları vb.) varsayılan olarak indirilmez: dosya listesinin üstünde “Bunları da indir” düğmeli bir çubuk görünür. Başka bir şey gibi görünen dosyalar (örneğin `film.mp4.exe`) kırmızı gösterilir ve yalnızca elle işaretlenebilir. İndirilen her dosyaya tarayıcıdaki gibi “internetten” işareti konur; bu yüzden Windows bir programı çalıştırmadan önce sorar.
