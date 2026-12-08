@@ -400,3 +400,17 @@ def test_files_tab_disguised_bar_without_button(qtbot, panel, engine, tmp_path):
     assert not bar.isHidden() and bar.download_button.isHidden()
     assert bar.property("role") == "notice-bad"
     assert panel.files_tab.locked() == {fake}
+
+
+def test_files_tab_video_menu_starts_stream(qtbot, panel, engine, tmp_path):
+    payload = make_payload(tmp_path / "v", file_names=("film.mkv", "notes.txt"))
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    video = next(f.index for f in engine.files(tid) if f.path.endswith("film.mkv"))
+    _show(panel, engine, tid)
+    item = panel.files_tab.file_items()[video]
+    menu = panel.file_menu(item)
+    assert [a.text() for a in menu.actions()] == ["Смотреть, пока качается"]
+    menu.actions()[0].trigger()
+    assert engine.stream_file(tid) == video
+    other = panel.files_tab.file_items()[1 - video]
+    assert panel.file_menu(other) is None

@@ -450,7 +450,8 @@ class CardDelegate(QStyledItemDelegate):
     def _quick_keys(self, v: TorrentView) -> list[str]:
         # «Пауза» или ▶ «Продолжить» есть всегда; у ошибки ▶ снимает её и пробует снова (как
         # кнопка панели), даже если выбрать другую папку нельзя (нет места и т. п.).
-        keys = ["toggle"]
+        keys = ["watch"] if v.stream == "ready" else []
+        keys.append("toggle")
         if v.state not in ("metadata", "error"):
             keys.append("folder")
         keys.append("more")
@@ -590,7 +591,7 @@ class CardDelegate(QStyledItemDelegate):
     def _paint_buttons(self, painter: QPainter, v: TorrentView, p: Palette, m: _Metrics,
                        buttons: dict[str, QRect], mouse: QPoint | None) -> None:
         names = {"toggle": "play" if _resumes(v) else "pause", "folder": "folder",
-                 "more": "more"}
+                 "more": "more", "watch": "watch"}
         size = m.s(14)
         for key, r in buttons.items():
             if key not in names:
@@ -687,6 +688,7 @@ class TorrentListView(QListView):
     """Список карточек. Кнопки на карточках выдают сигналы и не меняют выделение."""
 
     toggle_requested = Signal(str)
+    watch_requested = Signal(str)  # «Смотреть» (просмотр во время загрузки)
     open_folder_requested = Signal(str)
     menu_requested = Signal(str, QPoint)
     relocate_requested = Signal(str)
@@ -800,6 +802,8 @@ class TorrentListView(QListView):
         tid = idx.data(VIEW_ROLE).tid
         if key == "toggle":
             self.toggle_requested.emit(tid)
+        elif key == "watch":
+            self.watch_requested.emit(tid)
         elif key == "folder":
             self.open_folder_requested.emit(tid)
         elif key == "relocate":

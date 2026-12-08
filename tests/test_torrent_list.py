@@ -500,3 +500,11 @@ def test_search_ukrainian_letters_transliterate():
     for query, tid in (("кіно", "k"), ("ґанок", "g"), ("євхен", "e"), ("їжак", "y")):
         proxy.set_search(query)
         assert _tids(proxy) == [tid]
+
+
+def test_watch_button_only_when_ready(qtbot):
+    delegate = CardDelegate()
+    rect = QRect(0, 0, 1000, 112)
+    assert "watch" in delegate.button_rects(rect, _view("w", stream="ready"), True)
+    assert "watch" not in delegate.button_rects(rect, _view("w", stream="preparing"), True)
+    assert "watch" not in delegate.button_rects(rect, _view("w"), True)

@@ -215,6 +215,12 @@ class DemoEngine:
     def magnet_uri(self, tid: str) -> str:
         return f"magnet:?xt=urn:btih:{tid}" if tid in self._views else ""
 
+    def stream_file(self, tid: str) -> int | None:
+        return None  # в демонстрации ничего не смотрят
+
+    def start_stream(self, tid: str, file_index: int) -> None:
+        pass
+
     def seed_limit(self, tid: str) -> str | None:
         return None  # «как в настройках»
 

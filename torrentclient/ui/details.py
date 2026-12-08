@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import safety
+from torrentclient import media, safety
 from torrentclient.engine import FILE_PRIORITIES, Engine, FileView, TorrentView
 from torrentclient.i18n import t
 from torrentclient.ui import icons
@@ -60,6 +60,7 @@ from torrentclient.ui.wording import (
     people,
     ratio_text,
     tracker_columns,
+    menu_label,
 )
 
 _CHECKED = Qt.CheckState.Checked
@@ -666,15 +667,20 @@ class DetailsPanel(QTabWidget):
     `open_folder(tid)` — что делает кнопка «Открыть папку» (то же, что в меню торрента)."""
 
     def __init__(self, engine: Engine, parent: QWidget | None = None,
-                 open_folder: Callable[[str], None] | None = None) -> None:
+                 open_folder: Callable[[str], None] | None = None,
+                 watch: Callable[[str], None] | None = None) -> None:
         super().__init__(parent)
         self._engine = engine
+        self._watch = watch
         self._open_folder = open_folder
         self._view: TorrentView | None = None
         self._apply_tid: str | None = None  # выбор файлов ждёт отправки в движок
 
         self.files_tab = FileTree()
         self.files_tab.edited.connect(self._on_files_edited)
+        # Правый щелчок по видеофайлу — «Смотреть, пока качается» / «Смотреть».
+        self.files_tab.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.files_tab.customContextMenuRequested.connect(self._on_files_menu)
         # Вкладка «Файлы»: полоса «программы не скачиваются» над деревом файлов.
         self.files_page = QWidget()
         files_col = QVBoxLayout(self.files_page)
@@ -884,6 +890,37 @@ class DetailsPanel(QTabWidget):
 
     def priority_menu(self, item: QTreeWidgetItem) -> QMenu:
         return self.files_tab.priority_menu(item)
+
+    def file_menu(self, item: QTreeWidgetItem) -> QMenu | None:
+        """Меню видеофайла (None — не видео или торрента нет)."""
+        index = item.data(COL_NAME, INDEX_ROLE)
+        tid = self.tid
+        if index is None or tid is None:
+            return None
+        files = self._engine.files(tid)
+        if not 0 <= index < len(files) or not media.is_video(files[index].path):
+            return None
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        view = self._view
+        if (self._watch is not None and view is not None and view.stream == "ready"
+                and self._engine.stream_file(tid) == index):
+            menu.addAction(menu_label("watch")).triggered.connect(lambda: self._watch(tid))
+        if files[index].progress < 1:
+            menu.addAction(menu_label("watch_start")).triggered.connect(
+                lambda: self._start_watch(tid, index))
+        return menu if menu.actions() else None
+
+    def _start_watch(self, tid: str, index: int) -> None:
+        self._apply_priorities()  # неотправленный выбор файлов — до просмотра
+        self._engine.start_stream(tid, index)
+        self.refresh()
+
+    def _on_files_menu(self, pos) -> None:
+        item = self.files_tab.itemAt(pos)
+        menu = self.file_menu(item) if item is not None else None
+        if menu is not None:
+            menu.popup(self.files_tab.viewport().mapToGlobal(pos))
 
     def _fill_files(self) -> None:
         # Без метаданных список пуст; дерево строится, как только они появятся.

@@ -1611,3 +1611,46 @@ def test_menu_seed_limit(qtbot, window, engine, payload, tmp_path):
     assert [a.isChecked() for a in sub.actions()] == [False, False, False, True, False]
     _item(sub, "Как в настройках").trigger()
     assert engine.seed_limit(tid) is None
+
+
+def _video_torrent(tmp_path, engine):
+    from conftest import make_payload
+    payload = make_payload(tmp_path / "v", file_names=("film.mkv", "notes.txt"))
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    video = next(f.index for f in engine.files(tid) if f.path.endswith("film.mkv"))
+    return tid, video
+
+
+def test_menu_watch_while_downloading(qtbot, window, engine, tmp_path):
+    tid, video = _video_torrent(tmp_path, engine)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    _item(window.context_menu(), "Смотреть, пока качается").trigger()
+    assert engine.stream_file(tid) == video
+
+
+def test_menu_has_no_watch_without_video(qtbot, window, engine, payload, tmp_path):
+    engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    texts = [a.text() for a in window.context_menu().actions()]
+    assert "Смотреть, пока качается" not in texts and "Смотреть" not in texts
+
+
+def test_watch_opens_file_and_reports_error(qtbot, window, engine, tmp_path, monkeypatch):
+    tid, video = _video_torrent(tmp_path, engine)
+    opened, warnings = [], []
+    window.torrent_actions._open_file = opened.append
+    monkeypatch.setattr(window, "_show_warning", warnings.append)
+    window.torrent_actions.watch(tid)  # просмотр не выбран — ничего
+    assert opened == []
+    engine.start_stream(tid, video)
+    window.torrent_actions.watch(tid)
+    assert opened == [engine.file_paths(tid)[video]]
+
+    def broken(path):
+        raise OSError(1155, "no application")
+
+    window.torrent_actions._open_file = broken
+    window.torrent_actions.watch(tid)
+    assert warnings and "no application" in warnings[0]

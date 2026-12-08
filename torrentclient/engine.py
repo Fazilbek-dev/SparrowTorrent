@@ -145,6 +145,7 @@ class TorrentView:
     # «Смотреть, пока качается»: "" — не включено, "preparing" — начало ещё качается,
     # "ready" — можно открыть в проигрывателе.
     stream: Literal["", "preparing", "ready"] = ""
+    stream_ready: float = 0.0  # доля готового начала и конца файла (0..1)
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -345,7 +346,8 @@ def seed_limit_reached(limit: str, uploaded: int, wanted: int, seeding_seconds: 
 
 
 def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
-          seed_done: bool = False, stream: str = "") -> TorrentView:
+          seed_done: bool = False, stream: str = "", stream_ready: float = 0.0,
+          ) -> TorrentView:
     rate = st.download_payload_rate
     remaining = st.total_wanted - st.total_wanted_done
     return TorrentView(
@@ -370,6 +372,7 @@ def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
         waiting_for=waiting_for,
         seed_done=seed_done,
         stream=stream,
+        stream_ready=stream_ready,
     )
 
 
@@ -1185,7 +1188,7 @@ class Engine:
         progress = self.stream_progress(tid)
         stream = "" if progress is None else ("ready" if progress >= 1.0 else "preparing")
         return _view(tid, st, self._priority(tid), self._waiting_name(tid),
-                     bool(self._meta.get(tid, {}).get("seed_done")), stream)
+                     bool(self._meta.get(tid, {}).get("seed_done")), stream, progress or 0.0)
 
     def _waiting_name(self, tid: str) -> str:
         by = self._waiting.get(tid)

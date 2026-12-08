@@ -331,3 +331,12 @@ def test_added_text_date_follows_language():
 
 def test_status_line_seed_done():
     assert status_line(make(state="paused", seed_done=True), False) == "Раздача завершена"
+
+
+def test_status_line_stream():
+    assert status_line(make(state="downloading", stream="preparing", stream_ready=0.25),
+                       False) == "Готовим к просмотру… 25 %"
+    assert status_line(make(state="downloading", stream="ready", stream_ready=1.0),
+                       False) == "Можно смотреть"
+    assert status_line(make(state="seeding", progress=1.0, stream="ready"),
+                       False) == status_line(make(state="seeding", progress=1.0), False)

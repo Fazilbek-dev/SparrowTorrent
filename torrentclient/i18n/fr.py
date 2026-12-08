@@ -84,6 +84,11 @@ TEXTS: dict[str, str] = {
     # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
     "menu.move_top": "Télécharger en premier",
     "menu.priority": "Priorité",
+    "menu.watch": "Regarder",
+    "menu.watch_start": "Regarder pendant le téléchargement",
+    "status.stream_preparing": "Préparation de la lecture… {percent}",
+    "status.stream_ready": "Prêt à regarder",
+    "watch.failed": "Impossible d’ouvrir le fichier : {error}",
     "menu.seed_limit": "Partager jusqu’à",
     "seed.title": "Partager jusqu’à",
     "seed.default": "Comme dans les paramètres",

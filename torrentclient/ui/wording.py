@@ -273,6 +273,10 @@ def seed_limit_label(key: str | None) -> str:
 def status_line(v: TorrentView, stalled: bool) -> str:
     if v.state == "paused" and v.seed_done:
         return t("status.seed_done")
+    if v.stream and v.state == "downloading":
+        if v.stream == "ready":
+            return t("status.stream_ready")
+        return t("status.stream_preparing", percent=format_percent(v.stream_ready))
     if v.state in ("metadata", "checking", "seeding", "paused"):
         return t(f"status.{v.state}")
     if v.state == "downloading":

@@ -193,7 +193,8 @@ class MainWindow(QMainWindow):
         self.sidebar = FilterSidebar()
         self.sidebar.filter_changed.connect(self._on_filter_changed)
         body.addWidget(self.sidebar)
-        self.details = DetailsPanel(engine, open_folder=self.torrent_actions.open_folder)
+        self.details = DetailsPanel(engine, open_folder=self.torrent_actions.open_folder,
+                                    watch=self.torrent_actions.watch)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
         self.splitter.setProperty("role", "cards")
         self.splitter.addWidget(self._create_cards_page())
@@ -387,6 +388,7 @@ class MainWindow(QMainWindow):
         self.torrent_list.setModel(self.proxy)
         actions = self.torrent_actions
         self.torrent_list.toggle_requested.connect(actions.toggle)
+        self.torrent_list.watch_requested.connect(actions.watch)
         self.torrent_list.open_folder_requested.connect(actions.open_folder)
         self.torrent_list.relocate_requested.connect(actions.relocate)
         self.torrent_list.activated_tid.connect(actions.activate)

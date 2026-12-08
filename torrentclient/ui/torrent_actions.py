@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QActionGroup, QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QMenu, QMessageBox, QPushButton, QWidget
 
+from torrentclient import media
 from torrentclient.engine import Engine, TorrentView
 from torrentclient.i18n import t
 from torrentclient.ui import icons
@@ -72,8 +73,10 @@ class TorrentActions(QObject):
 
     def __init__(self, parent: QWidget, engine: Engine,
                  view_of: Callable[[str], TorrentView | None],
-                 remove: Callable[[list[str]], None], warn: Callable[[str], None]) -> None:
+                 remove: Callable[[list[str]], None], warn: Callable[[str], None],
+                 open_file: Callable[[str], None] = os.startfile) -> None:
         super().__init__(parent)
+        self._open_file = open_file
         self._parent = parent
         self._engine = engine
         self._view_of = view_of
@@ -99,6 +102,7 @@ class TorrentActions(QObject):
         menu.addAction(menu_label("move_top")).triggered.connect(lambda: e.move_to_top(tids))
         menu.addMenu(self._priority_menu(menu, tids))
         menu.addMenu(self._seed_menu(menu, tids))
+        self._add_watch_items(menu, tids)
         menu.addAction(action_label("folder")).triggered.connect(
             lambda: self.open_folder(tids[0]))
         menu.addAction(menu_label("copy_magnet")).triggered.connect(
@@ -131,6 +135,39 @@ class TorrentActions(QObject):
             a.setChecked(current == {key})
             a.triggered.connect(lambda _=False, k=key: self._engine.set_priority(tids, k))
         return sub
+
+    def _add_watch_items(self, menu: QMenu, tids: list[str]) -> None:
+        """«Смотреть, пока качается» (есть видео, торрент не докачан) и «Смотреть» (начало
+        готово) — для торрента, над которым открыто меню."""
+        if not tids:
+            return
+        tid = tids[0]
+        v = self._view_of(tid)
+        if v is None:
+            return
+        if v.stream == "ready":
+            menu.addAction(menu_label("watch")).triggered.connect(lambda: self.watch(tid))
+        if v.progress < 1 and media.largest_video(self._engine.files(tid)) is not None:
+            menu.addAction(menu_label("watch_start")).triggered.connect(
+                lambda: self.start_watch(tid))
+
+    def start_watch(self, tid: str, index: int | None = None) -> None:
+        """Просмотр самого большого видеофайла (или файла `index`)."""
+        if index is None:
+            index = media.largest_video(self._engine.files(tid))
+        if index is not None:
+            self._engine.start_stream(tid, index)
+
+    def watch(self, tid: str) -> None:
+        """Открыть выбранный для просмотра файл программой, назначенной Windows."""
+        index = self._engine.stream_file(tid)
+        paths = self._engine.file_paths(tid)
+        if index is None or not 0 <= index < len(paths):
+            return
+        try:
+            self._open_file(paths[index])
+        except OSError as e:
+            self._warn(t("watch.failed", error=e.strerror or e))
 
     def _seed_menu(self, parent: QMenu, tids: list[str]) -> QMenu:
         """«Раздавать до ▸ Как в настройках / Без ограничения / …» с галочкой у общего значения."""
