@@ -225,13 +225,18 @@ class RemoveFlow:
         if not tids:
             return
         n = len(tids)
-        ok, with_files = self._ask(tp("remove.confirm", n), checkbox=t("remove.checkbox"))
+        # Свои раздачи «Поделиться»: их файлы — ваши оригиналы, их не удаляем никогда.
+        shares = {tid for tid in tids if self._engine.is_own_share(tid)}
+        checkbox = None if shares == set(tids) else t("remove.checkbox")
+        ok, with_files = self._ask(tp("remove.confirm", n), checkbox=checkbox)
         if not ok:
             return
         # До remove(): после него движок о файлах торрента уже не знает.
         own = {tid: {_norm(p): p for p in self._engine.file_paths(tid)}
-               for tid in tids} if with_files else {}
+               for tid in tids if tid not in shares} if with_files else {}
         removed = self._engine.remove(tids)
+        for tid in shares:
+            removed.pop(tid, None)
         for tid in removed:
             # Прежнее задание для этого tid (торрент удалили и добавили снова до TorrentRemoved)
             # больше не действует: его файлы теперь принадлежат новому торренту.

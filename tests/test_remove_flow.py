@@ -544,3 +544,39 @@ def test_question_box_cancel_left_delete_right(qtbot, parent, clean_app):
         no = next(b for b in box.buttons() if b.text() == "Отмена")
         assert no.x() < yes.x()
         box.close()
+
+
+def _own_share(engine, tmp_path):
+    from torrentclient.engine import make_share_torrent
+    folder = tmp_path / "mine" / "Семья 2026"
+    folder.mkdir(parents=True)
+    (folder / "фото.jpg").write_bytes(b"x" * 50000)
+    tid = engine.add_share(make_share_torrent(str(folder)), str(folder.parent))
+    return tid, folder
+
+
+def test_own_share_removal_never_offers_files(parent, engine, tmp_path):
+    tid, folder = _own_share(engine, tmp_path)
+    ask, recycle = Asker((True, True)), Fake()
+    flow = _flow(engine, parent, ask, recycle=recycle)
+    flow.start([tid])
+    assert ask.calls[0]["checkbox"] is None
+    assert engine.torrents() == []
+    _deliver_removed(engine, flow, tid)
+    assert recycle.calls == [] and (folder / "фото.jpg").is_file()
+
+
+def test_mixed_removal_keeps_own_share_files(parent, engine, seeded, tmp_path):
+    tid, folder = seeded
+    own, own_folder = _own_share(engine, tmp_path)
+    recycle = Fake()
+    flow = _flow(engine, parent, Asker((True, True)), recycle=recycle)
+    flow.start([tid, own])
+    events = []
+    wait_until(lambda: TorrentRemoved(tid) in events and TorrentRemoved(own) in events,
+               engine, events=events)
+    for ev in events:
+        flow.on_event(ev)
+    recycled = [p for call in recycle.calls for p in call]
+    assert recycled and all("mine" not in p for p in recycled)
+    assert (own_folder / "фото.jpg").is_file()

@@ -841,6 +841,14 @@ class Engine:
         self._storage.save_torrent_file(tid, torrent)
         return tid
 
+    def network_reach(self) -> tuple[str, bool | None]:
+        """Внешний адрес ("" — неизвестен) и открыт ли порт на роутере (None — не знаем)."""
+        return self.external_address, self.port_mapped
+
+    def vpn_addresses(self) -> list[str]:
+        """Адреса VPN-подключения, к которым привязаны торренты (режим «Через VPN»)."""
+        return list(self._bind or [])
+
     def is_private_share(self, tid: str) -> bool:
         return bool(self._meta.get(tid, {}).get("private_share"))
 

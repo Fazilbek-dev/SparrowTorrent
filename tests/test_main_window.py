@@ -1130,12 +1130,12 @@ def test_drag_without_torrent_is_ignored(window, tmp_path):
 
 def test_gear_menu_has_settings_updates_about_exit(window, monkeypatch):
     actions = window.gear_menu.actions()
-    assert [a.isSeparator() for a in actions] == [False, False, False, True, False]
+    assert [a.isSeparator() for a in actions] == [False, True, False, False, False, True, False]
     items = [a for a in actions if not a.isSeparator()]
     assert [a.text() for a in items] == [
-        "Настройки…", "Проверить обновления…", "О программе", "Выход"]
-    assert items == [window.act_settings, window.act_check_updates, window.act_about,
-                     window.act_exit]
+        "Поделиться…", "Настройки…", "Проверить обновления…", "О программе", "Выход"]
+    assert items == [window.act_share, window.act_settings, window.act_check_updates,
+                     window.act_about, window.act_exit]
     shown = []
     monkeypatch.setattr(window.gear_menu, "popup", lambda pos, *a: shown.append(pos))
     window.gear_button.click()
@@ -1668,3 +1668,23 @@ def test_schedule_change_clears_manual_turtle(qtbot, engine, tmp_path):
     assert w._settings.quiet_manual == ""
     assert engine.quiet is True
     w.timer.stop()
+
+
+def test_menu_copy_link_for_friend(qtbot, window, engine, tmp_path, monkeypatch):
+    from torrentclient.engine import make_share_torrent
+    folder = tmp_path / "mine" / "Альбом"
+    folder.mkdir(parents=True)
+    (folder / "a.jpg").write_bytes(b"x" * 40000)
+    tid = engine.add_share(make_share_torrent(str(folder)), str(folder.parent))
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    copied = []
+    monkeypatch.setattr(window.torrent_actions, "set_clipboard_text", copied.append)
+    _item(window.context_menu(), "Скопировать ссылку для друга").trigger()
+    assert copied and "x.sparrow=private" in copied[0]
+    _item(window.context_menu(), "Скопировать magnet-ссылку").trigger()
+    assert "x.sparrow=private" in copied[-1]
+
+
+def test_share_button_exists(window):
+    assert window.act_share.text() == "Поделиться…"

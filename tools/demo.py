@@ -215,6 +215,24 @@ class DemoEngine:
     def magnet_uri(self, tid: str) -> str:
         return f"magnet:?xt=urn:btih:{tid}" if tid in self._views else ""
 
+    def is_private_share(self, tid: str) -> bool:
+        return False
+
+    def is_own_share(self, tid: str) -> bool:
+        return False
+
+    def share_link(self, tid: str, addresses: list[str]) -> str:
+        return ""
+
+    def network_reach(self) -> tuple[str, bool | None]:
+        return "", None
+
+    def vpn_addresses(self) -> list[str]:
+        return []
+
+    def add_share(self, torrent: bytes, save_path: str) -> str:
+        return ""
+
     def stream_file(self, tid: str) -> int | None:
         return None  # в демонстрации ничего не смотрят
 

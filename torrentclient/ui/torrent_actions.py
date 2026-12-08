@@ -74,9 +74,11 @@ class TorrentActions(QObject):
     def __init__(self, parent: QWidget, engine: Engine,
                  view_of: Callable[[str], TorrentView | None],
                  remove: Callable[[list[str]], None], warn: Callable[[str], None],
-                 open_file: Callable[[str], None] = os.startfile) -> None:
+                 open_file: Callable[[str], None] = os.startfile,
+                 share_addresses: Callable[[], list[str]] = lambda: []) -> None:
         super().__init__(parent)
         self._open_file = open_file
+        self._share_addresses = share_addresses
         self._parent = parent
         self._engine = engine
         self._view_of = view_of
@@ -107,6 +109,9 @@ class TorrentActions(QObject):
             lambda: self.open_folder(tids[0]))
         menu.addAction(menu_label("copy_magnet")).triggered.connect(
             lambda: self.copy_magnet(tids))
+        if tids and self._engine.is_private_share(tids[0]):
+            menu.addAction(menu_label("copy_share_link")).triggered.connect(
+                lambda: self.copy_magnet(tids[:1]))
         menu.addSeparator()
         menu.addAction(menu_label("recheck")).triggered.connect(lambda: e.recheck(tids))
         menu.addSeparator()
@@ -217,8 +222,15 @@ class TorrentActions(QObject):
         except OSError as e:
             self._warn(t("menu.open_folder_failed", path=path, error=e))
 
+    def _link(self, tid: str) -> str:
+        """Торрент «только по ссылке» — ссылка для друга (с адресом и пометкой), чтобы не выдать
+        «голую» ссылку; остальные — обычная magnet-ссылка."""
+        if self._engine.is_private_share(tid):
+            return self._engine.share_link(tid, self._share_addresses())
+        return self._engine.magnet_uri(tid)
+
     def copy_magnet(self, tids: list[str]) -> None:
-        links = [link for link in map(self._engine.magnet_uri, tids) if link]
+        links = [link for link in map(self._link, tids) if link]
         if links:
             self.set_clipboard_text("\n".join(links))
 

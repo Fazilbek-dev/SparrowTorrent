@@ -55,6 +55,7 @@ from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.remove_flow import RemoveFlow
 from torrentclient.ui.background import run_in_background
 from torrentclient.ui.settings_dialog import SettingsDialog, proxy_result_text
+from torrentclient.ui.share_dialog import ShareDialog
 from torrentclient.ui.sidebar import FilterSidebar
 from torrentclient.ui.status_bar import (
     ConnectionStatus,
@@ -133,6 +134,15 @@ def magnet_dialog(parent: QWidget, text: str) -> QInputDialog:
     return dlg
 
 
+def _private_v4(address: str) -> bool:
+    """Адрес домашней сети (10.*, 172.16–31.*, 192.168.*)."""
+    import ipaddress
+    try:
+        return ipaddress.IPv4Address(address).is_private
+    except ValueError:
+        return False
+
+
 def _schedule(s: Settings) -> tuple:
     """Что задаёт расписание тихого режима."""
     return (s.quiet_schedule, s.quiet_from, s.quiet_to, s.quiet_days)
@@ -178,7 +188,8 @@ class MainWindow(QMainWindow):
         self.torrent_actions = TorrentActions(
             self, engine, self._view_of,
             remove=lambda tids: self.remove_flow.start(tids),
-            warn=lambda text: self._show_warning(text))
+            warn=lambda text: self._show_warning(text),
+            share_addresses=lambda: self.share_addresses())
         self._queue: deque[tuple[AddRequest, float]] = deque()
         self._handling = False
         self._handled: dict[tuple[str, str], _Handled] = {}
@@ -272,6 +283,7 @@ class MainWindow(QMainWindow):
         # Надписи всех постоянных элементов окна ставит `_set_texts` (и при смене языка).
         self.act_add_file = QAction(self)
         self.act_add_magnet = QAction(self)
+        self.act_share = QAction(self)
         self.act_resume = QAction(self)
         self.act_pause = QAction(self)
         self.act_remove = QAction(self)
@@ -283,6 +295,7 @@ class MainWindow(QMainWindow):
         self.act_exit = QAction(self)
         self.act_add_file.triggered.connect(self._add_file)
         self.act_add_magnet.triggered.connect(self._add_magnet)
+        self.act_share.triggered.connect(self.open_share)
         self.act_resume.triggered.connect(lambda: self._engine.resume(self.selected_tids()))
         self.act_pause.triggered.connect(lambda: self._engine.pause(self.selected_tids()))
         self.act_remove.triggered.connect(lambda: self.remove_flow.start(self.selected_tids()))
@@ -298,6 +311,8 @@ class MainWindow(QMainWindow):
 
         # Строки меню нет (в макете её нет): эти пункты — в меню шестерёнки.
         self.gear_menu = QMenu(self)
+        self.gear_menu.addAction(self.act_share)
+        self.gear_menu.addSeparator()
         self.gear_menu.addActions([self.act_settings, self.act_check_updates, self.act_about])
         self.gear_menu.addSeparator()
         self.gear_menu.addAction(self.act_exit)
@@ -322,11 +337,13 @@ class MainWindow(QMainWindow):
         layout.setSpacing(8)
         self.add_button = self._action_button(self.act_add_file, "add", primary=True)
         self.magnet_button = self._action_button(self.act_add_magnet, "magnet")
+        self.share_button = self._action_button(self.act_share, "share")
         self.resume_button = self._action_button(self.act_resume, "play")
         self.pause_button = self._action_button(self.act_pause, "pause")
         self.remove_button = self._action_button(self.act_remove, "trash")
         layout.addWidget(self.add_button)
         layout.addWidget(self.magnet_button)
+        layout.addWidget(self.share_button)
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.VLine)
         sep.setFixedHeight(20)
@@ -469,6 +486,7 @@ class MainWindow(QMainWindow):
                              (self.act_recheck, menu_label("recheck")),
                              (self.act_open_folder, action_label("folder")),
                              (self.act_settings, t("main.settings")),
+                             (self.act_share, t("share.action")),
                              (self.act_check_updates, t("main.check_updates")),
                              (self.act_about, t("main.about")),
                              (self.act_exit, t("main.exit"))):
@@ -752,6 +770,31 @@ class MainWindow(QMainWindow):
         диск и без движка. Принятые настройки потом проходят через `_apply_settings`."""
         if self._theme is not None:
             self._theme.apply(candidate)
+
+    def share_addresses(self) -> list[str]:
+        """Адреса для ссылки «Поделиться»: внешний (от libtorrent) и в домашней сети; в режиме
+        «Через VPN» — только адреса VPN-подключения."""
+        if self._settings.hide_mode == "vpn":
+            return self._engine.vpn_addresses()
+        external, _mapped = self._engine.network_reach()
+        found = [external] if external else []
+        for adapter in self._list_adapters():
+            if not netif.usable(adapter):
+                continue
+            for address in adapter.addresses:
+                if ":" not in address and _private_v4(address) and address not in found:
+                    found.append(address)
+        return found
+
+    def open_share(self) -> None:
+        dialog = ShareDialog(self._engine, self, self.share_addresses, self._settings.hide_mode)
+        try:
+            dialog.exec()
+            tid = dialog.tid
+        finally:
+            dialog.deleteLater()
+        if tid is not None:
+            self.select_tid(tid)
 
     def open_settings(self) -> None:
         dialog = SettingsDialog(self._settings, self, preview=self._preview_appearance,
