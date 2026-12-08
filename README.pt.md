@@ -51,6 +51,12 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 
 **Suspensão e desligamento.** Enquanto algo está baixando, o computador não entra em suspensão (dá para desligar isso em “Geral”). “Desligar o computador quando tudo for baixado” fica no menu da engrenagem e na bandeja, com contagem regressiva de 60 segundos e “Cancelar”.
 
+**Categorias.** Filmes, música, programas e livros são baixados cada um para a sua pasta. O aplicativo sugere a categoria na janela de adicionar pelo conteúdo do torrent; dá para mudá-la ali mesmo ou no menu do torrent (o que já foi baixado é movido). A lista de categorias fica à esquerda; as suas próprias categorias e pastas ficam em “Configurações → Categorias”.
+
+**Pasta para o que ainda está baixando.** “Configurações → Categorias → Enquanto baixa, manter os arquivos em uma pasta”: o que não terminou fica à parte, e o que terminou vai para a pasta da categoria.
+
+**Pasta monitorada.** “Adicionar arquivos .torrent de uma pasta”: coloque um .torrent na pasta escolhida e ele é adicionado sozinho; o arquivo é renomeado para “.torrent.added”.
+
 **Modo silencioso.** A tartaruga na parte de baixo da janela liga limites de velocidade silenciosos (por padrão, 1 MB/s de download e 205 KB/s de envio) para que os torrents não atrapalhem quando você precisa da internet. Em “Configurações → Velocidade” você pode definir seus próprios limites e um horário por hora e dias da semana.
 
 **Compartilhar até.** “Configurações → Geral”: sem limite, até eu compartilhar o mesmo tanto, 24 horas ou 7 dias, e depois pausar (“Compartilhamento concluído”) ou remover da lista (os arquivos ficam). Um torrent pode ter seu próprio valor no menu dele.

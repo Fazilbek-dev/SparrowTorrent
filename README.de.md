@@ -51,6 +51,12 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 **Ruhezustand und Herunterfahren.** Während etwas heruntergeladen wird, wechselt der Computer nicht in den Ruhezustand (das lässt sich unter „Allgemein“ ausschalten). „Computer herunterfahren, wenn alles heruntergeladen ist“ gibt es im Zahnrad-Menü und im Infobereich, mit einem 60-Sekunden-Countdown und „Abbrechen“.
 
+**Kategorien.** Filme, Musik, Programme und Bücher werden jeweils in einen eigenen Ordner heruntergeladen. Die App schlägt die Kategorie im Fenster zum Hinzufügen anhand des Torrent-Inhalts vor; Sie können sie dort oder im Torrent-Menü ändern (Heruntergeladenes wird verschoben). Die Kategorien stehen links; eigene Kategorien und Ordner finden Sie unter „Einstellungen → Kategorien“.
+
+**Ordner für Unfertiges.** „Einstellungen → Kategorien → Während des Downloads Dateien in einem Ordner halten“: Unfertiges bleibt separat, Fertiges wandert in den Kategorie-Ordner.
+
+**Überwachter Ordner.** „.torrent-Dateien aus einem Ordner hinzufügen“: Legen Sie eine .torrent-Datei in den gewählten Ordner, und sie wird von selbst hinzugefügt; die Datei wird in „.torrent.added“ umbenannt.
+
 **Ruhemodus.** Die Schildkröte unten im Fenster schaltet ruhige Geschwindigkeitsbegrenzungen ein (standardmäßig 1 MB/s Download, 205 KB/s Upload), damit Torrents nicht stören, wenn Sie das Internet brauchen. Unter „Einstellungen → Geschwindigkeit“ können Sie eigene Begrenzungen und einen Zeitplan nach Uhrzeit und Wochentagen festlegen.
 
 **Teilen bis.** „Einstellungen → Allgemein“: ohne Begrenzung, bis ich ebenso viel geteilt habe, 24 Stunden oder 7 Tage, und danach pausieren („Teilen beendet“) oder aus der Liste entfernen (Dateien bleiben). Ein Torrent kann in seinem Menü einen eigenen Wert haben.

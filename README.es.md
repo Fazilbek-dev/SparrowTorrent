@@ -51,6 +51,12 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 **Suspensión y apagado.** Mientras hay descargas, el equipo no se suspende (puedes desactivarlo en “General”). “Apagar el equipo cuando todo se haya descargado” está en el engranaje y en la bandeja, con una cuenta atrás de 60 segundos y “Cancelar”.
 
+**Categorías.** Las películas, la música, los programas y los libros se descargan cada uno en su carpeta. La aplicación sugiere la categoría en la ventana de añadir según el contenido del torrent; puedes cambiarla ahí o en el menú del torrent (lo descargado se moverá). La lista de categorías está a la izquierda; tus propias categorías y carpetas están en “Configuración → Categorías”.
+
+**Carpeta para lo que aún se descarga.** “Configuración → Categorías → Mientras se descarga, mantener los archivos en una carpeta”: lo no terminado se guarda aparte y lo terminado pasa a la carpeta de la categoría.
+
+**Carpeta vigilada.** “Añadir archivos .torrent desde una carpeta”: pon un .torrent en la carpeta elegida y se añade solo; el archivo se renombra a “.torrent.added”.
+
 **Modo silencioso.** La tortuga de abajo en la ventana activa límites de velocidad silenciosos (por defecto 1 MB/s de descarga y 205 KB/s de subida) para que los torrents no estorben cuando necesitas internet. En “Configuración → Velocidad” puedes fijar tus propios límites y un horario por hora y días de la semana.
 
 **Compartir hasta.** “Configuración → General”: sin límite, hasta compartir tanto como pesa, 24 horas o 7 días, y después pausar (“Compartir terminado”) o quitar de la lista (los archivos se quedan). Un torrent puede tener su propio valor en su menú.

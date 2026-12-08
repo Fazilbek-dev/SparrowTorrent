@@ -1,5 +1,16 @@
 # O‘zgarishlar jurnali
 
+## 0.6.1
+
+Fayllaringizda tartib: filmlar, musiqa, dasturlar va kitoblar o‘z jildlariga o‘zi joylashadi.
+
+- Toifalar: “Filmlar”, “Musiqa”, “Dasturlar”, “Kitoblar” va “Boshqa”, har birining yuklab olish jildi ichida o‘z jildi bor. Qo‘shish oynasida dastur torrent tarkibiga qarab (qaysi fayllar hajmi bo‘yicha ko‘proq ekaniga qarab) toifani taklif qiladi va fayllar darhol uning jildiga yuklab olinadi. Taklifni o‘zgartirish yoki jildni qo‘lda tanlash mumkin: unda torrent o‘sha yerga yuklab olinadi.
+- Magnet havolaning tarkibi hali noma’lum, shuning uchun odatda “O‘zi aniqlaydi” tanlangan: toifa torrent haqidagi ma’lumot kelganda tanlanadi.
+- Toifalar chapda, filtrlar ostida, torrentlar soni bilan turadi. Torrent toifasini uning menyusida o‘zgartirish mumkin: yuklab olingan fayllar yangi toifa jildiga ko‘chadi. Agar u yerda xuddi shunday nomli fayllar bo‘lsa, dastur ularga tegmaydi va ko‘chirib bo‘lmaganini xabar qiladi.
+- O‘z toifalaringiz, ularning nomlari va jildlari “Sozlamalar → Toifalar” bo‘limida.
+- “Yuklanayotganda fayllarni jildda saqlash”: tugallanmagan yuklamalar alohida jildda turadi, tayyorlarini dastur toifa jildiga o‘zi ko‘chiradi.
+- “Jilddan .torrent fayllarini qo‘shish”: tanlangan jildda paydo bo‘lgan yangi .torrent oynasiz, taklif qilingan toifa bilan o‘zi qo‘shiladi. Qo‘shilgan fayl ikki marta qo‘shilmasligi uchun “.torrent.added” deb qayta nomlanadi.
+
 ## 0.6.0
 
 Fayllaringizni do‘stlar bilan ulashishingiz mumkin, ularni faqat havolasi bor kishi oladi. Kompyuter esa endi yuklab olish o‘rtasida uxlab qolmaydi va hammasi yuklab olingach, o‘zi o‘chishi mumkin.

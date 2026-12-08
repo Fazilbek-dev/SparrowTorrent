@@ -51,6 +51,12 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 
 **Veille et extinction.** Pendant un téléchargement, l’ordinateur ne se met pas en veille (on peut le désactiver dans « Général »). « Éteindre l’ordinateur quand tout est téléchargé » se trouve dans le menu de l’engrenage et dans la zone de notification, avec un compte à rebours de 60 secondes et « Annuler ».
 
+**Catégories.** Les films, la musique, les programmes et les livres sont téléchargés chacun dans leur dossier. L’application suggère la catégorie dans la fenêtre d’ajout d’après le contenu du torrent ; vous pouvez la changer là ou dans le menu du torrent (ce qui est déjà téléchargé est déplacé). La liste des catégories est à gauche ; vos propres catégories et dossiers sont dans « Paramètres → Catégories ».
+
+**Dossier pour les téléchargements en cours.** « Paramètres → Catégories → Pendant le téléchargement, garder les fichiers dans un dossier » : ce qui n’est pas terminé reste à part, ce qui est terminé passe dans le dossier de la catégorie.
+
+**Dossier surveillé.** « Ajouter les fichiers .torrent d’un dossier » : déposez un .torrent dans le dossier choisi et il est ajouté tout seul ; le fichier est renommé en « .torrent.added ».
+
 **Mode discret.** La tortue en bas de la fenêtre active des limites de vitesse discrètes (par défaut 1 Mo/s en téléchargement, 205 Ko/s en envoi) pour que les torrents ne gênent pas quand vous avez besoin d’internet. Dans « Paramètres → Vitesse », vous pouvez définir vos propres limites et un horaire par heure et jours de la semaine.
 
 **Partager jusqu’à.** « Paramètres → Général » : sans limite, jusqu’à avoir partagé autant, 24 heures ou 7 jours, puis mettre en pause (« Partage terminé ») ou retirer de la liste (les fichiers restent). Un torrent peut avoir sa propre valeur dans son menu.

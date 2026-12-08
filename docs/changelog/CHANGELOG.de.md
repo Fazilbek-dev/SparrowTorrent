@@ -1,5 +1,16 @@
 # Änderungsprotokoll
 
+## 0.6.1
+
+Ordnung in Ihren Dateien: Filme, Musik, Programme und Bücher landen von selbst in ihren eigenen Ordnern.
+
+- Kategorien: „Filme“, „Musik“, „Programme“, „Bücher“ und „Sonstiges“, jede mit einem eigenen Ordner im Download-Ordner. Im Fenster zum Hinzufügen schlägt die App anhand des Torrent-Inhalts eine Kategorie vor (je nachdem, welche Dateien den meisten Platz belegen), und die Dateien werden direkt in deren Ordner heruntergeladen. Sie können den Vorschlag ändern oder selbst einen Ordner wählen: Dann wird der Torrent dorthin heruntergeladen.
+- Der Inhalt eines Magnet-Links ist noch nicht bekannt, deshalb ist standardmäßig „Automatisch bestimmen“ eingestellt: Die Kategorie wird gewählt, sobald die Torrent-Informationen eintreffen.
+- Die Kategorien stehen links unter den Filtern, mit der Anzahl der Torrents. Die Kategorie eines Torrents können Sie in seinem Menü ändern: Heruntergeladene Dateien wandern in den Ordner der neuen Kategorie. Liegen dort schon Dateien mit denselben Namen, lässt die App sie unangetastet und meldet, dass das Verschieben nicht geklappt hat.
+- Eigene Kategorien, ihre Namen und Ordner finden Sie unter „Einstellungen → Kategorien“.
+- „Während des Downloads Dateien in einem Ordner halten“: Unfertige Downloads bleiben in einem separaten Ordner, und fertige verschiebt die App in den Kategorie-Ordner.
+- „.torrent-Dateien aus einem Ordner hinzufügen“: Eine neue .torrent-Datei, die im gewählten Ordner auftaucht, wird von selbst hinzugefügt, ohne Fenster, mit der vorgeschlagenen Kategorie. Die hinzugefügte Datei wird in „.torrent.added“ umbenannt, damit sie nicht zweimal hinzugefügt wird.
+
 ## 0.6.0
 
 Sie können Ihre Dateien mit Freunden teilen, sodass nur Personen mit dem Link sie bekommen. Und der Computer schläft mitten im Download nicht mehr ein und kann sich selbst herunterfahren, wenn alles heruntergeladen ist.

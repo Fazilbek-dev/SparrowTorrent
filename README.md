@@ -51,6 +51,12 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 **Sleep and shutdown.** While something is downloading, the computer doesn't fall asleep (you can turn this off in “General”). “Shut down the computer when everything is downloaded” is in the gear menu and the tray, with a 60-second countdown and “Cancel”.
 
+**Categories.** Movies, music, programs and books each download into their own folder. The app suggests a category in the add window from the torrent's contents; you can change it there or in the torrent menu (downloaded files move). Categories are listed on the left; your own categories and folders are in “Settings → Categories”.
+
+**Folder for unfinished downloads.** “Settings → Categories → While downloading, keep files in a folder”: unfinished files stay apart, finished ones move to the category folder.
+
+**Watched folder.** “Add .torrent files from a folder”: put a .torrent in the chosen folder and it's added by itself; the file is renamed to “.torrent.added”.
+
 **Quiet mode.** The turtle at the bottom of the window turns on quiet speed limits (by default 1 MB/s download, 205 KB/s upload) so torrents don't get in the way when you need the internet. In “Settings → Speed” you can set your own limits and a schedule by time and days of the week.
 
 **Share until.** “Settings → General”: no limit, until I've shared as much, 24 hours or 7 days, and then pause (“Sharing finished”) or remove from the list (the files stay). A torrent can have its own value in its menu.

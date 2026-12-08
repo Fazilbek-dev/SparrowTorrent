@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.6.1
+
+Orden en tus archivos: las películas, la música, los programas y los libros se colocan solos en sus carpetas.
+
+- Categorías: “Películas”, “Música”, “Programas”, “Libros” y “Otros”, cada una con su propia carpeta dentro de la carpeta de descargas. En la ventana de añadir, la aplicación sugiere una categoría según el contenido del torrent (según qué archivos ocupan más espacio) y los archivos se descargan directamente en su carpeta. Puedes cambiar la sugerencia o elegir tú mismo una carpeta: entonces el torrent se descargará allí.
+- De un enlace magnet aún no se conoce el contenido, así que por defecto está “Decidir automáticamente”: la categoría se elige cuando llegan los datos del torrent.
+- Las categorías están a la izquierda, bajo los filtros, con el número de torrents. Puedes cambiar la categoría de un torrent en su menú: los archivos descargados se mueven a la carpeta de la nueva categoría. Si allí ya hay archivos con los mismos nombres, la aplicación no los toca y avisa de que no se pudo mover.
+- Tus propias categorías, sus nombres y carpetas están en “Configuración → Categorías”.
+- “Mientras se descarga, mantener los archivos en una carpeta”: lo que aún no está descargado se queda en una carpeta aparte, y lo terminado la aplicación lo mueve a la carpeta de la categoría.
+- “Añadir archivos .torrent desde una carpeta”: un .torrent nuevo que aparece en la carpeta elegida se añade solo, sin ventana, con la categoría sugerida. El archivo añadido se renombra a “.torrent.added” para que no se añada dos veces.
+
 ## 0.6.0
 
 Puedes compartir tus archivos con amigos de modo que solo los reciba quien tenga el enlace. Y el equipo ya no se suspende a mitad de una descarga y puede apagarse solo cuando todo se ha descargado.

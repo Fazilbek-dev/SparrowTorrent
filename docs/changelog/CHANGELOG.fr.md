@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.6.1
+
+De l’ordre dans vos fichiers : les films, la musique, les programmes et les livres se rangent tout seuls dans leurs dossiers.
+
+- Catégories : « Films », « Musique », « Programmes », « Livres » et « Divers », chacune avec son propre dossier à l’intérieur du dossier de téléchargement. Dans la fenêtre d’ajout, l’application suggère une catégorie d’après le contenu du torrent (selon les fichiers qui occupent le plus de place), et les fichiers sont téléchargés directement dans son dossier. Vous pouvez changer la suggestion ou choisir vous-même un dossier : le torrent sera alors téléchargé là.
+- Le contenu d’un lien magnet n’est pas encore connu, c’est pourquoi « Décider automatiquement » est choisi par défaut : la catégorie est déterminée quand les informations du torrent arrivent.
+- Les catégories sont à gauche, sous les filtres, avec le nombre de torrents. Vous pouvez changer la catégorie d’un torrent dans son menu : les fichiers téléchargés sont déplacés dans le dossier de la nouvelle catégorie. Si des fichiers portant les mêmes noms s’y trouvent déjà, l’application n’y touche pas et signale que le déplacement a échoué.
+- Vos propres catégories, leurs noms et leurs dossiers sont dans « Paramètres → Catégories ».
+- « Pendant le téléchargement, garder les fichiers dans un dossier » : ce qui n’est pas terminé reste dans un dossier à part, et l’application déplace ce qui est terminé dans le dossier de la catégorie.
+- « Ajouter les fichiers .torrent d’un dossier » : un nouveau .torrent qui apparaît dans le dossier choisi est ajouté tout seul, sans fenêtre, avec la catégorie suggérée. Le fichier ajouté est renommé en « .torrent.added » pour ne pas être ajouté deux fois.
+
 ## 0.6.0
 
 Vous pouvez partager vos fichiers avec des amis de façon que seule la personne qui a le lien puisse les récupérer. Et l’ordinateur ne se met plus en veille en plein téléchargement, et il peut s’éteindre tout seul quand tout est téléchargé.

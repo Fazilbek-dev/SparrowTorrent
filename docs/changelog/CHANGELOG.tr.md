@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.6.1
+
+Dosyalarınızda düzen: filmler, müzik, programlar ve kitaplar kendi klasörlerine kendiliğinden yerleşir.
+
+- Kategoriler: “Filmler”, “Müzik”, “Programlar”, “Kitaplar” ve “Diğer”; her birinin indirme klasörünün içinde kendi klasörü vardır. Ekleme penceresinde uygulama, torrentin içeriğine göre (hangi dosyaların daha çok yer kapladığına bakarak) bir kategori önerir ve dosyalar doğrudan onun klasörüne iner. Öneriyi değiştirebilir ya da klasörü kendiniz seçebilirsiniz: bu durumda torrent oraya iner.
+- Bir magnet bağlantısının içeriği henüz bilinmediği için varsayılan olarak “Otomatik belirle” seçilidir: kategori, torrentin bilgileri geldiğinde seçilir.
+- Kategoriler solda, filtrelerin altında, torrent sayılarıyla birlikte durur. Bir torrentin kategorisini menüsünden değiştirebilirsiniz: indirilen dosyalar yeni kategorinin klasörüne taşınır. Orada aynı adlı dosyalar zaten varsa uygulama onlara dokunmaz ve taşıma işleminin yapılamadığını bildirir.
+- Kendi kategorileriniz, adları ve klasörleri “Ayarlar → Kategoriler” bölümündedir.
+- “İndirilirken dosyaları bir klasörde tut”: tamamlanmamış indirmeler ayrı bir klasörde durur, tamamlananları uygulama kategori klasörüne taşır.
+- “Bir klasörden .torrent dosyalarını ekle”: seçilen klasörde beliren yeni bir .torrent, pencere açılmadan, önerilen kategoriyle kendiliğinden eklenir. Eklenen dosya iki kez eklenmesin diye “.torrent.added” olarak yeniden adlandırılır.
+
 ## 0.6.0
 
 Dosyalarınızı arkadaşlarınızla, yalnızca bağlantıya sahip olan alabilecek şekilde paylaşabilirsiniz. Üstelik bilgisayar artık indirmenin ortasında uykuya geçmez ve her şey indirildiğinde kendini kapatabilir.

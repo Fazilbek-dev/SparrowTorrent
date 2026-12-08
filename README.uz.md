@@ -51,6 +51,12 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 **Uyqu va o‘chirish.** Yuklab olish davomida kompyuter uxlab qolmaydi (buni “Asosiy” bo‘limida o‘chirib qo‘yish mumkin). “Hammasi yuklab olingach, kompyuterni o‘chirish” tishli g‘ildirak menyusida va trayda bor, 60 soniyalik sanoq va “Bekor qilish” bilan.
 
+**Toifalar.** Filmlar, musiqa, dasturlar va kitoblar har biri o‘z jildiga yuklab olinadi. Dastur toifani qo‘shish oynasida torrent tarkibiga qarab taklif qiladi; uni o‘sha yerda yoki torrent menyusida o‘zgartirish mumkin (yuklab olingani ko‘chadi). Toifalar ro‘yxati chapda; o‘z toifalaringiz va jildlaringiz “Sozlamalar → Toifalar” bo‘limida.
+
+**Tugallanmagan yuklamalar jildi.** “Sozlamalar → Toifalar → Yuklanayotganda fayllarni jildda saqlash”: tugallanmagani alohida turadi, tayyori toifa jildiga ko‘chadi.
+
+**Kuzatiladigan jild.** “Jilddan .torrent fayllarini qo‘shish”: tanlangan jildga .torrent qo‘ying, u o‘zi qo‘shiladi; fayl “.torrent.added” deb qayta nomlanadi.
+
 **Sokin rejim.** Oynaning pastidagi toshbaqa sokin tezlik cheklovlarini yoqadi (odatda yuklab olish 1 MB/s, uzatish 205 KB/s), shunda internet kerak bo‘lganda torrentlar xalaqit bermaydi. “Sozlamalar → Tezlik” bo‘limida o‘z cheklovlaringizni va vaqt hamda hafta kunlari bo‘yicha jadvalni belgilash mumkin.
 
 **Tarqatish muddati.** “Sozlamalar → Asosiy”: cheklovsiz, hajmicha tarqatguncha, 24 soat yoki 7 kun, so‘ng pauza (“Tarqatish yakunlandi”) yoki ro‘yxatdan olib tashlash (fayllar qoladi). Torrent uchun uning menyusida o‘z qiymatini tanlash mumkin.

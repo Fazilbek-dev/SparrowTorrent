@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1
+
+Order in your files: movies, music, programs and books go into their own folders by themselves.
+
+- Categories: “Movies”, “Music”, “Programs”, “Books” and “Other”, each with its own folder inside the downloads folder. In the add window the app suggests a category from the torrent's contents (whichever files take up the most space), and the files download straight into its folder. You can change the suggestion or pick a folder yourself — then the torrent downloads there.
+- A magnet link's contents aren't known yet, so it defaults to “Decide automatically”: the category is chosen when the torrent's info arrives.
+- Categories are on the left, under the filters, with the number of torrents. You can change a torrent's category in its menu: downloaded files move to the new category's folder. If files with the same names are already there, the app leaves them alone and tells you the move failed.
+- Your own categories, their names and folders are in “Settings → Categories”.
+- “While downloading, keep files in a folder”: unfinished downloads stay in a separate folder, and the app moves finished ones to the category folder.
+- “Add .torrent files from a folder”: a new .torrent that appears in the chosen folder is added by itself, without a window, with the suggested category. The added file is renamed to “.torrent.added” so it isn't added twice.
+
 ## 0.6.0
 
 You can share your files with friends so that only someone with the link can get them. And the computer no longer falls asleep in the middle of a download and can shut itself down when everything is downloaded.

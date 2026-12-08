@@ -1,5 +1,16 @@
 # Registro de alterações
 
+## 0.6.1
+
+Ordem nos seus arquivos: filmes, música, programas e livros vão sozinhos para as suas pastas.
+
+- Categorias: “Filmes”, “Música”, “Programas”, “Livros” e “Outros”, cada uma com a sua pasta dentro da pasta de downloads. Na janela de adicionar, o aplicativo sugere uma categoria pelo conteúdo do torrent (conforme os arquivos que ocupam mais espaço), e os arquivos são baixados direto para a pasta dela. Você pode mudar a sugestão ou escolher a pasta manualmente: aí o torrent é baixado para lá.
+- O conteúdo de um link magnet ainda não é conhecido, por isso o padrão é “Decidir automaticamente”: a categoria é escolhida quando chegam os dados do torrent.
+- As categorias ficam à esquerda, abaixo dos filtros, com o número de torrents. Você pode mudar a categoria de um torrent no menu dele: os arquivos baixados vão para a pasta da nova categoria. Se lá já houver arquivos com os mesmos nomes, o aplicativo não mexe neles e avisa que não foi possível mover.
+- As suas próprias categorias, com nomes e pastas, ficam em “Configurações → Categorias”.
+- “Enquanto baixa, manter os arquivos em uma pasta”: o que ainda não terminou fica em uma pasta separada, e o aplicativo move o que terminou para a pasta da categoria.
+- “Adicionar arquivos .torrent de uma pasta”: um .torrent novo que aparece na pasta escolhida é adicionado sozinho, sem janela, com a categoria sugerida. O arquivo adicionado é renomeado para “.torrent.added” para não ser adicionado duas vezes.
+
 ## 0.6.0
 
 Você pode compartilhar seus arquivos com amigos de forma que só quem tem o link consiga pegá-los. E o computador não entra mais em suspensão no meio de um download e pode se desligar sozinho quando tudo for baixado.

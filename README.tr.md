@@ -51,6 +51,12 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 
 **Uyku ve kapatma.** İndirme sürerken bilgisayar uykuya geçmez (bunu “Genel” bölümünden kapatabilirsiniz). “Her şey indirildiğinde bilgisayarı kapat” dişli menüsünde ve bildirim alanında bulunur; 60 saniyelik geri sayım ve “İptal” ile birlikte.
 
+**Kategoriler.** Filmler, müzik, programlar ve kitaplar her biri kendi klasörüne iner. Uygulama kategoriyi ekleme penceresinde torrentin içeriğine göre önerir; kategoriyi orada ya da torrent menüsünde değiştirebilirsiniz (indirilenler taşınır). Kategoriler solda listelenir; kendi kategorileriniz ve klasörleriniz “Ayarlar → Kategoriler” bölümündedir.
+
+**Tamamlanmamış indirmeler için klasör.** “Ayarlar → Kategoriler → İndirilirken dosyaları bir klasörde tut”: tamamlanmamışlar ayrı durur, tamamlananlar kategori klasörüne taşınır.
+
+**İzlenen klasör.** “Bir klasörden .torrent dosyalarını ekle”: seçilen klasöre bir .torrent koyun, kendiliğinden eklenir; dosya “.torrent.added” olarak yeniden adlandırılır.
+
 **Sessiz mod.** Pencerenin altındaki kaplumbağa, sessiz hız sınırlarını açar (varsayılan olarak indirme 1 MB/s, yükleme 205 KB/s); böylece internete ihtiyaç duyduğunuzda torrentler engel olmaz. “Ayarlar → Hız” bölümünde kendi sınırlarınızı ve saate ve haftanın günlerine göre bir zamanlama belirleyebilirsiniz.
 
 **Paylaşma sınırı.** “Ayarlar → Genel”: sınırsız, boyutu kadar paylaşana dek, 24 saat ya da 7 gün; sonra duraklat (“Paylaşım tamamlandı”) ya da listeden kaldır (dosyalar kalır). Bir torrentin menüsünde kendi değeri olabilir.
