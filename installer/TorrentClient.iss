@@ -176,6 +176,9 @@ procedure RemoveOldProgram;
 begin
   if (PrevDir = '') or not DirExists(PrevDir) then
     Exit;
+  // Та же папка под другим путём (junction, subst, сетевой диск): там уже новая программа.
+  if FileExists(PrevDir + '\SparrowTorrent.exe') then
+    Exit;
   if CompareText(PrevDir, ExpandConstant('{app}')) <> 0 then
   begin
     DeleteFile(PrevDir + '\TorrentClient.exe');
@@ -186,19 +189,13 @@ begin
   end;
 end;
 
-// Ярлыки, закреплённые на панели задач, ведут на прежний TorrentClient.exe: переводим их
-// на новый файл. Не вышло — не страшно, пользователь закрепит заново.
-procedure RepointPinnedShortcuts;
+// Ярлыки в папке Dir, ведущие на прежний TorrentClient.exe, переводятся на новый файл.
+// Не вышло — не страшно: установка идёт дальше, пользователь поправит ярлык сам.
+procedure RepointShortcutsIn(Dir, OldExe, NewExe: String);
 var
-  Dir, OldExe, NewExe: String;
   Found: TFindRec;
   Shell, Link: Variant;
 begin
-  if PrevDir = '' then
-    Exit;
-  OldExe := PrevDir + '\TorrentClient.exe';
-  NewExe := ExpandConstant('{app}\SparrowTorrent.exe');
-  Dir := ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar');
   try
     Shell := CreateOleObject('WScript.Shell');
     if FindFirst(Dir + '\*.lnk', Found) then
@@ -217,15 +214,30 @@ begin
       FindClose(Found);
     end;
   except
-    Log('Pinned taskbar shortcuts were not updated: ' + GetExceptionMessage);
+    Log('Shortcuts in ' + Dir + ' were not updated: ' + GetExceptionMessage);
   end;
+end;
+
+// Ярлыки пользователя на прежний TorrentClient.exe: закреплённые на панели задач, в
+// «Автозагрузке» (иначе программа молча перестанет запускаться с Windows) и на рабочем столе.
+procedure RepointShortcuts;
+var
+  OldExe, NewExe: String;
+begin
+  if PrevDir = '' then
+    Exit;
+  OldExe := PrevDir + '\TorrentClient.exe';
+  NewExe := ExpandConstant('{app}\SparrowTorrent.exe');
+  RepointShortcutsIn(ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), OldExe, NewExe);
+  RepointShortcutsIn(ExpandConstant('{userstartup}'), OldExe, NewExe);
+  RepointShortcutsIn(ExpandConstant('{userdesktop}'), OldExe, NewExe);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
-    RepointPinnedShortcuts;
+    RepointShortcuts;
     RemoveOldProgram;
     // Обновления, скачанные версиями до 0.4.1. Установщик, запущенный оттуда, сейчас занят
     // и удалится при следующем обновлении.

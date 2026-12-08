@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from torrentclient import DATA_DIR_NAME, LEGACY_DATA_DIR_NAME
@@ -32,13 +33,26 @@ def atomic_write(path: Path, data: bytes) -> None:
         raise
 
 
-_migration_error: OSError | None = None
+@dataclass(frozen=True)
+class Migration:
+    """Что случилось с прежней папкой данных при последнем выборе папки. Выбор идёт до
+    настройки журнала (журнал лежит в той же папке), поэтому в журнал это пишется позже."""
+
+    moved: Path | None = None  # перенесена отсюда
+    kept: Path | None = None  # есть и новая папка — прежняя не тронута
+    error: OSError | None = None  # перенести не удалось
+
+
+_migration = Migration()
+
+
+def last_migration() -> Migration:
+    return _migration
 
 
 def last_migration_error() -> OSError | None:
-    """Почему не удался последний перенос старой папки данных (None — удался или не нужен).
-    Перенос идёт до настройки журнала, поэтому причина записывается в журнал позже."""
-    return _migration_error
+    """Почему не удался последний перенос (None — удался или не нужен)."""
+    return _migration.error
 
 
 def data_root(appdata: Path, migrate: bool) -> Path:
@@ -48,14 +62,13 @@ def data_root(appdata: Path, migrate: bool) -> Path:
     переименовывается в новую (одна операция на том же диске). Не вышло (файл занят, нет
     прав) — работа идёт из старой папки, перенос повторится при следующем запуске. Переносить
     можно только основной копии программы, когда в папку больше никто не пишет."""
-    global _migration_error
-    _migration_error = None
+    global _migration
+    _migration = Migration()
     new = appdata / DATA_DIR_NAME
     old = appdata / LEGACY_DATA_DIR_NAME
     if new.exists():
         if old.exists():
-            log.warning("Есть и %s, и прежняя %s: используется новая, прежняя не тронута",
-                        new, old)
+            _migration = Migration(kept=old)
         return new
     if not old.exists():
         return new
@@ -64,8 +77,9 @@ def data_root(appdata: Path, migrate: bool) -> Path:
     try:
         os.rename(old, new)
     except OSError as e:
-        _migration_error = e
+        _migration = Migration(error=e)
         return old
+    _migration = Migration(moved=old)
     return new
 
 

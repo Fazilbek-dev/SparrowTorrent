@@ -432,19 +432,26 @@ def test_installer_cleans_only_program_files_from_old_folder():
     assert "RemoveDir(PrevDir)" in cleanup
     assert "DelTree(PrevDir," not in cleanup
     assert "CompareText(PrevDir, ExpandConstant('{app}')) <> 0" in cleanup
+    # Та же папка под другим путём (junction, subst): там уже новая программа — не трогать.
+    assert "FileExists(PrevDir + '\\SparrowTorrent.exe')" in cleanup
     step = _procedure(code, "procedure CurStepChanged(CurStep: TSetupStep);")
     assert "CurStep = ssPostInstall" in step and "RemoveOldProgram;" in step
 
 
-def test_installer_repoints_pinned_taskbar_shortcuts():
+def test_installer_repoints_old_shortcuts():
+    """Закреп на панели задач и ярлыки пользователя в «Автозагрузке» и на рабочем столе,
+    ведущие на прежний TorrentClient.exe, переводятся на новый файл."""
     code = _code()
-    pinned = _procedure(code, "procedure RepointPinnedShortcuts;")
-    assert "User Pinned\\TaskBar" in pinned
-    assert "CreateOleObject('WScript.Shell')" in pinned
-    assert ".TargetPath" in pinned and ".Save" in pinned
-    assert "except" in pinned  # ошибка не мешает установке
+    one = _procedure(code, "procedure RepointShortcutsIn(Dir, OldExe, NewExe: String);")
+    assert "CreateOleObject('WScript.Shell')" in one
+    assert "CompareText(Link.TargetPath, OldExe) = 0" in one
+    assert ".Save" in one
+    assert "except" in one  # ошибка не мешает установке
+    every = _procedure(code, "procedure RepointShortcuts;")
+    assert "User Pinned\\TaskBar" in every
+    assert "{userstartup}" in every and "{userdesktop}" in every
     step = _procedure(code, "procedure CurStepChanged(CurStep: TSetupStep);")
-    assert "RepointPinnedShortcuts;" in step
+    assert "RepointShortcuts;" in step
 
 
 def test_installer_removes_old_downloaded_updates_after_install():

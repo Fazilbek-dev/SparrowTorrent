@@ -102,3 +102,28 @@ def test_repair_error_is_logged_not_raised(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger="torrentclient"):
         repair_file_associations(TEST_CLASSES)
     assert any("denied" in r.getMessage() for r in caplog.records)
+
+
+def test_both_folders_warning_reaches_log(tmp_path, monkeypatch, caplog):
+    """Есть и новая, и прежняя папка: берётся новая, а в журнал (он настраивается после выбора
+    папки) — предупреждение с путём прежней."""
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    old = _old_data(tmp_path)
+    (tmp_path / "SparrowTorrent").mkdir()
+    storage = open_primary_storage()
+    caplog.clear()  # записанное до журнала в него не попадает — важна только запись отчёта
+    with caplog.at_level(logging.WARNING, logger="torrentclient"):
+        report_data_migration()
+    assert storage.root == tmp_path / "SparrowTorrent"
+    assert old.is_dir()
+    assert any(str(old) in r.getMessage() for r in caplog.records)
+
+
+def test_successful_migration_is_logged(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    _old_data(tmp_path)
+    open_primary_storage()
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="torrentclient"):
+        report_data_migration()
+    assert any("SparrowTorrent" in r.getMessage() for r in caplog.records)

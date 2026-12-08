@@ -9,14 +9,14 @@ from collections.abc import Callable
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from torrentclient import APP_NAME, INTERNAL_NAME, __version__, i18n
+from torrentclient import APP_NAME, DATA_DIR_NAME, INTERNAL_NAME, __version__, i18n
 from torrentclient.app_log import setup_logging
 from torrentclient.args import parse_args
 from torrentclient.engine import Engine
 from torrentclient.i18n import t
 from torrentclient.settings import Settings
 from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
-from torrentclient.storage import Storage, default_root, last_migration_error, peek_settings
+from torrentclient.storage import Storage, default_root, last_migration, peek_settings
 from torrentclient.ui.main_window import MainWindow
 from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.theme import ThemeManager
@@ -53,10 +53,16 @@ def open_primary_storage() -> Storage:
 
 
 def report_data_migration() -> None:
-    """Запись в журнал, если перенос папки данных не удался (повторится при следующем запуске)."""
-    error = last_migration_error()
-    if error is not None:
-        log.warning("Папку данных не удалось перенести, работа идёт из прежней: %s", error)
+    """Запись в журнал о переносе папки данных (после `setup_logging`: выбор папки был до него)."""
+    migration = last_migration()
+    if migration.moved is not None:
+        log.info("Папка данных перенесена из %s в %s", migration.moved, DATA_DIR_NAME)
+    if migration.kept is not None:
+        log.warning("Есть и папка %s, и прежняя %s: используется новая, прежняя не тронута",
+                    DATA_DIR_NAME, migration.kept)
+    if migration.error is not None:
+        log.warning("Папку данных не удалось перенести, работа идёт из прежней (повтор — при "
+                    "следующем запуске): %s", migration.error)
 
 
 def repair_file_associations(classes_key: str = r"Software\Classes") -> None:
