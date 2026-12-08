@@ -871,9 +871,11 @@ class Engine:
     def _stream_pieces(self, tid: str) -> tuple[list[int], list[int]] | None:
         """Части начала и конца выбранного для просмотра файла; None — просмотр не включён."""
         index = self._meta.get(tid, {}).get("stream_file")
+        if index is None:
+            return None  # просмотр не включён: торрент не опрашивается (это ожидание libtorrent)
         h = self._handles.get(tid)
         ti = h.torrent_file() if h is not None else None
-        if index is None or ti is None:
+        if ti is None:
             return None
         layout = ti.layout()
         regular = _regular_files(layout)
@@ -959,6 +961,10 @@ class Engine:
         done = []
         for tid, view in list(self._views.items()):
             if view.state != "seeding" or view.progress < 1:
+                continue
+            # Только что докачан: сначала сброс буфера, «Скачано» и пометка «из интернета»
+            # (TorrentFinished), иначе удаление из списка их бы съело.
+            if tid in self._flushing or tid in self._downloading:
                 continue
             limit = self.seed_limit(tid) or self._settings.seed_limit
             if limit == "none":
@@ -1182,8 +1188,10 @@ class Engine:
 
     def _make_view(self, tid: str, st) -> TorrentView:
         # Для «Раздавать до…»: отдано, размер выбранного, время раздачи и когда это узнано.
-        seeding = st.seeding_duration  # в Python-привязках — timedelta
-        seconds = int(seeding.total_seconds()) if hasattr(seeding, "total_seconds") else int(seeding)
+        # Время с завершения загрузки: seeding_duration не идёт, если часть файлов не выбрана
+        # (торрент «готов», но не «раздаёт всё»). В Python-привязках — timedelta.
+        done = st.finished_duration
+        seconds = int(done.total_seconds()) if hasattr(done, "total_seconds") else int(done)
         self._seed_stats[tid] = (st.all_time_upload, st.total_wanted, seconds, time.monotonic())
         progress = self.stream_progress(tid)
         stream = "" if progress is None else ("ready" if progress >= 1.0 else "preparing")

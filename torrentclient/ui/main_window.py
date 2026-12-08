@@ -133,6 +133,11 @@ def magnet_dialog(parent: QWidget, text: str) -> QInputDialog:
     return dlg
 
 
+def _schedule(s: Settings) -> tuple:
+    """Что задаёт расписание тихого режима."""
+    return (s.quiet_schedule, s.quiet_from, s.quiet_to, s.quiet_days)
+
+
 def _proxy(s: Settings) -> tuple:
     """Что задаёт прокси: при изменении — новая проверка."""
     return (s.hide_mode, s.proxy_host, s.proxy_port, s.proxy_user, s.proxy_password)
@@ -724,6 +729,9 @@ class MainWindow(QMainWindow):
         он начинает слушаться сразу, перезапуск не нужен), если изменился вид, — тему, если
         язык, — язык."""
         old = self._settings
+        if _schedule(old) != _schedule(new):
+            # Щелчок по черепахе считался по прежнему расписанию: теперь решает новое.
+            new = replace(new, quiet_manual="", quiet_manual_until=0)
         self._store_settings(new)
         self._engine.apply_settings(new)
         self._check_quiet()

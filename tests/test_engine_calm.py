@@ -178,3 +178,58 @@ def test_no_stream_without_choice(make_engine, tmp_path):
     seed, leech, tid, video = _stream_pair(make_engine, tmp_path, start=False)
     assert leech.stream_file(tid) is None and leech.stream_progress(tid) is None
     assert _view(leech, tid).stream == ""
+
+
+# --- итоговая проверка 0.5.2 ---
+
+def test_rule_waits_for_finish_handling(make_engine, tmp_path):
+    payload = make_payload(tmp_path / "p", v1_only=True)
+    e = make_engine("seed", Settings(seed_limit="ratio1", seed_after="remove"))
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent))
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    e._seed_stats[tid] = (10**9, 1, 0, time.monotonic())  # будто отдал всё
+    e._flushing.add(tid)  # только что докачался: ждём сброса буфера и пометки файлов
+    e._apply_seed_limits()
+    assert any(v.tid == tid for v in e.torrents())
+    e._flushing.discard(tid)
+    e._apply_seed_limits()
+    assert all(v.tid != tid for v in e.torrents())
+
+
+def test_partial_torrent_counts_time_since_finish(make_engine, tmp_path):
+    payload = make_payload(tmp_path / "p", file_names=("a.bin", "b.bin"))
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    leech = make_engine("leech")
+    tid = leech.add_torrent_file(payload.torrent, str(tmp_path / "dl"), file_priorities=[4, 0])
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    wait_until(lambda: _view(leech, tid).state == "seeding", seed, leech)
+    deadline = time.monotonic() + 3
+    wait_until(lambda: time.monotonic() > deadline, seed, leech)
+    leech._ses.post_torrent_updates()
+    leech._make_view(tid, leech._handles[tid].status())
+    assert leech._seed_stats[tid][2] >= 2  # время с завершения, хотя файл b не выбран
+
+
+def test_stream_progress_does_not_query_unwatched_torrents(make_engine, tmp_path):
+    payload = make_payload(tmp_path / "p")
+    e = make_engine()
+    tid = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    calls = []
+
+    class Spy:
+        def __init__(self, h):
+            self._h = h
+
+        def __getattr__(self, name):
+            if name == "torrent_file":
+                calls.append(1)
+            return getattr(self._h, name)
+
+    real = e._handles[tid]
+    e._handles[tid] = Spy(real)
+    try:
+        assert e.stream_progress(tid) is None
+    finally:
+        e._handles[tid] = real
+    assert calls == []

@@ -1654,3 +1654,17 @@ def test_watch_opens_file_and_reports_error(qtbot, window, engine, tmp_path, mon
     window.torrent_actions._open_file = broken
     window.torrent_actions.watch(tid)
     assert warnings and "no application" in warnings[0]
+
+
+def test_schedule_change_clears_manual_turtle(qtbot, engine, tmp_path):
+    from datetime import datetime
+    now = {"t": datetime(2026, 12, 8, 10, 0)}  # вторник
+    s = Settings(download_dir=str(tmp_path), quiet_manual="off", quiet_manual_until=0)
+    w = MainWindow(engine, Storage(tmp_path / "data"), s, clock=lambda: now["t"])
+    qtbot.addWidget(w)
+    assert engine.quiet is False
+    w._apply_settings(replace(w._settings, quiet_schedule=True, quiet_days=31,
+                              quiet_from="09:00", quiet_to="18:00"))
+    assert w._settings.quiet_manual == ""
+    assert engine.quiet is True
+    w.timer.stop()
