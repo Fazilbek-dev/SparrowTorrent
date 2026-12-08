@@ -112,6 +112,42 @@ def error_kind(value: int, category: str) -> ErrorKind:
     return _ERROR_KINDS.get((category, value), "other")
 
 
+# Торрент «только по ссылке»: не объявляется ни в DHT, ни в домашней сети, ни между участниками;
+# трекеров нет. Друг подключается напрямую по адресу из ссылки (x.pe).
+_HIDDEN = (int(lt.torrent_flags.disable_dht) | int(lt.torrent_flags.disable_lsd)
+           | int(lt.torrent_flags.disable_pex))
+SHARE_RETRY = 5.0  # с, как часто звать адреса из ссылки, пока соединения нет
+SHARE_MARK = "x.sparrow=private"  # пометка ссылки «только по ссылке» (другие программы её пропустят)
+
+
+class ShareCancelled(Exception):
+    """Создание торрента для «Поделиться» отменено."""
+
+
+def make_share_torrent(path: str, progress=None, cancelled=None) -> bytes:
+    """.torrent из файла или папки `path` (без трекеров). `progress(доля)` — по мере подсчёта;
+    `cancelled()` → True прерывает подсчёт (`ShareCancelled`)."""
+    src = Path(path)
+    ct = lt.create_torrent(lt.list_files(str(src)))
+    pieces = max(ct.num_pieces(), 1)
+
+    def step(index: int) -> None:
+        if cancelled is not None and cancelled():
+            raise ShareCancelled()
+        if progress is not None:
+            progress((index + 1) / pieces)
+
+    try:
+        lt.set_piece_hashes(ct, str(src.parent), step)
+    except ShareCancelled:
+        raise
+    except RuntimeError:
+        if cancelled is not None and cancelled():
+            raise ShareCancelled() from None
+        raise
+    return lt.bencode(ct.generate())
+
+
 class AlreadyAddedError(Exception):
     def __init__(self, tid: str) -> None:
         super().__init__(f"Torrent already added: {tid}")
@@ -146,6 +182,10 @@ class TorrentView:
     # "ready" — можно открыть в проигрывателе.
     stream: Literal["", "preparing", "ready"] = ""
     stream_ready: float = 0.0  # доля готового начала и конца файла (0..1)
+    # «Поделиться с друзьями» (0.6.0): торрент «только по ссылке» (нигде не объявляется);
+    # own_share — создан здесь из своих файлов.
+    private_share: bool = False
+    own_share: bool = False
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -286,6 +326,10 @@ def _settings_pack(s: Settings, bind: list[str] | None = None, proxy_password: s
         "rate_limit_ip_overhead": False,
         # Сколько при выходе ждать ответа трекеров на «остановлен», секунды.
         "stop_tracker_timeout": 2,
+        # Повторное подключение к участнику — через 10 с, а не 60 (по умолчанию libtorrent).
+        # Пока правило «программа» держит файлы magnet-ссылки на «пропустить», торрент «готов», и
+        # libtorrent отключается от раздающего; у ссылки от друга он единственный (0.6.0).
+        "min_reconnect_time": 10,
         # TorrentFinished ждёт два alert'а подряд, а категория peer даёт их много: без запаса
         # переполненная очередь молча теряет события.
         "alert_queue_size": 10000,
@@ -347,7 +391,7 @@ def seed_limit_reached(limit: str, uploaded: int, wanted: int, seeding_seconds: 
 
 def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
           seed_done: bool = False, stream: str = "", stream_ready: float = 0.0,
-          ) -> TorrentView:
+          private_share: bool = False, own_share: bool = False) -> TorrentView:
     rate = st.download_payload_rate
     remaining = st.total_wanted - st.total_wanted_done
     return TorrentView(
@@ -373,6 +417,8 @@ def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
         seed_done=seed_done,
         stream=stream,
         stream_ready=stream_ready,
+        private_share=private_share,
+        own_share=own_share,
     )
 
 
@@ -538,6 +584,10 @@ class Engine:
         self._bind: list[str] | None = None
         self.quiet = False  # тихий режим (решает главное окно по расписанию и щелчку)
         self._seed_stats: dict[str, tuple[int, int, int, float]] = {}
+        # Для ссылки «Поделиться»: внешний адрес (от libtorrent) и открыт ли порт на роутере.
+        self.external_address = ""
+        self.port_mapped: bool | None = None
+        self._share_retry: dict[str, float] = {}  # когда последний раз звали адреса из ссылки
         self._ensure_port(settings)
         self._ses = lt.session(self._session_params(settings))
         self._handles: dict[str, lt.torrent_handle] = {}
@@ -669,6 +719,12 @@ class Engine:
                     and self._handles[tid].torrent_file() is None):
                 self._meta_update(tid, skip_programs_applied=False)
             self._pending_events += self._apply_skip_programs(tid)
+            # «Только по ссылке»: флаги скрытности — и после восстановления (страховка).
+            if self._meta.get(tid, {}).get("private_share"):
+                self._handles[tid].set_flags(_HIDDEN)
+                if self._meta[tid].get("own_share"):
+                    self._handles[tid].unset_flags(lt.torrent_flags.auto_managed)
+                self._connect_share_peers(tid)
             # Сроки частей для просмотра в данных возобновления не хранятся — задать заново.
             if self._meta.get(tid, {}).get("stream_file") is not None:
                 self._stream_deadlines(tid)
@@ -751,6 +807,12 @@ class Engine:
                    subfolder: bool = True, priority: Priority = "normal") -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
+        private = SHARE_MARK in uri
+        share_peers = [[str(ip), int(port)] for ip, port in atp.peers] if private else []
+        if private:
+            # Ссылка «только по ссылке»: никаких объявлений и трекеров, только адреса из x.pe.
+            atp.trackers = []
+            atp.flags = int(atp.flags) | _HIDDEN
         # Выбор файлов из самой ссылки («&so=», BEP 53) — номера файлов торрента с pad-файлами.
         chosen = [int(p) for p in atp.file_priorities]
         # Ничего не качать, пока правило «программа» не посмотрит на файлы (_apply_skip_programs).
@@ -759,10 +821,64 @@ class Engine:
         tid = self._add(atp, atp.info_hashes, save_path, start, priority,
                         {"subfolder": subfolder, "subfolder_applied": False,
                          "skip_programs": True}
-                        | ({"magnet_files": chosen} if chosen else {}))
+                        | ({"magnet_files": chosen} if chosen else {})
+                        | ({"private_share": True, "share_peers": share_peers}
+                           if private else {}))
         if not subfolder:
             self._names_before[tid] = (save_path, before)
         return tid
+
+    def add_share(self, torrent: bytes, save_path: str) -> str:
+        """Свой торрент «только по ссылке»: файлы уже лежат в `save_path`. Раздаётся всегда
+        (вне очереди) и не подчиняется «Раздавать до…»."""
+        atp = lt.load_torrent_buffer(torrent)
+        atp.flags = int(atp.flags) | _HIDDEN
+        tid = self._add(atp, atp.ti.info_hashes(), save_path, True, "normal",
+                        {"private_share": True, "own_share": True})
+        h = self._handles[tid]
+        h.unset_flags(lt.torrent_flags.auto_managed)
+        h.resume()
+        self._storage.save_torrent_file(tid, torrent)
+        return tid
+
+    def is_private_share(self, tid: str) -> bool:
+        return bool(self._meta.get(tid, {}).get("private_share"))
+
+    def is_own_share(self, tid: str) -> bool:
+        return bool(self._meta.get(tid, {}).get("own_share"))
+
+    def share_link(self, tid: str, addresses: list[str]) -> str:
+        """Ссылка для друга: без трекеров, с адресами этого компьютера (x.pe) и пометкой."""
+        h = self._handles.get(tid)
+        if h is None:
+            return ""
+        ti = h.torrent_file()
+        link = lt.make_magnet_uri(ti) if ti is not None else lt.make_magnet_uri(h)
+        link = "&".join(part for part in link.split("&") if not part.startswith("tr="))
+        port = self.listen_port()
+        for address in addresses:
+            host = f"[{address}]" if ":" in address else address
+            link += f"&x.pe={host}:{port}"
+        return f"{link}&{SHARE_MARK}"
+
+    def _connect_share_peers(self, tid: str) -> None:
+        """Адреса из ссылки «только по ссылке» (x.pe) — подключиться к ним."""
+        h = self._handles.get(tid)
+        if h is None:
+            return
+        for ip, port in self._meta.get(tid, {}).get("share_peers", []):
+            try:
+                h.connect_peer((ip, int(port)))
+            except (RuntimeError, ValueError) as e:
+                log.info("Не удалось подключиться к %s:%s: %s", ip, port, e)
+
+    def _network_alert(self, a) -> None:
+        address = str(a.external_address)
+        if address and address != "0.0.0.0":
+            self.external_address = address
+
+    def _port_mapping(self, ok: bool) -> None:
+        self.port_mapped = ok
 
     def _add(self, atp, ih, save_path: str, start: bool, priority: Priority,
              meta: dict | None = None) -> str:
@@ -852,6 +968,12 @@ class Engine:
                     # Ошибка файла не должна терять события этой пачки (и удаление в Корзину).
                     self._delete_stored(tid)
                     events.append(TorrentRemoved(tid))
+            elif isinstance(a, lt.external_ip_alert):
+                self._network_alert(a)
+            elif isinstance(a, lt.portmap_alert):
+                self._port_mapping(True)
+            elif isinstance(a, lt.portmap_error_alert):
+                self._port_mapping(False)
             elif isinstance(a, lt.incoming_connection_alert):
                 self._incoming = True
             elif isinstance(a, (lt.save_resume_data_alert, lt.save_resume_data_failed_alert)):
@@ -864,7 +986,21 @@ class Engine:
                 if tid is not None:
                     events += self._torrent_alert(tid, a)
         self._apply_seed_limits()
+        self._retry_share_peers()
         return events
+
+    def _retry_share_peers(self) -> None:
+        """Торрент «только по ссылке» качается, а соединения нет: других источников у него нет —
+        раз в SHARE_RETRY секунд подключиться к адресам из ссылки (друг мог выйти из сети)."""
+        now = time.monotonic()
+        for tid, view in self._views.items():
+            if view.state not in ("downloading", "metadata") or view.seeds + view.peers > 0:
+                continue
+            if not self._meta.get(tid, {}).get("share_peers"):
+                continue
+            if now - self._share_retry.get(tid, 0.0) >= SHARE_RETRY:
+                self._share_retry[tid] = now
+                self._connect_share_peers(tid)
 
     # --- «Смотреть, пока качается» ---
 
@@ -962,6 +1098,8 @@ class Engine:
         for tid, view in list(self._views.items()):
             if view.state != "seeding" or view.progress < 1:
                 continue
+            if self.is_own_share(tid):
+                continue  # своя раздача «только по ссылке» — пока в списке
             # Только что докачан: сначала сброс буфера, «Скачано» и пометка «из интернета»
             # (TorrentFinished), иначе удаление из списка их бы съело.
             if tid in self._flushing or tid in self._downloading:
@@ -1103,6 +1241,9 @@ class Engine:
             base = [4] * len(regular)
         prios = [0 if i in skipped else p for i, p in enumerate(base)]
         self.set_file_priorities(tid, prios)
+        # Пока все файлы стояли на «пропустить», торрент считался готовым и libtorrent отключилась
+        # от участника; у торрента «только по ссылке» других источников нет — подключиться снова.
+        self._connect_share_peers(tid)
         if programs:
             values["skipped_programs"] = programs
             if not any(prios):
@@ -1195,8 +1336,10 @@ class Engine:
         self._seed_stats[tid] = (st.all_time_upload, st.total_wanted, seconds, time.monotonic())
         progress = self.stream_progress(tid)
         stream = "" if progress is None else ("ready" if progress >= 1.0 else "preparing")
+        m = self._meta.get(tid, {})
         return _view(tid, st, self._priority(tid), self._waiting_name(tid),
-                     bool(self._meta.get(tid, {}).get("seed_done")), stream, progress or 0.0)
+                     bool(m.get("seed_done")), stream, progress or 0.0,
+                     bool(m.get("private_share")), bool(m.get("own_share")))
 
     def _waiting_name(self, tid: str) -> str:
         by = self._waiting.get(tid)
@@ -1338,6 +1481,7 @@ class Engine:
         self._errored.discard(tid)
         self._saving.pop(tid, None)
         self._seed_stats.pop(tid, None)
+        self._share_retry.pop(tid, None)
         # Ждавшие этот торрент больше никого не ждут: карточка покажет общий текст очереди.
         for t in [t for t, by in self._waiting.items() if by == tid]:
             self._set_waiting(t, "")
