@@ -1130,12 +1130,14 @@ def test_drag_without_torrent_is_ignored(window, tmp_path):
 
 def test_gear_menu_has_settings_updates_about_exit(window, monkeypatch):
     actions = window.gear_menu.actions()
-    assert [a.isSeparator() for a in actions] == [False, True, False, False, False, True, False]
+    assert [a.isSeparator() for a in actions] == [
+        False, True, False, True, False, False, False, True, False]
     items = [a for a in actions if not a.isSeparator()]
     assert [a.text() for a in items] == [
-        "Поделиться…", "Настройки…", "Проверить обновления…", "О программе", "Выход"]
-    assert items == [window.act_share, window.act_settings, window.act_check_updates,
-                     window.act_about, window.act_exit]
+        "Поделиться…", "Выключить компьютер, когда всё скачается", "Настройки…",
+        "Проверить обновления…", "О программе", "Выход"]
+    assert items == [window.act_share, window.act_shutdown_when_done, window.act_settings,
+                     window.act_check_updates, window.act_about, window.act_exit]
     shown = []
     monkeypatch.setattr(window.gear_menu, "popup", lambda pos, *a: shown.append(pos))
     window.gear_button.click()
@@ -1688,3 +1690,98 @@ def test_menu_copy_link_for_friend(qtbot, window, engine, tmp_path, monkeypatch)
 
 def test_share_button_exists(window):
     assert window.act_share.text() == "Поделиться…"
+
+
+# --- сон и выключение (0.6.0) ---
+
+def _power_window(qtbot, engine, tmp_path, **kw):
+    awake, shut = [], []
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings(download_dir=str(tmp_path), **kw),
+                   keep_awake=awake.append, shutdown=lambda: shut.append(1))
+    qtbot.addWidget(w)
+    return w, awake, shut
+
+
+def test_keep_awake_follows_downloads(qtbot, engine, payload, tmp_path):
+    w, awake, _ = _power_window(qtbot, engine, tmp_path)
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    qtbot.waitUntil(lambda: awake and awake[-1] is True, timeout=5000)
+    engine.pause([tid])
+    qtbot.waitUntil(lambda: awake[-1] is False, timeout=5000)
+    w.timer.stop()
+
+
+def test_keep_awake_off_in_settings(qtbot, engine, payload, tmp_path):
+    w, awake, _ = _power_window(qtbot, engine, tmp_path, keep_awake=False)
+    engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    w._tick()
+    w._tick()
+    assert True not in awake
+    w.timer.stop()
+
+
+def test_shutdown_not_armed_without_downloads(qtbot, engine, tmp_path, monkeypatch):
+    w, _, _ = _power_window(qtbot, engine, tmp_path)
+    infos = []
+    monkeypatch.setattr(w, "_show_info", infos.append)
+    w.act_shutdown_when_done.trigger()
+    assert not w.act_shutdown_when_done.isChecked() and infos
+    w.timer.stop()
+
+
+def test_shutdown_after_finish_with_countdown(qtbot, engine, payload, tmp_path, monkeypatch):
+    from torrentclient.engine import TorrentFinished
+    w, _, shut = _power_window(qtbot, engine, tmp_path)
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    w._tick()
+    qtbot.waitUntil(lambda: w.model.rowCount() and w.model.view_at(0).state != "checking",
+                    timeout=5000)
+    w.act_shutdown_when_done.trigger()
+    assert w.act_shutdown_when_done.isChecked()
+    w._on_events([TorrentFinished(tid, "x")])
+    monkeypatch.setattr("torrentclient.power.unfinished", lambda *a: False)
+    w._check_shutdown()
+    dialog = w.shutdown_dialog
+    assert dialog is not None and dialog.seconds_left == 60
+    for _ in range(60):
+        dialog._step()
+    assert shut == [1]
+    w.timer.stop()
+
+
+def test_shutdown_countdown_cancel(qtbot, engine, payload, tmp_path, monkeypatch):
+    from torrentclient.engine import TorrentFinished
+    w, _, shut = _power_window(qtbot, engine, tmp_path)
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    w._tick()
+    qtbot.waitUntil(lambda: w.model.rowCount() and w.model.view_at(0).state != "checking",
+                    timeout=5000)
+    w.act_shutdown_when_done.trigger()
+    w._on_events([TorrentFinished(tid, "x")])
+    monkeypatch.setattr("torrentclient.power.unfinished", lambda *a: False)
+    w._check_shutdown()
+    w.shutdown_dialog.cancel_button.click()
+    assert not w.act_shutdown_when_done.isChecked() and shut == []
+    w.timer.stop()
+
+
+def test_no_shutdown_while_something_unfinished(qtbot, engine, payload, tmp_path, monkeypatch):
+    from torrentclient.engine import TorrentFinished
+    w, _, shut = _power_window(qtbot, engine, tmp_path)
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    w._tick()
+    qtbot.waitUntil(lambda: w.model.rowCount() and w.model.view_at(0).state != "checking",
+                    timeout=5000)
+    w.act_shutdown_when_done.trigger()
+    w._on_events([TorrentFinished(tid, "x")])
+    monkeypatch.setattr("torrentclient.power.unfinished", lambda *a: True)
+    w._check_shutdown()
+    assert w.shutdown_dialog is None and shut == []
+    w.timer.stop()
+
+
+def test_tray_has_shutdown_item(qtbot, engine, tmp_path):
+    w, _, _ = _power_window(qtbot, engine, tmp_path)
+    assert w.act_shutdown_when_done in w.tray.menu.actions()
+    assert w.act_shutdown_when_done in w.gear_menu.actions()
+    w.timer.stop()

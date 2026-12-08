@@ -275,6 +275,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": ".torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç",
     "settings.updates": "Güncellemeleri otomatik denetle",
     "settings.updates_hint": "Günde bir kez; güncelleme yalnızca onayınızla yüklenir",
+    "shutdown.action": "Her şey indirildiğinde bilgisayarı kapat",
+    "shutdown.title": "Bilgisayar kapatılıyor",
+    "shutdown.countdown": "Her şey indirildi. Bilgisayar {seconds} sn içinde kapanacak.",
+    "shutdown.nothing": "Şu anda indirilen bir şey yok.",
+    "settings.keep_awake": "İndirme sürerken bilgisayarın uykuya geçmesine izin verme",
+    "settings.keep_awake_hint": "Paylaşım ve duraklatılmış torrentler bilgisayarı uyanık tutmaz",
     # «Скорость».
     "settings.limits": "Hız sınırları",
     "settings.limit_down": "İndirme hızı sınırı",

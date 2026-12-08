@@ -688,3 +688,10 @@ def test_seed_limit_settings_roundtrip(qtbot):
     assert (v.seed_limit, v.seed_after) == ("ratio1", "pause")
     assert [d.seed_limit_combo.itemText(i) for i in range(d.seed_limit_combo.count())] == [
         "Без ограничения", "Пока не отдам столько же", "24 часа", "7 дней"]
+
+
+def test_keep_awake_roundtrip(qtbot):
+    d = _dialog(qtbot, Settings(keep_awake=False))
+    assert not d.keep_awake_check.isChecked()
+    d.keep_awake_check.setChecked(True)
+    assert d.value().keep_awake is True

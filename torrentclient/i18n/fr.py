@@ -281,6 +281,12 @@ TEXTS: dict[str, str] = {
     "settings.updates": "Rechercher les mises à jour automatiquement",
     "settings.updates_hint": ("Une fois par jour ; une mise à jour n’est installée "
                               "qu’avec votre accord"),
+    "shutdown.action": "Éteindre l’ordinateur quand tout est téléchargé",
+    "shutdown.title": "Arrêt de l’ordinateur",
+    "shutdown.countdown": "Tout est téléchargé. L’ordinateur s’éteindra dans {seconds} s.",
+    "shutdown.nothing": "Aucun téléchargement en cours.",
+    "settings.keep_awake": "Empêcher la mise en veille de l’ordinateur pendant les téléchargements",
+    "settings.keep_awake_hint": "Le partage et les torrents en pause n’empêchent pas la mise en veille",
     # «Скорость».
     "settings.limits": "Limites de vitesse",
     "settings.limit_down": "Limiter le téléchargement à",

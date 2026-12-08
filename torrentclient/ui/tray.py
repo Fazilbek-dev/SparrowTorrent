@@ -35,6 +35,9 @@ class Tray(QObject):
         self.pause_action = self.menu.addAction("")
         self.resume_action = self.menu.addAction("")
         self.menu.addSeparator()
+        if getattr(window, "act_shutdown_when_done", None) is not None:
+            self.menu.addAction(window.act_shutdown_when_done)
+            self.menu.addSeparator()
         self.exit_action: QAction = self.menu.addAction("")
         self.retranslate()
         self.open_action.triggered.connect(window.bring_to_front)

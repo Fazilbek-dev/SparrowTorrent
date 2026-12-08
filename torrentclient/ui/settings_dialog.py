@@ -426,6 +426,10 @@ class SettingsDialog(QDialog):
         self.update_check = QCheckBox(t("settings.updates"))
         self.update_check.setChecked(s.auto_check_updates)
         self._check_with_hint(col, self.update_check, t("settings.updates_hint"))
+        col.addSpacing(12)
+        self.keep_awake_check = QCheckBox(t("settings.keep_awake"))
+        self.keep_awake_check.setChecked(s.keep_awake)
+        self._check_with_hint(col, self.keep_awake_check, t("settings.keep_awake_hint"))
         col.addSpacing(18)
 
         # «Раздавать до…» (0.5.2).
@@ -1132,6 +1136,7 @@ class SettingsDialog(QDialog):
             language=self.language_combo.currentData(),
             **self._hide_values(),
             **self._quiet_values(),
+            keep_awake=self.keep_awake_check.isChecked(),
             seed_limit=self.seed_limit_combo.currentData(),
             seed_after="remove" if self.seed_after_remove.isChecked() else "pause",
         )

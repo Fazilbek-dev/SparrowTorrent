@@ -215,6 +215,15 @@ class DemoEngine:
     def magnet_uri(self, tid: str) -> str:
         return f"magnet:?xt=urn:btih:{tid}" if tid in self._views else ""
 
+    def save_dirty(self) -> None:
+        pass  # в демонстрации сохранять нечего
+
+    def programs_paused(self) -> list[str]:
+        return []
+
+    def vpn_paused(self) -> list[str]:
+        return []
+
     def is_private_share(self, tid: str) -> bool:
         return False
 

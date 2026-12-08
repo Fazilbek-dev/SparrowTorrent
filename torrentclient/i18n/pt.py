@@ -275,6 +275,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": "Abrir arquivos .torrent e links magnet com este programa",
     "settings.updates": "Verificar atualizações automaticamente",
     "settings.updates_hint": "Uma vez por dia; a atualização só é instalada se você concordar",
+    "shutdown.action": "Desligar o computador quando tudo for baixado",
+    "shutdown.title": "Desligando o computador",
+    "shutdown.countdown": "Tudo foi baixado. O computador será desligado em {seconds} s.",
+    "shutdown.nothing": "Nada está sendo baixado no momento.",
+    "settings.keep_awake": "Não deixar o computador entrar em suspensão durante os downloads",
+    "settings.keep_awake_hint": "Compartilhar e torrents pausados não impedem a suspensão",
     # «Скорость».
     "settings.limits": "Limites de velocidade",
     "settings.limit_down": "Limitar o download a",

@@ -279,6 +279,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": ".torrent fayllar va magnet havolalarni shu dasturda ochish",
     "settings.updates": "Yangilanishlarni avtomatik tekshirish",
     "settings.updates_hint": "Kuniga bir marta; yangilanish faqat roziligingiz bilan o‘rnatiladi",
+    "shutdown.action": "Hammasi yuklab olingach, kompyuterni o‘chirish",
+    "shutdown.title": "Kompyuterni o‘chirish",
+    "shutdown.countdown": "Hammasi yuklab olindi. Kompyuter {seconds} soniyadan keyin o‘chadi.",
+    "shutdown.nothing": "Hozir hech narsa yuklab olinmayapti.",
+    "settings.keep_awake": "Yuklab olish davomida kompyuter uxlab qolmasin",
+    "settings.keep_awake_hint": "Tarqatish va pauzadagi torrentlar kompyuterning uxlashiga xalaqit bermaydi",
     # «Скорость».
     "settings.limits": "Tezlik cheklovlari",
     "settings.limit_down": "Yuklab olishni cheklash",

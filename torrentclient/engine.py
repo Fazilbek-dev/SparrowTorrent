@@ -758,6 +758,10 @@ class Engine:
 
     # --- «Через VPN» ---
 
+    def programs_paused(self) -> list[str]:
+        """Торренты из одних программ, поставленные правилом на паузу (0.5.0)."""
+        return [tid for tid in self._handles if self._meta.get(tid, {}).get("programs_paused")]
+
     def vpn_paused(self) -> list[str]:
         """Торренты, поставленные на паузу из-за пропажи VPN (`vpn_paused` в meta.json)."""
         return [tid for tid in self._handles if self._meta.get(tid, {}).get("vpn_paused")]

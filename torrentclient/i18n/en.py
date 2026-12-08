@@ -269,6 +269,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": "Open .torrent files and magnet links with this app",
     "settings.updates": "Check for updates automatically",
     "settings.updates_hint": "Once a day; an update is installed only if you agree",
+    "shutdown.action": "Shut down the computer when everything is downloaded",
+    "shutdown.title": "Shutting down",
+    "shutdown.countdown": "Everything is downloaded. The computer will shut down in {seconds} s.",
+    "shutdown.nothing": "Nothing is downloading right now.",
+    "settings.keep_awake": "Keep the computer awake while downloading",
+    "settings.keep_awake_hint": "Sharing and paused torrents don't keep it awake",
     # «Скорость».
     "settings.limits": "Speed limits",
     "settings.limit_down": "Limit downloading to",

@@ -272,6 +272,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": "Abrir archivos .torrent y enlaces magnet con este programa",
     "settings.updates": "Buscar actualizaciones automáticamente",
     "settings.updates_hint": "Una vez al día; una actualización solo se instala si aceptas",
+    "shutdown.action": "Apagar el equipo cuando todo se haya descargado",
+    "shutdown.title": "Apagado del equipo",
+    "shutdown.countdown": "Todo descargado. El equipo se apagará en {seconds} s.",
+    "shutdown.nothing": "Ahora mismo no se está descargando nada.",
+    "settings.keep_awake": "No dejar que el equipo se suspenda mientras haya descargas",
+    "settings.keep_awake_hint": "Compartir y los torrents en pausa no impiden que se suspenda",
     # «Скорость».
     "settings.limits": "Límites de velocidad",
     "settings.limit_down": "Limitar la descarga a",

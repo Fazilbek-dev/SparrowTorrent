@@ -277,6 +277,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": ".torrent ファイルとマグネットリンクをこのアプリで開く",
     "settings.updates": "更新を自動的に確認する",
     "settings.updates_hint": "1 日 1 回。更新は同意した場合にのみインストールされます",
+    "shutdown.action": "すべてのダウンロードが終わったらコンピューターをシャットダウンする",
+    "shutdown.title": "コンピューターのシャットダウン",
+    "shutdown.countdown": "すべてダウンロードしました。{seconds} 秒後にコンピューターをシャットダウンします。",
+    "shutdown.nothing": "現在ダウンロード中のものはありません。",
+    "settings.keep_awake": "ダウンロード中はコンピューターをスリープさせない",
+    "settings.keep_awake_hint": "共有中や一時停止中のトレントはスリープを妨げません",
     # «Скорость».
     "settings.limits": "速度の制限",
     "settings.limit_down": "ダウンロードの上限",

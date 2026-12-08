@@ -32,7 +32,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, AUTHOR, __version__, i18n, netif, proxy_check, quiet, secret
+from torrentclient import (
+    APP_NAME,
+    AUTHOR,
+    __version__,
+    i18n,
+    netif,
+    power,
+    proxy_check,
+    quiet,
+    secret,
+)
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -56,6 +66,7 @@ from torrentclient.ui.remove_flow import RemoveFlow
 from torrentclient.ui.background import run_in_background
 from torrentclient.ui.settings_dialog import SettingsDialog, proxy_result_text
 from torrentclient.ui.share_dialog import ShareDialog
+from torrentclient.ui.shutdown_dialog import ShutdownDialog
 from torrentclient.ui.sidebar import FilterSidebar
 from torrentclient.ui.status_bar import (
     ConnectionStatus,
@@ -163,8 +174,15 @@ class MainWindow(QMainWindow):
                  theme: ThemeManager | None = None,
                  list_adapters: Callable[[], list[Adapter]] = netif.list_adapters,
                  check_proxy: Callable[..., ProxyCheck] = proxy_check.check_proxy,
-                 clock: Callable[[], datetime] = datetime.now) -> None:
+                 clock: Callable[[], datetime] = datetime.now,
+                 keep_awake: Callable[[bool], None] = power.set_keep_awake,
+                 shutdown: Callable[[], None] = power.shutdown_now) -> None:
         super().__init__()
+        self._keep_awake = keep_awake
+        self._shutdown = shutdown
+        # «Выключить, когда всё скачается»: что-то докачалось после отметки; окно отсчёта.
+        self._finished_since_armed = False
+        self.shutdown_dialog: ShutdownDialog | None = None
         self._clock = clock
         self._quiet_on = False  # тихий режим сейчас (решает _check_quiet)
         self._engine = engine
@@ -284,6 +302,8 @@ class MainWindow(QMainWindow):
         self.act_add_file = QAction(self)
         self.act_add_magnet = QAction(self)
         self.act_share = QAction(self)
+        self.act_shutdown_when_done = QAction(self)
+        self.act_shutdown_when_done.setCheckable(True)
         self.act_resume = QAction(self)
         self.act_pause = QAction(self)
         self.act_remove = QAction(self)
@@ -296,6 +316,7 @@ class MainWindow(QMainWindow):
         self.act_add_file.triggered.connect(self._add_file)
         self.act_add_magnet.triggered.connect(self._add_magnet)
         self.act_share.triggered.connect(self.open_share)
+        self.act_shutdown_when_done.triggered.connect(self._arm_shutdown)
         self.act_resume.triggered.connect(lambda: self._engine.resume(self.selected_tids()))
         self.act_pause.triggered.connect(lambda: self._engine.pause(self.selected_tids()))
         self.act_remove.triggered.connect(lambda: self.remove_flow.start(self.selected_tids()))
@@ -312,6 +333,8 @@ class MainWindow(QMainWindow):
         # Строки меню нет (в макете её нет): эти пункты — в меню шестерёнки.
         self.gear_menu = QMenu(self)
         self.gear_menu.addAction(self.act_share)
+        self.gear_menu.addSeparator()
+        self.gear_menu.addAction(self.act_shutdown_when_done)
         self.gear_menu.addSeparator()
         self.gear_menu.addActions([self.act_settings, self.act_check_updates, self.act_about])
         self.gear_menu.addSeparator()
@@ -487,6 +510,7 @@ class MainWindow(QMainWindow):
                              (self.act_open_folder, action_label("folder")),
                              (self.act_settings, t("main.settings")),
                              (self.act_share, t("share.action")),
+                             (self.act_shutdown_when_done, t("shutdown.action")),
                              (self.act_check_updates, t("main.check_updates")),
                              (self.act_about, t("main.about")),
                              (self.act_exit, t("main.exit"))):
@@ -601,6 +625,9 @@ class MainWindow(QMainWindow):
     def _tick(self) -> None:
         self._on_events(self._engine.poll())
         self.model.update(self._engine.torrents())
+        views = self.model.views()
+        self._keep_awake(self._settings.keep_awake and power.busy(views))
+        self._check_shutdown()
         self.sidebar.set_counts(self.proxy.counts())
         self._update_stack()
         self._tick_details()
@@ -658,6 +685,8 @@ class MainWindow(QMainWindow):
             log.debug("Событие движка: %s", ev)
             self.remove_flow.on_event(ev)
             if isinstance(ev, TorrentFinished):
+                if self.act_shutdown_when_done.isChecked():
+                    self._finished_since_armed = True
                 if self._engine.skipped_programs(ev.tid):
                     self.tray.notify_finished_with_programs(ev.tid, ev.name)
                 else:
@@ -845,7 +874,44 @@ class MainWindow(QMainWindow):
             return
         self.save_window_geometry()
         self._quitting = True
+        self._keep_awake(False)
         QApplication.quit()
+
+    # --- «Выключить компьютер, когда всё скачается» ---
+
+    def _unfinished(self) -> bool:
+        return power.unfinished(self.model.views(), set(self._engine.vpn_paused()),
+                                set(self._engine.programs_paused()))
+
+    def _arm_shutdown(self, checked: bool) -> None:
+        self._finished_since_armed = False
+        if checked and not self._unfinished():
+            self.act_shutdown_when_done.setChecked(False)
+            self._show_info(t("shutdown.nothing"))
+
+    def _check_shutdown(self) -> None:
+        if (not self.act_shutdown_when_done.isChecked() or not self._finished_since_armed
+                or self.shutdown_dialog is not None or self._unfinished()):
+            return
+        dialog = ShutdownDialog(self)
+        self.shutdown_dialog = dialog
+        dialog.expired.connect(self._shutdown_now)
+        dialog.rejected.connect(self._shutdown_cancelled)
+        dialog.show()
+        dialog.raise_()
+
+    def _shutdown_cancelled(self) -> None:
+        self.act_shutdown_when_done.setChecked(False)
+        self._finished_since_armed = False
+        self.shutdown_dialog = None
+
+    def _shutdown_now(self) -> None:
+        self.shutdown_dialog = None
+        self.act_shutdown_when_done.setChecked(False)
+        self._engine.save_dirty()
+        self.save_window_geometry()
+        self._keep_awake(False)
+        self._shutdown()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

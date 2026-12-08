@@ -271,6 +271,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": "用此应用打开 .torrent 文件和磁力链接",
     "settings.updates": "自动检查更新",
     "settings.updates_hint": "每天一次；只有在你同意后才会安装更新",
+    "shutdown.action": "全部下载完成后关闭计算机",
+    "shutdown.title": "关闭计算机",
+    "shutdown.countdown": "全部下载完成。计算机将在 {seconds} 秒后关闭。",
+    "shutdown.nothing": "目前没有正在下载的内容。",
+    "settings.keep_awake": "下载期间不让计算机进入睡眠",
+    "settings.keep_awake_hint": "分享和已暂停的种子不会阻止计算机睡眠",
     # «Скорость».
     "settings.limits": "速度限制",
     "settings.limit_down": "下载限速",

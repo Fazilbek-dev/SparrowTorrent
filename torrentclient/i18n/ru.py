@@ -274,6 +274,12 @@ TEXTS: dict[str, str] = {
     "settings.assoc": "Открывать файлы .torrent и magnet-ссылки этой программой",
     "settings.updates": "Проверять обновления автоматически",
     "settings.updates_hint": "Раз в день; обновление ставится только после вашего согласия",
+    "shutdown.action": "Выключить компьютер, когда всё скачается",
+    "shutdown.title": "Выключение компьютера",
+    "shutdown.countdown": "Всё скачано. Компьютер выключится через {seconds} с.",
+    "shutdown.nothing": "Сейчас ничего не скачивается.",
+    "settings.keep_awake": "Не давать компьютеру уснуть, пока идёт загрузка",
+    "settings.keep_awake_hint": "Раздача и пауза ноутбуку спать не мешают",
     # «Скорость».
     "settings.limits": "Ограничение скорости",
     "settings.limit_down": "Ограничить скачивание до",
