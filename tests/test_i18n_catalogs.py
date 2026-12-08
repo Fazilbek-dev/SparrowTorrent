@@ -31,7 +31,7 @@ CYRILLIC = re.compile(r"[\u0400-\u04FF]")
 LATIN = re.compile(r"[A-Za-z\u00C0-\u024F]")
 # Латиница, разрешённая в русском и украинском (длинные — раньше: «NAT-PMP» до «UPnP»).
 LATIN_ALLOWED = ("Sparrow Torrent", "NAT-PMP", "GitHub", "Windows", ".torrent", "magnet",
-                 "UPnP", "DHT", "LSD")
+                 "UPnP", "DHT", "LSD", "VPN", "SOCKS5", "UDP", "DNS", "SmartScreen")
 
 # «Для опытных» (вкладка «Подробнее», раздел настроек, таблица трекеров) может называть
 # трекеры, хеш и DHT своими именами (`wording.expert_texts`). Все остальные тексты — без

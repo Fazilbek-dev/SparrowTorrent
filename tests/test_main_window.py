@@ -1476,3 +1476,22 @@ def test_about_names_author(window, monkeypatch, code):
         i18n.set_language("ru")
     assert AUTHOR == "Fazilbek (Fazilbek-dev)"
     assert AUTHOR in shown[0]
+
+
+def test_vpn_guard_drives_status_and_tray(qtbot, engine, tmp_path, monkeypatch):
+    from torrentclient.netif import Adapter
+    box = {"list": [Adapter("{vpn}", "WireGuard", True, ("127.0.0.1",))]}
+    s = Settings(download_dir=str(tmp_path / "dl"), hide_mode="vpn", vpn_adapter="{vpn}")
+    w = MainWindow(engine, Storage(tmp_path / "data"), s, list_adapters=lambda: box["list"])
+    qtbot.addWidget(w)
+    notices = []
+    monkeypatch.setattr(w.tray, "notify_vpn", notices.append)
+    w._check_vpn()
+    assert w.status_panel.privacy_label.text() == "Через VPN"
+    box["list"] = []
+    w._check_vpn()
+    assert w.status_panel.privacy_label.text() == "VPN отключён — торренты на паузе"
+    box["list"] = [Adapter("{vpn}", "WireGuard", True, ("127.0.0.1",))]
+    w._check_vpn()
+    assert notices == [False, True]
+    w.timer.stop()

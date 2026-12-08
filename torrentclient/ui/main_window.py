@@ -7,6 +7,7 @@ import logging
 import os
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer
@@ -30,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, AUTHOR, __version__, i18n
+from torrentclient import APP_NAME, AUTHOR, __version__, i18n, netif
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -42,6 +43,7 @@ from torrentclient.engine import (
     read_torrent,
 )
 from torrentclient.i18n import t
+from torrentclient.netif import Adapter
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 from torrentclient.ui import icons, window_geometry
@@ -58,6 +60,7 @@ from torrentclient.ui.status_bar import (
     speed_limit_menu,
 )
 from torrentclient.ui.theme import ThemeManager, accent_ink, theme_manager
+from torrentclient.vpn_guard import VpnGuard
 from torrentclient.ui.torrent_actions import TorrentActions
 from torrentclient.ui.torrent_list import TorrentListModel, TorrentListView, TorrentProxy
 from torrentclient.ui.tray import Tray, app_icon
@@ -69,6 +72,7 @@ log = logging.getLogger(__name__)
 
 REFRESH_MS = 1000
 FREE_SPACE_MS = 10_000
+VPN_CHECK_MS = 2000  # опрос подключения в режиме «Через VPN»
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
@@ -132,9 +136,13 @@ def _appearance(s: Settings) -> tuple:
 
 class MainWindow(QMainWindow):
     def __init__(self, engine: Engine, storage: Storage, settings: Settings,
-                 theme: ThemeManager | None = None) -> None:
+                 theme: ThemeManager | None = None,
+                 list_adapters: Callable[[], list[Adapter]] = netif.list_adapters) -> None:
         super().__init__()
         self._engine = engine
+        # «Через VPN»: сторож опрашивает подключения Windows (VPN_CHECK_MS).
+        self.vpn_guard = VpnGuard(engine, list_adapters)
+        self._vpn_state = "off"
         self._storage = storage
         self._settings = settings
         self._theme = theme
@@ -218,6 +226,11 @@ class MainWindow(QMainWindow):
         self.free_timer.setInterval(FREE_SPACE_MS)
         self.free_timer.timeout.connect(self._refresh_free_space)
         self.free_timer.start()
+        self.vpn_timer = QTimer(self)
+        self.vpn_timer.setInterval(VPN_CHECK_MS)
+        self.vpn_timer.timeout.connect(self._check_vpn)
+        self.vpn_timer.start()
+        self._check_vpn()
         self._tick()
         self._refresh_free_space()
         self._update_actions()
@@ -544,6 +557,19 @@ class MainWindow(QMainWindow):
         self._tick_details()
         self._refresh_status()
 
+    def _check_vpn(self) -> None:
+        """Опрос сторожа VPN и надпись внизу окна. Пропажа и возвращение VPN — уведомление."""
+        state = self.vpn_guard.tick(self._settings)
+        if {state, self._vpn_state} == {"up", "down"}:
+            self.tray.notify_vpn(state == "up")
+        self._vpn_state = state
+        if state != "off":
+            self.status_panel.set_privacy("vpn" if state == "up" else "vpn_down")
+        elif self._settings.hide_mode == "proxy":
+            self.status_panel.set_privacy("proxy")
+        else:
+            self.status_panel.set_privacy("")
+
     def _on_events(self, events: list[Event]) -> None:
         """Все события движка проходят здесь."""
         for ev in events:
@@ -635,6 +661,7 @@ class MainWindow(QMainWindow):
         old = self._settings
         self._store_settings(new)
         self._engine.apply_settings(new)
+        self._check_vpn()
         if self._theme is not None and _appearance(old) != _appearance(new):
             self._theme.apply(new)
         if old.language != new.language:

@@ -91,6 +91,12 @@ class Tray(QObject):
             self._click_target = ("files", tid)
             self.icon.showMessage(APP_NAME, t("tray.programs", name=name))
 
+    def notify_vpn(self, up: bool) -> None:
+        """VPN пропал (торренты на паузе) или вернулся."""
+        if self.available:
+            self._click_target = None
+            self.icon.showMessage(APP_NAME, t("tray.vpn_up" if up else "tray.vpn_down"))
+
     def notify_update(self, version: str) -> None:
         if self.available:
             self._click_target = "update"

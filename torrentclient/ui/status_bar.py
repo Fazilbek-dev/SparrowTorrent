@@ -250,6 +250,13 @@ class StatusPanel(QWidget):
         layout.setSpacing(6)
         self.conn_light = StatusLight()
         layout.addWidget(self.conn_light)
+        # «Через VPN» / «Через прокси» / «VPN отключён…» — как идёт трафик (0.5.1).
+        self.privacy_label = QLabel()
+        self.privacy_label.setFont(_small_font(self))
+        self.privacy_label.hide()
+        self._privacy = ""
+        layout.addSpacing(6)
+        layout.addWidget(self.privacy_label)
         layout.addSpacing(6)
         self.down_label = QPushButton()
         self.up_label = QPushButton()
@@ -269,10 +276,26 @@ class StatusPanel(QWidget):
         for button in (self.down_label, self.up_label):
             button.setToolTip(t("limit.tip"))
         self.conn_light.updateGeometry()  # наименьшая ширина — по подписи «Нет сети»
+        self.set_privacy(self._privacy)
 
     def set_speeds(self, down: int, up: int, down_limit_kib: int, up_limit_kib: int) -> None:
         self.down_label.setText(speed_text("↓", down, down_limit_kib))
         self.up_label.setText(speed_text("↑", up, up_limit_kib))
+
+    def set_privacy(self, kind: str) -> None:
+        """Как идёт трафик: "" (не скрывается — надписи нет), "vpn", "vpn_down", "proxy",
+        "proxy_down" (последние два — цветом предупреждения)."""
+        self._privacy = kind
+        if not kind:
+            self.privacy_label.hide()
+            return
+        self.privacy_label.setText(t(f"privacy.{kind}"))
+        role = "warn" if kind.endswith("_down") else "muted"
+        if self.privacy_label.property("role") != role:
+            self.privacy_label.setProperty("role", role)
+            self.privacy_label.style().unpolish(self.privacy_label)
+            self.privacy_label.style().polish(self.privacy_label)
+        self.privacy_label.show()
 
     def set_connection(self, kind: str, port: int) -> None:
         if kind == "no_incoming":

@@ -334,3 +334,14 @@ def test_finished_with_skipped_programs_points_to_files(qtbot, make_window, engi
     assert opened == ["t1"]
     w._on_events([TorrentFinished("t2", "Фильм")])
     assert shown[-1] == ("Sparrow Torrent", "Скачано: Фильм")
+
+
+def test_notify_vpn_texts(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    shown = []
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
+    w.tray.notify_vpn(False)
+    w.tray.notify_vpn(True)
+    assert shown == [("Sparrow Torrent", "VPN отключён: торренты на паузе, пока он не вернётся."),
+                     ("Sparrow Torrent", "VPN снова работает: торренты продолжают работу.")]
