@@ -60,6 +60,8 @@ from torrentclient.ui.wording import (
     settings_sections,
     text_size_labels,
     theme_labels,
+    SEED_LIMIT_KEYS,
+    seed_limit_label,
 )
 
 PORT_MIN, PORT_MAX = 1024, 65535
@@ -424,6 +426,32 @@ class SettingsDialog(QDialog):
         self.update_check = QCheckBox(t("settings.updates"))
         self.update_check.setChecked(s.auto_check_updates)
         self._check_with_hint(col, self.update_check, t("settings.updates_hint"))
+        col.addSpacing(18)
+
+        # «Раздавать до…» (0.5.2).
+        seed_row = QHBoxLayout()
+        seed_row.setSpacing(10)
+        seed_row.addWidget(_label(t("seed.title")))
+        self.seed_limit_combo = QComboBox()
+        for key in SEED_LIMIT_KEYS:
+            self.seed_limit_combo.addItem(seed_limit_label(key), key)
+        self.seed_limit_combo.setCurrentIndex(self.seed_limit_combo.findData(s.seed_limit))
+        seed_row.addWidget(self.seed_limit_combo)
+        seed_row.addStretch(1)
+        col.addLayout(seed_row)
+        col.addSpacing(6)
+        after_row = QHBoxLayout()
+        after_row.setSpacing(14)
+        after_row.addWidget(_label(t("seed.after")))
+        self.seed_after_pause = QRadioButton(t("seed.after_pause"))
+        self.seed_after_remove = QRadioButton(t("seed.after_remove"))
+        self._seed_after_group = QButtonGroup(self)
+        for button, key in ((self.seed_after_pause, "pause"), (self.seed_after_remove, "remove")):
+            self._seed_after_group.addButton(button)
+            button.setChecked(s.seed_after == key)
+            after_row.addWidget(button)
+        after_row.addStretch(1)
+        col.addLayout(after_row)
         col.addSpacing(18)
 
         self.assoc_button = QPushButton(t("settings.assoc"))
@@ -1104,6 +1132,8 @@ class SettingsDialog(QDialog):
             language=self.language_combo.currentData(),
             **self._hide_values(),
             **self._quiet_values(),
+            seed_limit=self.seed_limit_combo.currentData(),
+            seed_after="remove" if self.seed_after_remove.isChecked() else "pause",
         )
 
     def _hide_values(self) -> dict:

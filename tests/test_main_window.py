@@ -716,7 +716,7 @@ def _item(menu, text):
     return next(a for a in _items(menu) if a.text() == text)
 
 
-MENU_TEXTS = ["Скачивать первым", "Приоритет", "Открыть папку",
+MENU_TEXTS = ["Скачивать первым", "Приоритет", "Раздавать до", "Открыть папку",
               "Скопировать magnet-ссылку", "Проверить файлы", "Удалить…"]
 
 
@@ -731,7 +731,7 @@ def test_context_menu_items_and_order(qtbot, window, engine, payload, tmp_path):
     menu = window.context_menu()
     # Все выделенные на паузе — «Продолжить»; разделители перед «Проверить файлы» и «Удалить…».
     assert [a.isSeparator() for a in menu.actions()] == [
-        False, False, False, False, False, True, False, True, False]
+        False, False, False, False, False, False, True, False, True, False]
     assert [a.text() for a in _items(menu)] == ["Продолжить"] + MENU_TEXTS
     assert all(a.isEnabled() for a in _items(menu))
     # Красный значок корзины у «Удалить…».
@@ -1594,3 +1594,20 @@ def test_quiet_limits_shown_in_status(qtbot, engine, tmp_path):
     w._refresh_status()
     assert "1,0" in w.status_panel.down_label.text()
     w.timer.stop()
+
+
+def test_menu_seed_limit(qtbot, window, engine, payload, tmp_path):
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    sub = _item(window.context_menu(), "Раздавать до").menu()
+    texts = [a.text() for a in sub.actions()]
+    assert texts == ["Как в настройках", "Без ограничения", "Пока не отдам столько же",
+                     "24 часа", "7 дней"]
+    assert [a.isChecked() for a in sub.actions()] == [True, False, False, False, False]
+    _item(sub, "24 часа").trigger()
+    assert engine.seed_limit(tid) == "24h"
+    sub = _item(window.context_menu(), "Раздавать до").menu()
+    assert [a.isChecked() for a in sub.actions()] == [False, False, False, True, False]
+    _item(sub, "Как в настройках").trigger()
+    assert engine.seed_limit(tid) is None

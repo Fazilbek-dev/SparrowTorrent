@@ -215,6 +215,12 @@ class DemoEngine:
     def magnet_uri(self, tid: str) -> str:
         return f"magnet:?xt=urn:btih:{tid}" if tid in self._views else ""
 
+    def seed_limit(self, tid: str) -> str | None:
+        return None  # «как в настройках»
+
+    def set_seed_limit(self, tids: list[str], limit: str | None) -> None:
+        pass
+
     def set_quiet(self, on: bool) -> None:
         pass  # тихий режим в демонстрации скорости не меняет
 

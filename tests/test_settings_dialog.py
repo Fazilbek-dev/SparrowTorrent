@@ -674,3 +674,17 @@ def test_quiet_days_start_by_language(qtbot):
         assert d2.quiet_days_row.itemAt(0).widget() is d2.quiet_day_buttons[6]  # с воскресенья
     finally:
         i18n.set_language("ru")
+
+
+# --- «Раздавать до…» (0.5.2) ---
+
+def test_seed_limit_settings_roundtrip(qtbot):
+    s = Settings(seed_limit="7d", seed_after="remove")
+    d = _dialog(qtbot, s)
+    assert d.value() == s
+    d.seed_limit_combo.setCurrentIndex(d.seed_limit_combo.findData("ratio1"))
+    d.seed_after_pause.setChecked(True)
+    v = d.value()
+    assert (v.seed_limit, v.seed_after) == ("ratio1", "pause")
+    assert [d.seed_limit_combo.itemText(i) for i in range(d.seed_limit_combo.count())] == [
+        "Без ограничения", "Пока не отдам столько же", "24 часа", "7 дней"]

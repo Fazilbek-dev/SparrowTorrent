@@ -327,3 +327,7 @@ def test_added_text_date_follows_language():
         assert "07.12.26 14:05" in added_text(stamp)
     finally:
         i18n.set_language("ru")
+
+
+def test_status_line_seed_done():
+    assert status_line(make(state="paused", seed_done=True), False) == "Раздача завершена"

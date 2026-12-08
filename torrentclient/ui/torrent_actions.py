@@ -22,6 +22,8 @@ from torrentclient.ui.wording import (
     menu_label,
     priority_hint,
     priority_label,
+    SEED_LIMIT_KEYS,
+    seed_limit_label,
 )
 
 MENU_ICON_PX = 16
@@ -96,6 +98,7 @@ class TorrentActions(QObject):
             menu.addAction(action_label("pause")).triggered.connect(lambda: e.pause(tids))
         menu.addAction(menu_label("move_top")).triggered.connect(lambda: e.move_to_top(tids))
         menu.addMenu(self._priority_menu(menu, tids))
+        menu.addMenu(self._seed_menu(menu, tids))
         menu.addAction(action_label("folder")).triggered.connect(
             lambda: self.open_folder(tids[0]))
         menu.addAction(menu_label("copy_magnet")).triggered.connect(
@@ -127,6 +130,20 @@ class TorrentActions(QObject):
             group.addAction(a)
             a.setChecked(current == {key})
             a.triggered.connect(lambda _=False, k=key: self._engine.set_priority(tids, k))
+        return sub
+
+    def _seed_menu(self, parent: QMenu, tids: list[str]) -> QMenu:
+        """«Раздавать до ▸ Как в настройках / Без ограничения / …» с галочкой у общего значения."""
+        sub = QMenu(menu_label("seed_limit"), parent)
+        group = QActionGroup(sub)
+        group.setExclusive(True)
+        current = {self._engine.seed_limit(tid) for tid in tids}
+        for key in (None, *SEED_LIMIT_KEYS):
+            a = sub.addAction(seed_limit_label(key))
+            a.setCheckable(True)
+            group.addAction(a)
+            a.setChecked(bool(tids) and current == {key})
+            a.triggered.connect(lambda _=False, k=key: self._engine.set_seed_limit(tids, k))
         return sub
 
     # --- отдельные действия ---

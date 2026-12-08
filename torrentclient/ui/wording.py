@@ -262,7 +262,17 @@ def display_state(v: TorrentView) -> State:
     return v.state
 
 
+SEED_LIMIT_KEYS = ("none", "ratio1", "24h", "7d")
+
+
+def seed_limit_label(key: str | None) -> str:
+    """«Раздавать до…»: None — «Как в настройках»."""
+    return t("seed.default" if key is None else f"seed.{key}")
+
+
 def status_line(v: TorrentView, stalled: bool) -> str:
+    if v.state == "paused" and v.seed_done:
+        return t("status.seed_done")
     if v.state in ("metadata", "checking", "seeding", "paused"):
         return t(f"status.{v.state}")
     if v.state == "downloading":
