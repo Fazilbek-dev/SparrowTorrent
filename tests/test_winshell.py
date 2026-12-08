@@ -238,3 +238,78 @@ def test_is_network_path(tmp_path):
     assert not winshell.is_network_path(str(tmp_path))
     assert not winshell.is_network_path("")
     assert not winshell.is_network_path("относительная")
+
+
+# --- Самовосстановление ассоциаций после переименования exe (0.4.1) ---
+
+NEW_CMD = r'"C:\Apps\Sparrow Torrent\SparrowTorrent.exe" "%1"'
+OLD_CMD = r'"C:\Apps\TorrentClient\TorrentClient.exe" "%1"'  # файла нет
+
+
+def _write(sub, value, name=""):
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, TEST_CLASSES + "\\" + sub, 0,
+                            winreg.KEY_SET_VALUE) as k:
+        winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+
+
+def test_command_exe_parses_quoted_and_bare():
+    assert winshell.command_exe(OLD_CMD) == r"C:\Apps\TorrentClient\TorrentClient.exe"
+    assert winshell.command_exe(r'"C:\Apps\Торрент\x.exe"') == r"C:\Apps\Торрент\x.exe"
+    assert winshell.command_exe(r'C:\Apps\x.exe "%1"') == r"C:\Apps\x.exe"
+    assert winshell.command_exe("") is None
+    assert winshell.command_exe('"unclosed') is None
+
+
+def test_registered_command(classes):
+    assert winshell.registered_command(classes) is None
+    winshell.register_associations(OLD_CMD, classes)
+    assert winshell.registered_command(classes) == OLD_CMD
+
+
+def test_repair_moves_old_exe_to_new_command(classes):
+    winshell.register_associations(OLD_CMD, classes)
+    assert winshell.repair_associations(NEW_CMD, classes) is True
+    assert _read(r"TorrentClient.torrent\shell\open\command") == NEW_CMD
+    assert _read(r"magnet\shell\open\command") == NEW_CMD
+    assert winshell.associations_registered(NEW_CMD, classes)
+
+
+def test_repair_existing_old_name_is_still_repaired(classes, tmp_path):
+    old = tmp_path / "TORRENTCLIENT.EXE"  # регистр не важен
+    old.write_bytes(b"")
+    winshell.register_associations(f'"{old}" "%1"', classes)
+    assert winshell.repair_associations(NEW_CMD, classes) is True
+    assert _read(r"TorrentClient.torrent\shell\open\command") == NEW_CMD
+
+
+def test_repair_keeps_existing_other_exe(classes, tmp_path):
+    other = tmp_path / "other.exe"
+    other.write_bytes(b"")
+    cmd = f'"{other}" "%1"'
+    winshell.register_associations(cmd, classes)
+    assert winshell.repair_associations(NEW_CMD, classes) is False
+    assert _read(r"TorrentClient.torrent\shell\open\command") == cmd
+    assert _read(r"magnet\shell\open\command") == cmd
+
+
+def test_repair_does_nothing_when_not_registered(classes):
+    assert winshell.repair_associations(NEW_CMD, classes) is False
+    assert not _exists("TorrentClient.torrent")
+    assert not _exists("magnet")
+    assert not _exists(".torrent")
+
+
+def test_repair_already_ours_is_noop(classes):
+    winshell.register_associations(NEW_CMD, classes)
+    assert winshell.repair_associations(NEW_CMD, classes) is False
+
+
+def test_repair_keeps_foreign_magnet_and_torrent_default(classes):
+    winshell.register_associations(OLD_CMD, classes)
+    foreign = r'"C:\Other\app.exe" "%1"'
+    _write(r"magnet\shell\open\command", foreign)
+    _write(".torrent", "Other.torrent")
+    assert winshell.repair_associations(NEW_CMD, classes) is True
+    assert _read(r"TorrentClient.torrent\shell\open\command") == NEW_CMD
+    assert _read(r"magnet\shell\open\command") == foreign
+    assert _read(".torrent") == "Other.torrent"

@@ -23,6 +23,7 @@ from torrentclient.ui.theme import ThemeManager
 from torrentclient.winshell import (
     launch_command,
     register_associations,
+    repair_associations,
     unregister_associations,
 )
 
@@ -56,6 +57,19 @@ def report_data_migration() -> None:
     error = last_migration_error()
     if error is not None:
         log.warning("Папку данных не удалось перенести, работа идёт из прежней: %s", error)
+
+
+def repair_file_associations(classes_key: str = r"Software\Classes") -> None:
+    """С 0.4.1 файл программы — SparrowTorrent.exe: если .torrent и magnet открывались прежним
+    TorrentClient.exe, ассоциация переводится на новый файл (только наша, см.
+    `repair_associations`). Только у собранной программы: из исходников путь — python."""
+    if not getattr(sys, "frozen", False):
+        return
+    try:
+        if repair_associations(launch_command(), classes_key):
+            log.info("Ассоциации .torrent и magnet переведены на %s", sys.executable)
+    except OSError as e:
+        log.warning("Не удалось обновить ассоциации .torrent и magnet: %s", e)
 
 
 def apply_language(settings: Settings | None) -> str:
@@ -157,6 +171,7 @@ def main() -> int:
     _install_excepthook()
     log.info("Запуск %s %s", APP_NAME, __version__)
     report_data_migration()
+    repair_file_associations()
     settings = load_primary_settings(storage, app)
     theme.apply(settings)
     engine = Engine(storage, settings)

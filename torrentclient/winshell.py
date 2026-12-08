@@ -254,6 +254,45 @@ def associations_registered(exe_command: str, classes_key: str = r"Software\Clas
     )
 
 
+def registered_command(classes_key: str = r"Software\Classes") -> str | None:
+    """Команда открытия нашего ProgID или None, если он не зарегистрирован."""
+    return _get(winreg.HKEY_CURRENT_USER, _p(classes_key, _PROGID, "shell", "open", "command"))
+
+
+def command_exe(command: str) -> str | None:
+    """Путь к программе из команды открытия: в кавычках (`"…x.exe" "%1"`) или без них."""
+    command = command.strip()
+    if command.startswith('"'):
+        end = command.find('"', 1)
+        return (command[1:end] or None) if end > 0 else None
+    return command.split(" ", 1)[0] or None
+
+
+_OLD_EXE_NAME = "torrentclient.exe"  # имя файла программы до 0.4.1
+
+
+def repair_associations(exe_command: str, classes_key: str = r"Software\Classes") -> bool:
+    """После переименования файла программы (0.4.1) ассоциация может вести на прежний
+    `TorrentClient.exe` или на удалённый файл — тогда двойной щелчок по .torrent не работает.
+    Чинится только наше: команда ProgID и обработчик magnet, если он всё ещё на прежней
+    команде (чужой не трогается); ProgID не зарегистрирован — ничего не создаётся.
+    Возвращает, было ли что-то исправлено."""
+    hkcu = winreg.HKEY_CURRENT_USER
+    c = classes_key
+    old = registered_command(c)
+    if old is None or old == exe_command:
+        return False
+    exe = command_exe(old)
+    if exe and os.path.isfile(exe) and os.path.basename(exe).lower() != _OLD_EXE_NAME:
+        return False  # ведёт на существующую программу с другим именем — её выбор
+    magnet = _p(c, "magnet", "shell", "open", "command")
+    if _get(hkcu, magnet) == old:
+        _set(hkcu, magnet, "", exe_command)
+    _set(hkcu, _p(c, _PROGID, "shell", "open", "command"), "", exe_command)
+    _notify()
+    return True
+
+
 def unregister_associations(classes_key: str = r"Software\Classes") -> None:
     """Удаляет только свои ключи; чужой обработчик magnet не трогает."""
     hkcu = winreg.HKEY_CURRENT_USER
