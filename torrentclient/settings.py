@@ -63,6 +63,8 @@ class Settings:
     # «Раздавать до…» (0.5.2): общее правило и что делать потом.
     seed_limit: Literal["none", "ratio1", "24h", "7d"] = "none"
     seed_after: Literal["pause", "remove"] = "pause"
+    # Не давать компьютеру уснуть, пока идёт загрузка (0.6.0).
+    keep_awake: bool = True
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:
