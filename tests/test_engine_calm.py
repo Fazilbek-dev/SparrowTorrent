@@ -123,3 +123,58 @@ def test_downloading_torrent_is_not_touched(make_engine, tmp_path):
     leech._seed_stats[tid] = (0, 1, 10 * DAY, time.monotonic())  # будто давно «раздаётся»
     leech.poll()
     assert _view(leech, tid).state != "paused" or not _view(leech, tid).seed_done
+
+
+# --- «Смотреть, пока качается» ---
+
+import libtorrent as lt  # noqa: E402
+
+
+def _stream_pair(make_engine, tmp_path, start=True):
+    payload = make_payload(tmp_path / "p", file_names=("video.mkv", "readme.txt"))
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    leech = make_engine("leech")
+    tid = leech.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=start)
+    video = next(f.index for f in leech.files(tid) if f.path.endswith("video.mkv"))
+    return seed, leech, tid, video
+
+
+def test_start_stream_sets_priority_and_order(make_engine, tmp_path):
+    seed, leech, tid, video = _stream_pair(make_engine, tmp_path, start=False)
+    other = 1 - video
+    leech.start_stream(tid, video)
+    prios = {f.index: f.priority for f in leech.files(tid)}
+    assert (prios[video], prios[other]) == (7, 4)
+    assert int(leech._handles[tid].flags()) & int(lt.torrent_flags.sequential_download)
+    assert leech.stream_file(tid) == video
+    assert leech.stream_progress(tid) == 0.0
+    assert _view(leech, tid).stream == "preparing"
+    wait_until(lambda: _view(leech, tid).state != "paused", leech)  # просмотр продолжает торрент
+
+
+def test_stream_becomes_ready_and_order_is_dropped_when_done(make_engine, tmp_path):
+    seed, leech, tid, video = _stream_pair(make_engine, tmp_path)
+    leech.start_stream(tid, video)
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    wait_until(lambda: _view(leech, tid).stream == "ready", seed, leech)
+    assert leech.stream_progress(tid) == 1.0
+    wait_until(lambda: _view(leech, tid).progress >= 1.0, seed, leech)
+    wait_until(lambda: not int(leech._handles[tid].flags())
+               & int(lt.torrent_flags.sequential_download), seed, leech)
+
+
+def test_switching_stream_file_restores_priority(make_engine, tmp_path):
+    seed, leech, tid, video = _stream_pair(make_engine, tmp_path, start=False)
+    other = 1 - video
+    leech.set_file_priorities(tid, [1 if i == video else 4 for i in range(2)])
+    leech.start_stream(tid, video)
+    leech.start_stream(tid, other)
+    prios = {f.index: f.priority for f in leech.files(tid)}
+    assert (prios[video], prios[other]) == (1, 7)
+
+
+def test_no_stream_without_choice(make_engine, tmp_path):
+    seed, leech, tid, video = _stream_pair(make_engine, tmp_path, start=False)
+    assert leech.stream_file(tid) is None and leech.stream_progress(tid) is None
+    assert _view(leech, tid).stream == ""

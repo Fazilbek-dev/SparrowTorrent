@@ -50,7 +50,7 @@ from typing import Literal
 
 import libtorrent as lt
 
-from torrentclient import i18n, safety, secret, winshell
+from torrentclient import i18n, media, safety, secret, winshell
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 
@@ -142,6 +142,9 @@ class TorrentView:
     waiting_for: str = ""
     # Раздача остановлена правилом «Раздавать до…» (карточка: «Раздача завершена»).
     seed_done: bool = False
+    # «Смотреть, пока качается»: "" — не включено, "preparing" — начало ещё качается,
+    # "ready" — можно открыть в проигрывателе.
+    stream: Literal["", "preparing", "ready"] = ""
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -342,7 +345,7 @@ def seed_limit_reached(limit: str, uploaded: int, wanted: int, seeding_seconds: 
 
 
 def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
-          seed_done: bool = False) -> TorrentView:
+          seed_done: bool = False, stream: str = "") -> TorrentView:
     rate = st.download_payload_rate
     remaining = st.total_wanted - st.total_wanted_done
     return TorrentView(
@@ -366,6 +369,7 @@ def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
         priority=priority,
         waiting_for=waiting_for,
         seed_done=seed_done,
+        stream=stream,
     )
 
 
@@ -662,6 +666,9 @@ class Engine:
                     and self._handles[tid].torrent_file() is None):
                 self._meta_update(tid, skip_programs_applied=False)
             self._pending_events += self._apply_skip_programs(tid)
+            # Сроки частей для просмотра в данных возобновления не хранятся — задать заново.
+            if self._meta.get(tid, {}).get("stream_file") is not None:
+                self._stream_deadlines(tid)
         # Записи торрентов, которых больше нет (данные повреждены, файл удалён), ни к чему: при
         # повторном добавлении они применились бы к новой копии. Нечитаемый сейчас `.resume`
         # прочитается при следующем запуске — его запись остаётся.
@@ -856,6 +863,75 @@ class Engine:
         self._apply_seed_limits()
         return events
 
+    # --- «Смотреть, пока качается» ---
+
+    def _stream_pieces(self, tid: str) -> tuple[list[int], list[int]] | None:
+        """Части начала и конца выбранного для просмотра файла; None — просмотр не включён."""
+        index = self._meta.get(tid, {}).get("stream_file")
+        h = self._handles.get(tid)
+        ti = h.torrent_file() if h is not None else None
+        if index is None or ti is None:
+            return None
+        layout = ti.layout()
+        regular = _regular_files(layout)
+        if not 0 <= index < len(regular):
+            return None
+        raw = regular[index]
+        return media.piece_span(layout.file_offset(raw), layout.file_size(raw),
+                                layout.piece_length(), media.HEAD_BYTES, media.TAIL_BYTES)
+
+    def stream_file(self, tid: str) -> int | None:
+        return self._meta.get(tid, {}).get("stream_file")
+
+    def stream_progress(self, tid: str) -> float | None:
+        """Доля готовых частей начала и конца файла для просмотра (1.0 — можно смотреть)."""
+        spans = self._stream_pieces(tid)
+        if spans is None:
+            return None
+        pieces = set(spans[0]) | set(spans[1])
+        if not pieces:
+            return 1.0
+        h = self._handles[tid]
+        return sum(1 for piece in pieces if h.have_piece(piece)) / len(pieces)
+
+    def _stream_deadlines(self, tid: str) -> None:
+        """Начало (по порядку) и конец файла — первыми: у MP4 оглавление часто в конце."""
+        spans = self._stream_pieces(tid)
+        if spans is None:
+            return
+        h = self._handles[tid]
+        head, tail = spans
+        for n, piece in enumerate(head):
+            h.set_piece_deadline(piece, 500 + 100 * n)
+        for piece in tail:
+            h.set_piece_deadline(piece, 500)
+
+    def start_stream(self, tid: str, file_index: int) -> None:
+        """Смотреть файл, пока торрент качается: файл — «Высокий», торрент — по порядку, начало и
+        конец файла — первыми. Прежний приоритет файла запоминается и возвращается, когда
+        выбирают другой файл. Торрент на паузе или в очереди продолжает работу первым."""
+        files = self.files(tid)
+        if not 0 <= file_index < len(files):
+            return
+        prios = [f.priority for f in files]
+        m = self._meta.setdefault(tid, {})
+        old = m.get("stream_file")
+        if old != file_index:
+            if old is not None and "stream_prev" in m and 0 <= old < len(prios):
+                prios[old] = m["stream_prev"]
+            m["stream_prev"] = prios[file_index]
+        m["stream_file"] = file_index
+        prios[file_index] = 7
+        self._save_meta()
+        self.set_file_priorities(tid, prios)
+        h = self._handles[tid]
+        h.set_flags(lt.torrent_flags.sequential_download)
+        self._stream_deadlines(tid)
+        if h.status().flags & _PAUSED:
+            self.resume([tid])
+            self.move_to_top([tid])
+        self._views[tid] = self._make_view(tid, h.status())
+
     # --- «Раздавать до…» ---
 
     def seed_limit(self, tid: str) -> str | None:
@@ -909,6 +985,9 @@ class Engine:
             # «Готово» наступает, когда куски проверены, но ещё могут лежать в буфере записи.
             # Событие выдаётся после flush_cache, чтобы файлы на диске уже были целыми.
             # Торрент из одних программ, поставленный правилом на паузу, ничего не скачал.
+            # Докачан: просмотру порядок больше не нужен.
+            if self._meta.get(tid, {}).get("stream_file") is not None:
+                a.handle.unset_flags(lt.torrent_flags.sequential_download)
             if tid in self._downloading and not self._meta.get(tid, {}).get("programs_paused"):
                 self._downloading.discard(tid)
                 self._flushing.add(tid)
@@ -1103,8 +1182,10 @@ class Engine:
         seeding = st.seeding_duration  # в Python-привязках — timedelta
         seconds = int(seeding.total_seconds()) if hasattr(seeding, "total_seconds") else int(seeding)
         self._seed_stats[tid] = (st.all_time_upload, st.total_wanted, seconds, time.monotonic())
+        progress = self.stream_progress(tid)
+        stream = "" if progress is None else ("ready" if progress >= 1.0 else "preparing")
         return _view(tid, st, self._priority(tid), self._waiting_name(tid),
-                     bool(self._meta.get(tid, {}).get("seed_done")))
+                     bool(self._meta.get(tid, {}).get("seed_done")), stream)
 
     def _waiting_name(self, tid: str) -> str:
         by = self._waiting.get(tid)
