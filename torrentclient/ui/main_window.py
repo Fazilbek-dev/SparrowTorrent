@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, __version__, i18n
+from torrentclient import APP_NAME, AUTHOR, __version__, i18n
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -680,7 +680,8 @@ class MainWindow(QMainWindow):
 
     def show_about(self) -> None:
         QMessageBox.about(self, t("main.about"),
-                          t("app.about", app=APP_NAME, version=__version__, url=SOURCE_URL))
+                          t("app.about", app=APP_NAME, version=__version__, author=AUTHOR,
+                            url=SOURCE_URL))
 
     def quit_app(self) -> None:
         modal = QApplication.activeModalWidget()

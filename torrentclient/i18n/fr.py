@@ -28,7 +28,7 @@ TEXTS: dict[str, str] = {
                   "enregistrés dans le journal."),
     "app.mutex_failed": "Impossible de créer le mutex (code {code})",
     "app.pipe_failed": "Impossible d’ouvrir le canal : {error}",
-    "app.about": "{app} {version}\n\nCode source : {url}",
+    "app.about": "{app} {version}\n\nAuteur : {author}\nCode source : {url}",
 
     # Общие кнопки.
     "button.cancel": "Annuler",

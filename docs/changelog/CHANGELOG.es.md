@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.5.0
+
+Los programas dentro de los torrents ya no se descargan por sí solos: una “película” falsa no puede colarte en el ordenador un programa dañino.
+
+- Si un torrent contiene programas (`.exe`, `.msi`, `.bat`, accesos directos `.lnk` y otros), no se descargan por defecto. En la ventana de añadir, una barra amarilla sobre la lista de archivos nombra estos archivos y tiene el botón “Descargarlos también”: si quieres un juego o un instalador, basta un clic.
+- En un enlace magnet la lista de archivos llega más tarde. Los programas se desmarcan en cuanto llega, y aparece una notificación en la bandeja: haz clic en ella para abrir la pestaña “Archivos” de ese torrent. Un torrent que contiene solo programas se pone en pausa.
+- Los archivos que se hacen pasar por otra cosa (`pelicula.mp4.exe`, inversión oculta de letras en el nombre, muchos espacios antes de la extensión) se muestran en rojo. Ni “Descargarlos también” ni la casilla de una carpeta los activan: solo la casilla del propio archivo.
+- Cada archivo descargado recibe la misma marca “de Internet” que los archivos de un navegador. Windows pregunta antes de ejecutar un programa, y Word y Excel abren el documento en Vista protegida. En versiones reducidas de Windows sin SmartScreen puede que esta pregunta no aparezca: entonces lo que te protege son las casillas desmarcadas.
+- Los torrents que ya estaban en tu lista no cambian.
+- “Acerca de”, la lista de aplicaciones de Windows y las propiedades del archivo del programa ahora nombran al autor: Fazilbek (Fazilbek-dev).
+
 ## 0.4.1
 
 El archivo del programa ahora se llama `SparrowTorrent.exe`, y la carpeta del programa, “Sparrow Torrent”. La actualización lo traslada todo sola: se conservan tus descargas y tu configuración.

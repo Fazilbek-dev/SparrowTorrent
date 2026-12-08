@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.5.0
+
+Les programmes présents dans les torrents ne sont plus téléchargés d’eux-mêmes : un faux « film » ne peut plus glisser un programme nuisible sur votre ordinateur.
+
+- Si un torrent contient des programmes (`.exe`, `.msi`, `.bat`, raccourcis `.lnk` et autres), ils ne sont pas téléchargés par défaut. Dans la fenêtre d’ajout, une barre jaune au-dessus de la liste des fichiers nomme ces fichiers et propose un bouton « Les télécharger aussi » : si vous voulez un jeu ou un installateur, un clic suffit.
+- Pour un lien magnet, la liste des fichiers arrive plus tard. Les programmes sont décochés dès qu’elle arrive, et une notification apparaît dans la zone de notification : cliquez dessus pour ouvrir l’onglet « Fichiers » de ce torrent. Un torrent qui ne contient que des programmes est mis en pause.
+- Les fichiers qui se font passer pour autre chose (`film.mp4.exe`, inversion cachée des lettres dans le nom, nombreux espaces avant l’extension) sont affichés en rouge. Ni « Les télécharger aussi » ni la case d’un dossier ne les activent : seulement la case du fichier lui-même.
+- Chaque fichier téléchargé reçoit la même marque « provenant d’Internet » que les fichiers d’un navigateur. Windows demande confirmation avant de lancer un programme, et Word et Excel ouvrent le document en mode protégé. Sur les versions allégées de Windows sans SmartScreen, cette question peut ne pas apparaître : ce sont alors les cases décochées qui vous protègent.
+- Les torrents déjà présents dans votre liste ne changent pas.
+- « À propos », la liste des applications de Windows et les propriétés du fichier de l’application indiquent maintenant l’auteur : Fazilbek (Fazilbek-dev).
+
 ## 0.4.1
 
 Le fichier de l’application s’appelle désormais `SparrowTorrent.exe`, et son dossier « Sparrow Torrent ». La mise à jour déplace tout toute seule : vos téléchargements et paramètres sont conservés.

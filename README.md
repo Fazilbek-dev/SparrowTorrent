@@ -4,6 +4,8 @@
 
 A simple BitTorrent client for Windows 10/11 (x64), built with Python, libtorrent and PySide6. The app speaks 11 languages. It doesn't need administrator rights and writes only to `%APPDATA%\SparrowTorrent\` and `HKCU`.
 
+Author: Fazilbek (Fazilbek-dev).
+
 **About the name.** Before version 0.4.0 the app was called “Vorobey” (Russian for “sparrow”), and before 0.4.1 its file was `TorrentClient.exe` and its folders were `TorrentClient`. When you update, the app moves to the new folder by itself, and your downloads and settings are kept. Only the installer is still named `TorrentClient-Setup-<version>.exe`: older versions find the update by that name.
 
 What changed in each version: [CHANGELOG](docs/changelog/CHANGELOG.en.md).
@@ -44,6 +46,8 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 **Torrent priority.** Priority doesn't make anything faster; it decides which torrents download now. A torrent with “High” priority takes a download slot right away. The lowest of the downloading torrents moves to “Queued” and shows “Will continue after ‘…’”. Paused torrents are not affected.
 
 **File priority.** On the “Files” tab every file has “High”, “Normal”, “Low” or “Don't download”. An unchecked box means “Don't download”.
+
+**Programs in torrents.** Programs (`.exe`, `.msi`, `.bat`, `.lnk` shortcuts and so on) inside a torrent aren't downloaded by default: a bar with a “Download them too” button appears above the file list. Files that pose as something else (for example, `movie.mp4.exe`) are shown in red, and you can only tick them by hand. Every downloaded file gets the “from the internet” mark, as from a browser, so Windows asks before running a program.
 
 **Uploaded: 0.12× the downloaded amount.** This is how much you have given to others compared to what you downloaded: 0.12× means you uploaded 12% of the downloaded amount. It only matters on private trackers that require you to keep this number high enough. On public torrents it doesn't affect anything.
 

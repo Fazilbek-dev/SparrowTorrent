@@ -1,5 +1,16 @@
 # Änderungsprotokoll
 
+## 0.5.0
+
+Programme in Torrents werden nicht mehr von selbst heruntergeladen: Ein vorgetäuschter „Film“ kann Ihrem Computer kein schädliches Programm mehr unterschieben.
+
+- Enthält ein Torrent Programme (`.exe`, `.msi`, `.bat`, `.lnk`-Verknüpfungen und andere), werden sie standardmäßig nicht heruntergeladen. Im Hinzufügen-Fenster nennt eine gelbe Leiste über der Dateiliste diese Dateien und hat die Schaltfläche „Auch diese laden“: Wenn Sie ein Spiel oder ein Installationsprogramm möchten, genügt ein Klick.
+- Bei einem Magnet-Link kommt die Dateiliste später. Die Häkchen bei Programmen werden entfernt, sobald sie eintrifft, und im Infobereich erscheint eine Benachrichtigung: Ein Klick darauf öffnet die Registerkarte „Dateien“ dieses Torrents. Ein Torrent, der nur aus Programmen besteht, wird pausiert.
+- Dateien, die sich als etwas anderes ausgeben (`film.mp4.exe`, eine im Namen versteckte Umkehrung der Buchstabenreihenfolge, viele Leerzeichen vor der Endung), werden rot angezeigt. Weder „Auch diese laden“ noch das Kontrollkästchen eines Ordners schaltet sie ein: nur das Kontrollkästchen an der Datei selbst.
+- Jede heruntergeladene Datei bekommt dieselbe Markierung „aus dem Internet“ wie Dateien aus einem Browser. Windows fragt vor dem Start eines Programms nach, und Word und Excel öffnen das Dokument in der geschützten Ansicht. Bei abgespeckten Windows-Versionen ohne SmartScreen erscheint diese Frage womöglich nicht: Dann schützen Sie die abgewählten Kontrollkästchen.
+- Torrents, die schon in Ihrer Liste waren, ändern sich nicht.
+- „Info“, die Windows-App-Liste und die Eigenschaften der Programmdatei nennen jetzt den Autor: Fazilbek (Fazilbek-dev).
+
 ## 0.4.1
 
 Die Programmdatei heißt jetzt `SparrowTorrent.exe`, und der Programmordner heißt „Sparrow Torrent“. Das Update zieht alles von selbst um: Ihre Downloads und Einstellungen bleiben erhalten.

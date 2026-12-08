@@ -4,6 +4,8 @@
 
 Un client BitTorrent simple pour Windows 10/11 (x64), écrit en Python avec libtorrent et PySide6. L’application parle 11 langues. Elle n’a pas besoin des droits d’administrateur et n’écrit que dans `%APPDATA%\SparrowTorrent\` et dans `HKCU`.
 
+Auteur : Fazilbek (Fazilbek-dev).
+
 **À propos du nom.** Avant la version 0.4.0, l’application s’appelait « Vorobey » (« moineau » en russe), et avant la 0.4.1 son fichier s’appelait `TorrentClient.exe` et ses dossiers `TorrentClient`. À la mise à jour, l’application passe d’elle-même dans le nouveau dossier, et vos téléchargements et paramètres sont conservés. Seul le programme d’installation s’appelle toujours `TorrentClient-Setup-<version>.exe` : les versions précédentes trouvent la mise à jour grâce à ce nom.
 
 Ce qui a changé dans chaque version : [journal des modifications](docs/changelog/CHANGELOG.fr.md).
@@ -44,6 +46,8 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 **Priorité du torrent.** La priorité n’accélère rien : elle décide quels torrents se téléchargent maintenant. Un torrent en priorité « Haute » prend tout de suite une place de téléchargement. Le plus bas des torrents en cours passe « En attente » et affiche « Reprendra après … ». Les torrents en pause ne sont pas concernés.
 
 **Priorité des fichiers.** Dans l’onglet « Fichiers », chaque fichier a « Haute », « Normale », « Basse » ou « Ne pas télécharger ». Une case décochée signifie « Ne pas télécharger ».
+
+**Programmes dans les torrents.** Les programmes (`.exe`, `.msi`, `.bat`, raccourcis `.lnk`, etc.) présents dans un torrent ne sont pas téléchargés par défaut : une barre avec le bouton « Les télécharger aussi » apparaît au-dessus de la liste des fichiers. Les fichiers qui se font passer pour autre chose (par exemple `film.mp4.exe`) sont affichés en rouge et ne peuvent être cochés qu’à la main. Chaque fichier téléchargé reçoit la marque « provenant d’Internet », comme depuis un navigateur, donc Windows demande confirmation avant de lancer un programme.
 
 **Envoyé : 0,12× du volume téléchargé.** C’est ce que vous avez donné aux autres par rapport à ce que vous avez téléchargé : 0,12× veut dire que vous avez envoyé 12 % du volume téléchargé. Cela ne compte que sur les trackers privés, qui exigent de garder ce nombre assez haut. Sur les torrents publics, cela n’a aucun effet.
 

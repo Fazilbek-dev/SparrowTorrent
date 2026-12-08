@@ -9,6 +9,8 @@
 AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}
 AppName=Sparrow Torrent
 AppVersion={#AppVersion}
+AppPublisher=Fazilbek (Fazilbek-dev)
+AppPublisherURL=https://github.com/Fazilbek-dev/SparrowTorrent
 PrivilegesRequired=lowest
 ; При PrivilegesRequired=lowest {autopf} — %LOCALAPPDATA%\Programs. Папку выбирает
 ; GetInstallDir: с 0.4.1 программа переезжает из «TorrentClient» в «Sparrow Torrent», поэтому

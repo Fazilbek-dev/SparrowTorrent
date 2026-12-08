@@ -4,6 +4,8 @@
 
 Windows 10/11 (x64) uchun Python, libtorrent va PySide6 asosida yozilgan oddiy BitTorrent mijoz. Dastur 11 tilda ishlaydi. Administrator huquqlari kerak emas. Dastur faqat `%APPDATA%\SparrowTorrent\` jildiga va `HKCU` bo‘limiga yozadi.
 
+Muallif: Fazilbek (Fazilbek-dev).
+
 **Nomi haqida.** 0.4.0 versiyasigacha dastur “Vorobey” (ruschada “chumchuq”) deb atalgan, 0.4.1 gacha esa uning fayli `TorrentClient.exe`, jildlari `TorrentClient` deb atalgan. Yangilanganda dastur yangi jildga o‘zi ko‘chadi, yuklab olishlaringiz va sozlamalaringiz saqlanib qoladi. Faqat o‘rnatuvchi hamon `TorrentClient-Setup-<versiya>.exe` deb ataladi: eski versiyalar yangilanishni shu nom bo‘yicha topadi.
 
 Har bir versiyada nima o‘zgargani: [o‘zgarishlar jurnali](docs/changelog/CHANGELOG.uz.md).
@@ -44,6 +46,8 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 **Torrent ustuvorligi.** Ustuvorlik hech narsani tezlashtirmaydi, u hozir qaysi torrentlar yuklanishini hal qiladi. “Yuqori” ustuvorlikdagi torrent yuklab olishda darhol joy oladi. Yuklanayotganlarning eng pastdagisi “Navbatda” holatiga o‘tadi va “… tugagach davom etadi” deb ko‘rsatadi. Pauzadagi torrentlarga ustuvorlik ta’sir qilmaydi.
 
 **Fayllar ustuvorligi.** “Fayllar” yorlig‘ida har bir faylda “Yuqori”, “Oddiy”, “Past” yoki “Yuklab olinmasin” bor. Olib tashlangan belgi “Yuklab olinmasin” degani.
+
+**Torrentlardagi dasturlar.** Torrent ichidagi dasturlar (`.exe`, `.msi`, `.bat`, `.lnk` yorliqlari va hokazo) odatda yuklab olinmaydi: fayllar ro‘yxati tepasida “Ularni ham yuklab olish” tugmali qator paydo bo‘ladi. Boshqa narsa bo‘lib ko‘rinadigan fayllar (masalan, `film.mp4.exe`) qizil rangda ko‘rsatiladi va ularni faqat qo‘lda belgilash mumkin. Yuklab olingan har bir faylga brauzerdagidek “internetdan” belgisi qo‘yiladi, shuning uchun Windows dasturni ishga tushirishdan oldin so‘raydi.
 
 **Uzatildi: yuklab olinganning 0,12×.** Bu yuklab olganingizga nisbatan boshqalarga qancha berganingiz: 0,12× yuklab olingan hajmning 12 foizi uzatilganini bildiradi. Bu faqat shu sonni yetarlicha yuqori ushlab turishni talab qiladigan yopiq (xususiy) trekerlarda muhim. Ochiq torrentlarda bu son hech narsaga ta’sir qilmaydi.
 

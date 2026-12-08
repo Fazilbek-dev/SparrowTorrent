@@ -25,7 +25,7 @@ TEXTS: dict[str, str] = {
                   "Protokoll gespeichert."),
     "app.mutex_failed": "Mutex konnte nicht erstellt werden (Code {code})",
     "app.pipe_failed": "Kanal konnte nicht geöffnet werden: {error}",
-    "app.about": "{app} {version}\n\nQuellcode: {url}",
+    "app.about": "{app} {version}\n\nAutor: {author}\nQuellcode: {url}",
 
     # Общие кнопки.
     "button.cancel": "Abbrechen",

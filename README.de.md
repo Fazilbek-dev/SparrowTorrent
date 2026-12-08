@@ -4,6 +4,8 @@
 
 Ein einfacher BitTorrent-Client für Windows 10/11 (x64), geschrieben in Python mit libtorrent und PySide6. Das Programm spricht 11 Sprachen. Es braucht keine Administratorrechte und schreibt nur nach `%APPDATA%\SparrowTorrent\` und in `HKCU`.
 
+Autor: Fazilbek (Fazilbek-dev).
+
 **Zum Namen.** Vor Version 0.4.0 hieß das Programm „Vorobey“ (russisch für „Spatz“), und vor 0.4.1 hieß seine Datei `TorrentClient.exe` und seine Ordner `TorrentClient`. Beim Update zieht das Programm von selbst in den neuen Ordner um, und Ihre Downloads und Einstellungen bleiben erhalten. Nur das Setup heißt weiterhin `TorrentClient-Setup-<Version>.exe`: Ältere Versionen finden das Update an diesem Namen.
 
 Was sich in jeder Version geändert hat: [Änderungsprotokoll](docs/changelog/CHANGELOG.de.md).
@@ -44,6 +46,8 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 **Priorität des Torrents.** Die Priorität beschleunigt nichts, sie entscheidet, welche Torrents gerade laden. Ein Torrent mit Priorität „Hoch“ bekommt sofort einen Platz beim Herunterladen. Der niedrigste der ladenden Torrents geht auf „Wartet“ und zeigt „Geht nach ‚…‘ weiter“. Pausierte Torrents sind nicht betroffen.
 
 **Priorität der Dateien.** Auf der Registerkarte „Dateien“ hat jede Datei „Hoch“, „Normal“, „Niedrig“ oder „Nicht herunterladen“. Ein entferntes Häkchen bedeutet „Nicht herunterladen“.
+
+**Programme in Torrents.** Programme (`.exe`, `.msi`, `.bat`, `.lnk`-Verknüpfungen und so weiter) in einem Torrent werden standardmäßig nicht heruntergeladen: Über der Dateiliste erscheint eine Leiste mit der Schaltfläche „Auch diese laden“. Dateien, die sich als etwas anderes ausgeben (zum Beispiel `film.mp4.exe`), werden rot angezeigt und lassen sich nur von Hand anhaken. Jede heruntergeladene Datei bekommt die Markierung „aus dem Internet“ wie aus einem Browser, deshalb fragt Windows vor dem Start eines Programms nach.
 
 **Hochgeladen: 0,12× der heruntergeladenen Menge.** Das ist, wie viel Sie anderen gegeben haben, im Verhältnis zu dem, was Sie heruntergeladen haben: 0,12× heißt, Sie haben 12 % der heruntergeladenen Menge hochgeladen. Das ist nur bei privaten Trackern wichtig, die verlangen, diesen Wert hoch genug zu halten. Bei öffentlichen Torrents spielt die Zahl keine Rolle.
 

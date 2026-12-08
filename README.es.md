@@ -4,6 +4,8 @@
 
 Un cliente BitTorrent sencillo para Windows 10/11 (x64), hecho con Python, libtorrent y PySide6. El programa habla 11 idiomas. No necesita permisos de administrador y solo escribe en `%APPDATA%\SparrowTorrent\` y en `HKCU`.
 
+Autor: Fazilbek (Fazilbek-dev).
+
 **Sobre el nombre.** Antes de la versión 0.4.0 el programa se llamaba “Vorobey” (“gorrión” en ruso), y antes de la 0.4.1 su archivo se llamaba `TorrentClient.exe` y sus carpetas, `TorrentClient`. Al actualizar, el programa pasa solo a la carpeta nueva y se conservan tus descargas y tu configuración. Solo el instalador se sigue llamando `TorrentClient-Setup-<versión>.exe`: las versiones anteriores encuentran la actualización por ese nombre.
 
 Qué cambió en cada versión: [registro de cambios](docs/changelog/CHANGELOG.es.md).
@@ -44,6 +46,8 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 **Prioridad del torrent.** La prioridad no acelera nada: decide qué torrents se descargan ahora. Un torrent con prioridad “Alta” ocupa enseguida un puesto de descarga. El más bajo de los que se están descargando pasa a “En cola” y muestra “Seguirá después de ‘…’”. Los torrents en pausa no se ven afectados.
 
 **Prioridad de archivos.** En la pestaña “Archivos” cada archivo tiene “Alta”, “Normal”, “Baja” o “No descargar”. Una casilla sin marcar significa “No descargar”.
+
+**Programas en torrents.** Los programas (`.exe`, `.msi`, `.bat`, accesos directos `.lnk` y similares) dentro de un torrent no se descargan por defecto: sobre la lista de archivos aparece una barra con el botón “Descargarlos también”. Los archivos que se hacen pasar por otra cosa (por ejemplo, `pelicula.mp4.exe`) se muestran en rojo y solo se pueden marcar a mano. Cada archivo descargado recibe la marca “de Internet”, como los de un navegador, así que Windows pregunta antes de ejecutar un programa.
 
 **Subido: 0,12× de lo descargado.** Es cuánto has dado a otros en comparación con lo que descargaste: 0,12× significa que subiste el 12 % de lo descargado. Solo importa en trackers privados que exigen mantener este número alto. En los torrents públicos no influye en nada.
 

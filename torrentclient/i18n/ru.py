@@ -26,7 +26,7 @@ TEXTS: dict[str, str] = {
     "app.crash": "Произошла непредвиденная ошибка:\n{error}\n\nПодробности записаны в журнал.",
     "app.mutex_failed": "Не удалось создать мьютекс (код {code})",
     "app.pipe_failed": "Не удалось открыть канал: {error}",
-    "app.about": "{app} {version}\n\nИсходный код: {url}",
+    "app.about": "{app} {version}\n\nАвтор: {author}\nИсходный код: {url}",
 
     # Общие кнопки.
     "button.cancel": "Отмена",

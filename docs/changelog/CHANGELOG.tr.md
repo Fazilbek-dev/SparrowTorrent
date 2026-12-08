@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.5.0
+
+Torrentlerin içindeki programlar artık kendiliğinden indirilmiyor: sahte bir “film” bilgisayarınıza zararlı bir program sokuşturamaz.
+
+- Bir torrent programlar içeriyorsa (`.exe`, `.msi`, `.bat`, `.lnk` kısayolları ve diğerleri), bunlar varsayılan olarak indirilmez. Ekleme penceresinde dosya listesinin üstündeki sarı bir çubuk bu dosyaları adlarıyla gösterir ve “Bunları da indir” düğmesi içerir: bir oyun ya da kurulum programı istiyorsanız tek tık yeter.
+- Magnet bağlantısında dosya listesi sonradan gelir. Liste gelir gelmez programların işareti kaldırılır ve bildirim alanında bir bildirim görünür: ona tıklayınca o torrentin “Dosyalar” sekmesi açılır. Yalnızca programlardan oluşan torrent duraklatılır.
+- Başka bir şey gibi görünen dosyalar (`film.mp4.exe`, addaki gizli harf sırası ters çevirme, uzantıdan önce çok sayıda boşluk) kırmızı gösterilir. Ne “Bunları da indir” ne de klasörün kutusu bunları açar: yalnızca dosyanın kendi kutusu.
+- İndirilen her dosyaya, tarayıcıdan gelen dosyalardaki gibi aynı “internetten” işareti konur. Windows bir programı çalıştırmadan önce sorar, Word ve Excel belgeyi Korumalı Görünümde açar. SmartScreen olmayan sadeleştirilmiş Windows sürümlerinde bu soru çıkmayabilir: o zaman sizi işareti kaldırılmış kutular korur.
+- Listenizde zaten bulunan torrentler değişmez.
+- “Hakkında”, Windows uygulama listesi ve program dosyasının özellikleri artık yazarın adını gösteriyor: Fazilbek (Fazilbek-dev).
+
 ## 0.4.1
 
 Programın dosyası artık `SparrowTorrent.exe`, klasörü ise “Sparrow Torrent” adını taşıyor. Güncelleme her şeyi kendisi taşır: indirmeleriniz ve ayarlarınız korunur.

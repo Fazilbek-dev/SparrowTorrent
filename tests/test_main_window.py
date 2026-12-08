@@ -1460,3 +1460,19 @@ def test_add_file_passes_programs_skipped_by_dialog(window, engine, tmp_path, di
     [view] = engine.torrents()
     exe = next(f.index for f in engine.files(view.tid) if f.path.endswith("codec.exe"))
     assert engine.skipped_programs(view.tid) == [exe]
+
+
+@pytest.mark.parametrize("code", ["ru", "en", "de", "es", "fr", "ja", "pt", "tr", "uk", "uz", "zh"])
+def test_about_names_author(window, monkeypatch, code):
+    from PySide6.QtWidgets import QMessageBox
+
+    from torrentclient import AUTHOR, i18n
+    shown = []
+    monkeypatch.setattr(QMessageBox, "about", lambda parent, title, text: shown.append(text))
+    i18n.set_language(code)
+    try:
+        window.show_about()
+    finally:
+        i18n.set_language("ru")
+    assert AUTHOR == "Fazilbek (Fazilbek-dev)"
+    assert AUTHOR in shown[0]

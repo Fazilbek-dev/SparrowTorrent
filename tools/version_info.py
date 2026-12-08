@@ -9,7 +9,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from torrentclient import APP_NAME, EXE_NAME, __version__
+from torrentclient import APP_NAME, AUTHOR, EXE_NAME, __version__
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "version_info.txt"
@@ -30,11 +30,11 @@ def render(version: str) -> str:
     """Текст VSVersionInfo в том виде, в каком его читает PyInstaller (eval)."""
     nums = _numbers(version)
     strings = [
-        ("CompanyName", ""),
+        ("CompanyName", AUTHOR),
         ("FileDescription", APP_NAME),
         ("FileVersion", version),
         ("InternalName", EXE_NAME),
-        ("LegalCopyright", ""),
+        ("LegalCopyright", f"© 2026 {AUTHOR}"),
         ("OriginalFilename", f"{EXE_NAME}.exe"),
         ("ProductName", APP_NAME),
         ("ProductVersion", version),

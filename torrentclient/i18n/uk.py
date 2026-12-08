@@ -23,7 +23,7 @@ TEXTS: dict[str, str] = {
     "app.crash": "Сталася непередбачена помилка:\n{error}\n\nПодробиці записано в журнал.",
     "app.mutex_failed": "Не вдалося створити м’ютекс (код {code})",
     "app.pipe_failed": "Не вдалося відкрити канал: {error}",
-    "app.about": "{app} {version}\n\nВихідний код: {url}",
+    "app.about": "{app} {version}\n\nАвтор: {author}\nВихідний код: {url}",
 
     # Общие кнопки.
     "button.cancel": "Скасувати",

@@ -28,7 +28,7 @@ TEXTS: dict[str, str] = {
     "app.crash": "問題が発生しました：\n{error}\n\n詳細はログに保存されました。",
     "app.mutex_failed": "ミューテックスを作成できませんでした（コード {code}）",
     "app.pipe_failed": "パイプを開けませんでした：{error}",
-    "app.about": "{app} {version}\n\nソース コード：{url}",
+    "app.about": "{app} {version}\n\n作者：{author}\nソース コード：{url}",
 
     # Общие кнопки.
     "button.cancel": "キャンセル",

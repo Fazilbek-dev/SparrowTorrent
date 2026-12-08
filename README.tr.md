@@ -4,6 +4,8 @@
 
 Windows 10/11 (x64) için Python, libtorrent ve PySide6 ile yazılmış basit bir BitTorrent istemcisi. Uygulama 11 dilde kullanılabilir. Yönetici izni gerektirmez ve yalnızca `%APPDATA%\SparrowTorrent\` klasörüne ve `HKCU` altına yazar.
 
+Yazar: Fazilbek (Fazilbek-dev).
+
 **Ad hakkında.** 0.4.0 sürümünden önce uygulamanın adı “Vorobey” idi (Rusçada “serçe”); 0.4.1’den önce dosyası `TorrentClient.exe`, klasörleri `TorrentClient` adını taşıyordu. Güncelleme sırasında uygulama yeni klasöre kendiliğinden taşınır, indirmeleriniz ve ayarlarınız korunur. Yalnızca kurulum programı hâlâ `TorrentClient-Setup-<sürüm>.exe` adını taşır: eski sürümler güncellemeyi bu adla bulur.
 
 Her sürümde neler değişti: [değişiklik günlüğü](docs/changelog/CHANGELOG.tr.md).
@@ -44,6 +46,8 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 **Torrent önceliği.** Öncelik hiçbir şeyi hızlandırmaz; şu anda hangi torrentlerin indirileceğine karar verir. “Yüksek” öncelikli bir torrent hemen indirmede yer alır. İndirilenlerden en alttaki “Sırada” durumuna geçer ve ““…” bitince devam edecek” gösterir. Duraklatılmış torrentler etkilenmez.
 
 **Dosya önceliği.** “Dosyalar” sekmesinde her dosyanın önceliği “Yüksek”, “Normal”, “Düşük” veya “İndirilmesin” olur. İşareti kaldırılmış kutu “İndirilmesin” demektir.
+
+**Torrentlerdeki programlar.** Torrentin içindeki programlar (`.exe`, `.msi`, `.bat`, `.lnk` kısayolları vb.) varsayılan olarak indirilmez: dosya listesinin üstünde “Bunları da indir” düğmeli bir çubuk görünür. Başka bir şey gibi görünen dosyalar (örneğin `film.mp4.exe`) kırmızı gösterilir ve yalnızca elle işaretlenebilir. İndirilen her dosyaya tarayıcıdaki gibi “internetten” işareti konur; bu yüzden Windows bir programı çalıştırmadan önce sorar.
 
 **Yüklenen: indirilenin 0,12×.** Bu, indirdiğinize göre başkalarına ne kadar verdiğinizdir: 0,12× indirdiğinizin %12’sini yüklediğiniz anlamına gelir. Yalnızca bu sayıyı yeterince yüksek tutmanızı isteyen özel izleyicilerde önemlidir. Herkese açık torrentlerde hiçbir şeyi etkilemez.
 

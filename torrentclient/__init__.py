@@ -1,4 +1,5 @@
-__version__ = "0.4.1"
+__version__ = "0.5.0"
+AUTHOR = "Fazilbek (Fazilbek-dev)"  # имя автора — везде одинаково, не переводится
 APP_NAME = "Sparrow Torrent"  # имя в интерфейсе
 INTERNAL_NAME = "TorrentClient"  # имя приложения в Qt, мьютекс, канал, ключи реестра
 EXE_NAME = "SparrowTorrent"  # файл программы SparrowTorrent.exe (с 0.4.1)

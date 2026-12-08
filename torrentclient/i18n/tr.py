@@ -27,7 +27,7 @@ TEXTS: dict[str, str] = {
     "app.crash": "Beklenmeyen bir hata oluştu:\n{error}\n\nAyrıntılar günlüğe kaydedildi.",
     "app.mutex_failed": "Mutex oluşturulamadı (kod {code})",
     "app.pipe_failed": "Kanal açılamadı: {error}",
-    "app.about": "{app} {version}\n\nKaynak kod: {url}",
+    "app.about": "{app} {version}\n\nGeliştirici: {author}\nKaynak kod: {url}",
 
     # Общие кнопки.
     "button.cancel": "İptal",

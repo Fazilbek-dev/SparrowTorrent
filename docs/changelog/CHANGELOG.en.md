@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+Programs inside torrents are no longer downloaded on their own: a fake “movie” can’t slip a harmful program onto your computer.
+
+- If a torrent contains programs (`.exe`, `.msi`, `.bat`, `.lnk` shortcuts and others), they aren’t downloaded by default. In the add window, a yellow bar above the file list names these files and has a “Download them too” button: if you want a game or an installer, it takes one click.
+- For a magnet link the file list arrives later. Programs are unchecked as soon as it arrives, and a notification appears in the tray: click it to open the “Files” tab of that torrent. A torrent that contains nothing but programs is paused.
+- Files that pose as something else (`movie.mp4.exe`, hidden letter reversal in the name, many spaces before the extension) are shown in red. Neither “Download them too” nor a folder checkbox turns them on: only the checkbox on the file itself.
+- Every downloaded file gets the same “from the internet” mark as files from a browser. Windows asks before running a program, and Word and Excel open the document in Protected View. On stripped-down Windows builds without SmartScreen this question may not appear: then the unchecked boxes are what protects you.
+- Torrents that were already in your list don’t change.
+- “About”, the Windows apps list and the app file’s properties now name the author: Fazilbek (Fazilbek-dev).
+
 ## 0.4.1
 
 The app file is now called `SparrowTorrent.exe`, and the app folder is “Sparrow Torrent”. The update moves everything by itself: your downloads and settings are kept.

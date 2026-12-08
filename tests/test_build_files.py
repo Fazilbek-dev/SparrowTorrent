@@ -303,7 +303,8 @@ def test_version_info_render():
     assert "StringStruct('FileDescription', 'Sparrow Torrent')" in text
     assert "StringStruct('InternalName', 'SparrowTorrent')" in text
     assert "StringStruct('OriginalFilename', 'SparrowTorrent.exe')" in text
-    assert "StringStruct('LegalCopyright', '')" in text
+    assert "StringStruct('CompanyName', 'Fazilbek (Fazilbek-dev)')" in text
+    assert "StringStruct('LegalCopyright', '© 2026 Fazilbek (Fazilbek-dev)')" in text
     assert "StringStruct('FileVersion', '0.3.0')" in text
 
 
@@ -465,3 +466,15 @@ def test_uninstall_asks_and_removes_both_data_folders():
     step = _procedure(_code(), "procedure CurUninstallStepChanged")
     assert "DelTree(ExpandConstant('{userappdata}\\SparrowTorrent'), True, True, True)" in step
     assert "DelTree(ExpandConstant('{userappdata}\\TorrentClient'), True, True, True)" in step
+
+
+def test_installer_publisher():
+    lines = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig").splitlines()
+    assert "AppPublisher=Fazilbek (Fazilbek-dev)" in lines
+    assert "AppPublisherURL=https://github.com/Fazilbek-dev/SparrowTorrent" in lines
+
+
+@pytest.mark.parametrize("code", LANGUAGES)
+def test_readme_names_author(code):
+    name = "README.md" if code == "en" else f"README.{code}.md"
+    assert "Fazilbek (Fazilbek-dev)" in (ROOT / name).read_text(encoding="utf-8")

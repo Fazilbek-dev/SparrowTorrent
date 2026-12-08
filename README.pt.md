@@ -4,6 +4,8 @@
 
 Um cliente BitTorrent simples para Windows 10/11 (x64), feito com Python, libtorrent e PySide6. O programa fala 11 idiomas. Não precisa de permissões de administrador e só grava em `%APPDATA%\SparrowTorrent\` e em `HKCU`.
 
+Autor: Fazilbek (Fazilbek-dev).
+
 **Sobre o nome.** Antes da versão 0.4.0 o programa se chamava “Vorobey” (“pardal” em russo), e antes da 0.4.1 o arquivo dele se chamava `TorrentClient.exe` e as pastas, `TorrentClient`. Ao atualizar, o programa muda sozinho para a pasta nova, e seus downloads e configurações são mantidos. Só o instalador continua se chamando `TorrentClient-Setup-<versão>.exe`: as versões anteriores encontram a atualização por esse nome.
 
 O que mudou em cada versão: [histórico de mudanças](docs/changelog/CHANGELOG.pt.md).
@@ -44,6 +46,8 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 **Prioridade do torrent.** A prioridade não acelera nada: ela decide quais torrents baixam agora. Um torrent com prioridade “Alta” ganha uma vaga de download na hora. O mais baixo dos que estão baixando vai para “Na fila” e mostra “Vai continuar depois de ‘…’”. Torrents pausados não são afetados.
 
 **Prioridade dos arquivos.** Na aba “Arquivos” cada arquivo tem “Alta”, “Normal”, “Baixa” ou “Não baixar”. Uma caixa desmarcada significa “Não baixar”.
+
+**Programas em torrents.** Programas (`.exe`, `.msi`, `.bat`, atalhos `.lnk` e assim por diante) dentro de um torrent não são baixados por padrão: acima da lista de arquivos aparece uma barra com o botão “Baixar também”. Arquivos que se passam por outra coisa (por exemplo, `filme.mp4.exe`) aparecem em vermelho e só podem ser marcados à mão. Todo arquivo baixado recebe a marca de “veio da internet”, como os de um navegador, então o Windows pergunta antes de executar um programa.
 
 **Enviado: 0,12× do que foi baixado.** É quanto você enviou aos outros em comparação com o que baixou: 0,12× significa que você enviou 12% do que baixou. Só importa em trackers privados, que exigem manter esse número alto. Em torrents públicos não influencia nada.
 

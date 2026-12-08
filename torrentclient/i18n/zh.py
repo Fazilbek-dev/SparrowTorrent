@@ -25,7 +25,7 @@ TEXTS: dict[str, str] = {
     "app.crash": "出现了问题：\n{error}\n\n详细信息已保存到日志。",
     "app.mutex_failed": "无法创建互斥体（代码 {code}）",
     "app.pipe_failed": "无法打开管道：{error}",
-    "app.about": "{app} {version}\n\n源代码：{url}",
+    "app.about": "{app} {version}\n\n作者：{author}\n源代码：{url}",
 
     # Общие кнопки.
     "button.cancel": "取消",

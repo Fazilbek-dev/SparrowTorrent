@@ -30,7 +30,7 @@ TEXTS: dict[str, str] = {
     "app.crash": "Kutilmagan xato yuz berdi:\n{error}\n\nTafsilotlar jurnalga yozildi.",
     "app.mutex_failed": "Myuteks yaratib bo‘lmadi (kod {code})",
     "app.pipe_failed": "Kanalni ochib bo‘lmadi: {error}",
-    "app.about": "{app} {version}\n\nManba kodi: {url}",
+    "app.about": "{app} {version}\n\nMuallif: {author}\nManba kodi: {url}",
 
     # Общие кнопки.
     "button.cancel": "Bekor qilish",

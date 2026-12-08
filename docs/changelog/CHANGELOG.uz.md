@@ -1,5 +1,16 @@
 # O‘zgarishlar jurnali
 
+## 0.5.0
+
+Torrentlar ichidagi dasturlar endi o‘z-o‘zidan yuklab olinmaydi: soxta “film” kompyuteringizga zararli dastur o‘tkazib yubora olmaydi.
+
+- Agar torrentda dasturlar bo‘lsa (`.exe`, `.msi`, `.bat`, `.lnk` yorliqlari va boshqalar), ular odatda yuklab olinmaydi. Qo‘shish oynasida fayllar ro‘yxati ustidagi sariq qator shu fayllarni ko‘rsatadi va “Ularni ham yuklab olish” tugmasiga ega: o‘yin yoki o‘rnatuvchi kerak bo‘lsa, bitta bosish yetadi.
+- Magnet havolada fayllar ro‘yxati keyinroq keladi. U kelishi bilan dasturlardagi belgi olib tashlanadi va trayda bildirishnoma chiqadi: unga bosing, shu torrentning “Fayllar” yorlig‘i ochiladi. Faqat dasturlardan iborat torrent pauzaga qo‘yiladi.
+- Boshqa narsa bo‘lib ko‘rinadigan fayllar (`film.mp4.exe`, nomdagi yashirin harflar teskarisi, kengaytma oldidagi ko‘p bo‘shliqlar) qizil rangda ko‘rsatiladi. Ularni na “Ularni ham yuklab olish”, na jild belgisi yoqadi: faqat faylning o‘zidagi belgi.
+- Yuklab olingan har bir faylga brauzerdagi fayllardagi kabi “internetdan” belgisi qo‘yiladi. Windows dasturni ishga tushirishdan oldin so‘raydi, Word va Excel hujjatni himoyalangan ko‘rinishda ochadi. SmartScreen bo‘lmagan yengillashtirilgan Windows yig‘malarida bu savol chiqmasligi mumkin: u holda sizni belgisi olib tashlangan katakchalar himoya qiladi.
+- Ro‘yxatingizda allaqachon bo‘lgan torrentlar o‘zgarmaydi.
+- “Dastur haqida”, Windows ilovalar ro‘yxati va dastur faylining xossalari endi muallifni ko‘rsatadi: Fazilbek (Fazilbek-dev).
+
 ## 0.4.1
 
 Dastur fayli endi `SparrowTorrent.exe`, dastur jildi esa “Sparrow Torrent” deb ataladi. Yangilanish hamma narsani o‘zi ko‘chiradi: yuklab olishlar va sozlamalar saqlanadi.
