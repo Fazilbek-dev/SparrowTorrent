@@ -1,4 +1,4 @@
-"""Свойства TorrentClient.exe для PyInstaller (--version-file): описание и продукт
+"""Свойства SparrowTorrent.exe для PyInstaller (--version-file): описание и продукт
 «Sparrow Torrent».
 
 Запуск из корня репозитория: .venv\\Scripts\\python.exe -m tools.version_info [версия]
@@ -9,7 +9,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from torrentclient import APP_NAME, INTERNAL_NAME, __version__
+from torrentclient import APP_NAME, EXE_NAME, __version__
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "version_info.txt"
@@ -33,9 +33,9 @@ def render(version: str) -> str:
         ("CompanyName", ""),
         ("FileDescription", APP_NAME),
         ("FileVersion", version),
-        ("InternalName", INTERNAL_NAME),
+        ("InternalName", EXE_NAME),
         ("LegalCopyright", ""),
-        ("OriginalFilename", f"{INTERNAL_NAME}.exe"),
+        ("OriginalFilename", f"{EXE_NAME}.exe"),
         ("ProductName", APP_NAME),
         ("ProductVersion", version),
     ]

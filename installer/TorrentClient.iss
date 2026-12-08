@@ -1,4 +1,4 @@
-﻿; Установщик Sparrow Torrent (внутреннее имя TorrentClient). Версия передаётся ключом: ISCC /DAppVersion=0.1.0
+﻿; Установщик Sparrow Torrent (SparrowTorrent.exe; имя установщика и AppId — прежние). Версия передаётся ключом: ISCC /DAppVersion=0.1.0
 #ifndef AppVersion
   #error Передайте версию: ISCC /DAppVersion=<версия> installer\TorrentClient.iss
 #endif
@@ -10,8 +10,11 @@ AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}
 AppName=Sparrow Torrent
 AppVersion={#AppVersion}
 PrivilegesRequired=lowest
-; При PrivilegesRequired=lowest {autopf} — %LOCALAPPDATA%\Programs.
-DefaultDirName={autopf}\TorrentClient
+; При PrivilegesRequired=lowest {autopf} — %LOCALAPPDATA%\Programs. Папку выбирает
+; GetInstallDir: с 0.4.1 программа переезжает из «TorrentClient» в «Sparrow Torrent», поэтому
+; прежняя папка из реестра сама не подставляется.
+DefaultDirName={code:GetInstallDir}
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 CloseApplications=yes
 ; Программа держит этот мьютекс, пока работает (single_instance.RUNNING_MUTEX). По нему и
@@ -21,7 +24,7 @@ AppMutex=TorrentClientRunning
 OutputDir=..\dist
 OutputBaseFilename=TorrentClient-Setup-{#AppVersion}
 SetupIconFile=..\torrentclient\ui\icon.ico
-UninstallDisplayIcon={app}\TorrentClient.exe
+UninstallDisplayIcon={app}\SparrowTorrent.exe
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
@@ -89,6 +92,8 @@ Name: "associate"; Description: "{cm:Associate}"
 [InstallDelete]
 ; Файлы прежней версии PyInstaller, которых нет в новой, иначе копились бы от обновления к обновлению.
 Type: filesandordirs; Name: "{app}\_internal"
+; До 0.4.1 файл программы назывался TorrentClient.exe (если папка осталась прежней).
+Type: files; Name: "{app}\TorrentClient.exe"
 ; Ярлыки 0.2.x назывались «TorrentClient», 0.3.x — «Воробей»; новые — «Sparrow Torrent».
 ; Старые убираем, чтобы не было двух.
 Type: files; Name: "{autoprograms}\TorrentClient.lnk"
@@ -97,24 +102,30 @@ Type: files; Name: "{autoprograms}\Воробей.lnk"
 Type: files; Name: "{autodesktop}\Воробей.lnk"
 
 [Files]
-Source: "..\dist\TorrentClient\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\SparrowTorrent\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Sparrow Torrent"; Filename: "{app}\TorrentClient.exe"
-Name: "{autodesktop}\Sparrow Torrent"; Filename: "{app}\TorrentClient.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Sparrow Torrent"; Filename: "{app}\SparrowTorrent.exe"
+Name: "{autodesktop}\Sparrow Torrent"; Filename: "{app}\SparrowTorrent.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\TorrentClient.exe"; Parameters: "--register-associations"; Tasks: associate; Flags: runhidden waituntilterminated
-Filename: "{app}\TorrentClient.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\SparrowTorrent.exe"; Parameters: "--register-associations"; Tasks: associate; Flags: runhidden waituntilterminated
+Filename: "{app}\SparrowTorrent.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 ; Режим обновления (/UPDATE): после тихой установки запускаем новую версию сами.
-Filename: "{app}\TorrentClient.exe"; Flags: nowait; Check: IsUpdate
+Filename: "{app}\SparrowTorrent.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
-; Скачанные обновления (около 40 МБ) не должны оставаться после удаления.
+; Скачанные обновления (около 40 МБ) и кэш картинок темы не должны оставаться после
+; удаления — и в новой папке, и в прежней (до 0.4.1).
+Type: filesandordirs; Name: "{localappdata}\SparrowTorrent\update"
+Type: filesandordirs; Name: "{localappdata}\SparrowTorrent\theme"
+Type: dirifempty; Name: "{localappdata}\SparrowTorrent"
 Type: filesandordirs; Name: "{localappdata}\TorrentClient\update"
+Type: filesandordirs; Name: "{localappdata}\TorrentClient\theme"
+Type: dirifempty; Name: "{localappdata}\TorrentClient"
 
 [UninstallRun]
-Filename: "{app}\TorrentClient.exe"; Parameters: "--unregister-associations"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAssoc"
+Filename: "{app}\SparrowTorrent.exe"; Parameters: "--unregister-associations"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterAssoc"
 
 [Code]
 // Установщик запущен программой в режиме обновления (ключ /UPDATE).
@@ -131,12 +142,106 @@ begin
     end;
 end;
 
+// Прежняя папка программы (из записи в «Приложениях» Windows) — для переезда и уборки.
+var
+  PrevDir: String;
+
+// Папка, куда была установлена прежняя версия ('' — не установлена). Читается в
+// InitializeSetup: он выполняется всегда, в том числе при /DIR=.
+function PreviousAppDir: String;
+begin
+  if not RegQueryStringValue(HKCU,
+      'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}_is1',
+      'Inno Setup: App Path', Result) then
+    Result := '';
+  Result := RemoveBackslashUnlessRoot(Result);
+end;
+
+// Папка установки. До 0.4.1 программа стояла в папке «TorrentClient»: тогда ставим рядом,
+// в «Sparrow Torrent», а прежнюю убираем (RemoveOldProgram). Папку с другим именем
+// пользователь выбрал сам — она остаётся. Новая установка — {autopf}\Sparrow Torrent.
+function GetInstallDir(Param: String): String;
+begin
+  if PrevDir = '' then
+    Result := ExpandConstant('{autopf}\Sparrow Torrent')
+  else if CompareText(ExtractFileName(PrevDir), 'TorrentClient') = 0 then
+    Result := ExtractFilePath(PrevDir) + 'Sparrow Torrent'
+  else
+    Result := PrevDir;
+end;
+
+// Из прежней папки удаляются только файлы программы; сама папка — только если пуста
+// (чужие файлы пользователя остаются вместе с ней).
+procedure RemoveOldProgram;
+begin
+  if (PrevDir = '') or not DirExists(PrevDir) then
+    Exit;
+  if CompareText(PrevDir, ExpandConstant('{app}')) <> 0 then
+  begin
+    DeleteFile(PrevDir + '\TorrentClient.exe');
+    DelTree(PrevDir + '\_internal', True, True, True);
+    DeleteFile(PrevDir + '\unins000.exe');
+    DeleteFile(PrevDir + '\unins000.dat');
+    RemoveDir(PrevDir);
+  end;
+end;
+
+// Ярлыки, закреплённые на панели задач, ведут на прежний TorrentClient.exe: переводим их
+// на новый файл. Не вышло — не страшно, пользователь закрепит заново.
+procedure RepointPinnedShortcuts;
+var
+  Dir, OldExe, NewExe: String;
+  Found: TFindRec;
+  Shell, Link: Variant;
+begin
+  if PrevDir = '' then
+    Exit;
+  OldExe := PrevDir + '\TorrentClient.exe';
+  NewExe := ExpandConstant('{app}\SparrowTorrent.exe');
+  Dir := ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar');
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    if FindFirst(Dir + '\*.lnk', Found) then
+    try
+      repeat
+        Link := Shell.CreateShortcut(Dir + '\' + Found.Name);
+        if CompareText(Link.TargetPath, OldExe) = 0 then
+        begin
+          Link.TargetPath := NewExe;
+          Link.WorkingDirectory := ExpandConstant('{app}');
+          Link.IconLocation := NewExe + ',0';
+          Link.Save;
+        end;
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+  except
+    Log('Pinned taskbar shortcuts were not updated: ' + GetExceptionMessage);
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    RepointPinnedShortcuts;
+    RemoveOldProgram;
+    // Обновления, скачанные версиями до 0.4.1. Установщик, запущенный оттуда, сейчас занят
+    // и удалится при следующем обновлении.
+    DelTree(ExpandConstant('{localappdata}\TorrentClient\update'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\TorrentClient\theme'), True, True, True);
+    RemoveDir(ExpandConstant('{localappdata}\TorrentClient'));
+  end;
+end;
+
 // В режиме обновления ждём до 60 с (120 x 500 мс), пока программа не закроется
 // (она держит мьютекс TorrentClientRunning). Не закрылась - установку не начинаем.
 function InitializeSetup: Boolean;
 var
   I: Integer;
 begin
+  PrevDir := PreviousAppDir;
   Result := True;
   if IsUpdate then
   begin
@@ -150,7 +255,8 @@ begin
   end;
 end;
 
-// Скачанные файлы не удаляются ни при каком ответе. Только настройки и список загрузок.
+// Скачанные файлы не удаляются ни при каком ответе. Только настройки и список загрузок —
+// в новой папке данных и в прежней (до 0.4.1), если она осталась.
 // Вопрос — на языке, выбранном при установке.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
@@ -158,6 +264,9 @@ begin
   begin
     if MsgBox(CustomMessage('RemoveSettings'),
               mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      DelTree(ExpandConstant('{userappdata}\SparrowTorrent'), True, True, True);
       DelTree(ExpandConstant('{userappdata}\TorrentClient'), True, True, True);
+    end;
   end;
 end;

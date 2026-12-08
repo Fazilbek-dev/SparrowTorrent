@@ -1,6 +1,6 @@
-﻿# Сборка Sparrow Torrent (внутреннее имя TorrentClient): папка программы (PyInstaller) и установщик (Inno Setup).
+﻿# Сборка Sparrow Torrent (SparrowTorrent.exe): папка программы (PyInstaller) и установщик (Inno Setup).
 # Запуск из корня репозитория: powershell -File build.ps1
-# Ключ -NoInstaller собирает только папку dist\TorrentClient.
+# Ключ -NoInstaller собирает только папку dist\SparrowTorrent.
 # Ключ -Release после сборки подписывает манифест и (после вашего «y») публикует выпуск на GitHub.
 param([switch]$NoInstaller, [switch]$Release)
 
@@ -78,7 +78,7 @@ foreach ($code in "$codes".Trim().Split(' ')) {
     if ($catalogs -notcontains "torrentclient.i18n.$code") { throw "Нет словаря языка $code (torrentclient\i18n\$code.py)." }
 }
 
-& $pyinstaller --noconfirm --onedir --windowed --name TorrentClient `
+& $pyinstaller --noconfirm --onedir --windowed --name SparrowTorrent `
     --icon torrentclient\ui\icon.ico `
     --version-file build\version_info.txt `
     --collect-binaries libtorrent `
@@ -88,19 +88,19 @@ foreach ($code in "$codes".Trim().Split(' ')) {
     torrentclient\__main__.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller завершился с ошибкой (код $LASTEXITCODE)." }
 
-$exe = 'dist\TorrentClient\TorrentClient.exe'
+$exe = 'dist\SparrowTorrent\SparrowTorrent.exe'
 if (-not (Test-Path $exe)) { throw "Сборка не создала $exe." }
 
 # Без словарей собранная программа падает на первом тексте, а без qtbase_*.qm стандартные
 # кнопки и меню полей ввода остаются по-английски. Проверяем, что всё попало в сборку.
-$pyz = Get-Content -Raw -Encoding UTF8 'build\TorrentClient\PYZ-00.toc'
+$pyz = Get-Content -Raw -Encoding UTF8 'build\SparrowTorrent\PYZ-00.toc'
 foreach ($module in $catalogs) {
     if (-not $pyz.Contains("'$module'")) { throw "В сборку не попал модуль $module (словарь языка)." }
 }
-if (-not (Test-Path 'dist\TorrentClient\_internal\PySide6\translations\qtbase_ru.qm')) {
+if (-not (Test-Path 'dist\SparrowTorrent\_internal\PySide6\translations\qtbase_ru.qm')) {
     throw 'В сборку не попали переводы Qt (PySide6\translations\qtbase_*.qm).'
 }
-Write-Host "Папка программы готова: dist\TorrentClient"
+Write-Host "Папка программы готова: dist\SparrowTorrent"
 
 if ($NoInstaller) { return }
 

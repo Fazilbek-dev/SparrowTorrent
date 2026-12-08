@@ -437,7 +437,7 @@ def _settings_dialog(w, settings: Settings, row: int):
     # Реестр не читается и не меняется: связи с файлами подставные.
     dlg = SettingsDialog(settings, w, register=lambda _cmd: None,
                          open_default_apps=lambda: None, info=lambda _text: None,
-                         launch=lambda: "TorrentClient.exe", is_default=lambda _cmd: False)
+                         launch=lambda: "SparrowTorrent.exe", is_default=lambda _cmd: False)
     dlg.nav.setCurrentRow(row)
     return dlg
 

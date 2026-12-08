@@ -27,12 +27,16 @@ def test_installer_removes_stale_pyinstaller_files():
     assert section == "[InstallDelete]"
 
 
-def test_uninstall_removes_downloaded_updates():
+@pytest.mark.parametrize("folder", ["SparrowTorrent", "TorrentClient"])
+@pytest.mark.parametrize("sub", ["update", "theme"])
+def test_uninstall_removes_downloaded_updates_and_cache(folder, sub):
+    """Скачанные обновления и кэш темы — в новой папке и в прежней (до 0.4.1)."""
     lines = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig").splitlines()
-    rule = 'Type: filesandordirs; Name: "{localappdata}\\TorrentClient\\update"'
+    rule = f'Type: filesandordirs; Name: "{{localappdata}}\\{folder}\\{sub}"'
     assert rule in lines
     section = next(l for l in reversed(lines[:lines.index(rule)]) if l.startswith("["))
     assert section == "[UninstallDelete]"
+    assert f'Type: dirifempty; Name: "{{localappdata}}\\{folder}"' in lines
 
 
 def test_release_checks_repository_is_public():
@@ -193,9 +197,9 @@ def test_installer_shows_sparrow_torrent_but_keeps_internal_names():
     # Обновление с 0.2.1 и 0.3.x находит установленную программу по AppId, мьютексу и папке.
     assert "AppId={{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}" in lines
     assert "AppMutex=TorrentClientRunning" in lines
-    assert "DefaultDirName={autopf}\\TorrentClient" in lines
+    # Имя установщика прежнее: версии 0.2–0.4 принимают только TorrentClient-Setup-<версия>.exe.
     assert "OutputBaseFilename=TorrentClient-Setup-{#AppVersion}" in lines
-    assert "UninstallDisplayIcon={app}\\TorrentClient.exe" in lines
+    assert "UninstallDisplayIcon={app}\\SparrowTorrent.exe" in lines
     icons = [l for l in lines if l.startswith('Name: "{auto')]
     assert any(l.startswith('Name: "{autoprograms}\\Sparrow Torrent"; ') for l in icons)
     assert any(l.startswith('Name: "{autodesktop}\\Sparrow Torrent"; ') for l in icons)
@@ -295,8 +299,8 @@ def test_version_info_render():
     assert "filevers=(0, 3, 0, 0)" in text and "prodvers=(0, 3, 0, 0)" in text
     assert "StringStruct('ProductName', 'Sparrow Torrent')" in text
     assert "StringStruct('FileDescription', 'Sparrow Torrent')" in text
-    assert "StringStruct('InternalName', 'TorrentClient')" in text
-    assert "StringStruct('OriginalFilename', 'TorrentClient.exe')" in text
+    assert "StringStruct('InternalName', 'SparrowTorrent')" in text
+    assert "StringStruct('OriginalFilename', 'SparrowTorrent.exe')" in text
     assert "StringStruct('LegalCopyright', '')" in text
     assert "StringStruct('FileVersion', '0.3.0')" in text
 
@@ -358,3 +362,97 @@ def test_pyproject_lists_all_packages():
                    for p in (ROOT / "torrentclient").rglob("__init__.py"))
     assert sorted(packages) == found
     assert "torrentclient.i18n" in packages
+
+
+# --- 0.4.1: SparrowTorrent.exe в папке «Sparrow Torrent», переезд и уборка ---
+
+def _code():
+    text = (ROOT / "installer" / "TorrentClient.iss").read_text(encoding="utf-8-sig")
+    return text.split("[Code]")[1]
+
+
+def _procedure(code, name):
+    body = code[code.index(name):]
+    return body[:body.index("\nend;\n")]
+
+
+def test_build_script_uses_new_exe_name():
+    text = (ROOT / "build.ps1").read_text(encoding="utf-8-sig")
+    assert "--name SparrowTorrent `" in text
+    assert "dist\\SparrowTorrent\\SparrowTorrent.exe" in text
+    assert "build\\SparrowTorrent\\PYZ-00.toc" in text
+    assert "dist\\SparrowTorrent\\_internal\\PySide6\\translations\\qtbase_ru.qm" in text
+    # Прежнее имя осталось только у установщика (dist\TorrentClient-Setup-<версия>.exe).
+    assert "dist\\TorrentClient\\" not in text and "build\\TorrentClient\\" not in text
+    assert "--name TorrentClient" not in text
+
+
+def test_installer_uses_new_exe_everywhere():
+    lines = _iss_lines()
+    assert ('Source: "..\\dist\\SparrowTorrent\\*"; DestDir: "{app}"; '
+            'Flags: recursesubdirs ignoreversion') in lines
+    for section in ("Icons", "Run", "UninstallRun"):
+        body = _section(lines, section)
+        assert body and all("{app}\\SparrowTorrent.exe" in l for l in body), section
+    # Прежнее имя — только в правиле удаления старого файла.
+    old = [l for l in lines if "{app}\\TorrentClient.exe" in l and not l.lstrip().startswith(";")]
+    assert old == ['Type: files; Name: "{app}\\TorrentClient.exe"']
+
+
+def test_installer_default_folder_and_move_from_old_folder():
+    lines = _iss_lines()
+    assert "DefaultDirName={code:GetInstallDir}" in lines
+    assert "UsePreviousAppDir=no" in lines
+    code = _code()
+    prev = _procedure(code, "function PreviousAppDir: String;")
+    assert "'Inno Setup: App Path'" in prev
+    assert "{B1EBC391-4E5D-4FE2-B002-8F9A9B9D77DB}_is1" in prev
+    # Прежняя папка читается всегда (и при /DIR=), до выбора папки и уборки.
+    assert "PrevDir := PreviousAppDir;" in _procedure(code, "function InitializeSetup: Boolean;")
+    get_dir = _procedure(code, "function GetInstallDir(Param: String): String;")
+    assert "CompareText(ExtractFileName(PrevDir), 'TorrentClient') = 0" in get_dir
+    assert "ExtractFilePath(PrevDir) + 'Sparrow Torrent'" in get_dir
+    assert "ExpandConstant('{autopf}\\Sparrow Torrent')" in get_dir
+
+
+def test_installer_removes_old_exe_in_custom_folder():
+    lines = _iss_lines()
+    rule = 'Type: files; Name: "{app}\\TorrentClient.exe"'
+    assert rule in lines and _section_of(lines, rule) == "[InstallDelete]"
+
+
+def test_installer_cleans_only_program_files_from_old_folder():
+    code = _code()
+    cleanup = _procedure(code, "procedure RemoveOldProgram;")
+    deleted = re.findall(r"DeleteFile\(PrevDir \+ '\\([^']+)'\)", cleanup)
+    assert sorted(deleted) == ["TorrentClient.exe", "unins000.dat", "unins000.exe"]
+    assert re.findall(r"DelTree\(PrevDir \+ '\\([^']+)'", cleanup) == ["_internal"]
+    assert "RemoveDir(PrevDir)" in cleanup
+    assert "DelTree(PrevDir," not in cleanup
+    assert "CompareText(PrevDir, ExpandConstant('{app}')) <> 0" in cleanup
+    step = _procedure(code, "procedure CurStepChanged(CurStep: TSetupStep);")
+    assert "CurStep = ssPostInstall" in step and "RemoveOldProgram;" in step
+
+
+def test_installer_repoints_pinned_taskbar_shortcuts():
+    code = _code()
+    pinned = _procedure(code, "procedure RepointPinnedShortcuts;")
+    assert "User Pinned\\TaskBar" in pinned
+    assert "CreateOleObject('WScript.Shell')" in pinned
+    assert ".TargetPath" in pinned and ".Save" in pinned
+    assert "except" in pinned  # ошибка не мешает установке
+    step = _procedure(code, "procedure CurStepChanged(CurStep: TSetupStep);")
+    assert "RepointPinnedShortcuts;" in step
+
+
+def test_installer_removes_old_downloaded_updates_after_install():
+    step = _procedure(_code(), "procedure CurStepChanged(CurStep: TSetupStep);")
+    assert "DelTree(ExpandConstant('{localappdata}\\TorrentClient\\update'), True, True, True)" in step
+    assert "DelTree(ExpandConstant('{localappdata}\\TorrentClient\\theme'), True, True, True)" in step
+    assert "RemoveDir(ExpandConstant('{localappdata}\\TorrentClient'))" in step
+
+
+def test_uninstall_asks_and_removes_both_data_folders():
+    step = _procedure(_code(), "procedure CurUninstallStepChanged")
+    assert "DelTree(ExpandConstant('{userappdata}\\SparrowTorrent'), True, True, True)" in step
+    assert "DelTree(ExpandConstant('{userappdata}\\TorrentClient'), True, True, True)" in step
