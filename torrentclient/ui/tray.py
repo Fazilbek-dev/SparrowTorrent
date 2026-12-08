@@ -43,9 +43,9 @@ class Tray(QObject):
         self.exit_action.triggered.connect(window.quit_app)
         self.icon.setContextMenu(self.menu)
         self.icon.activated.connect(self._on_activated)
-        # Клик по уведомлению открывает окно обновления, только если последним было
-        # уведомление об обновлении, а не о завершённой загрузке.
-        self._update_message = False
+        # Что открыть по клику на уведомление: зависит от последнего показанного (обновление,
+        # файлы торрента с программами; после «Скачано» — ничего).
+        self._click_target: str | tuple[str, str] | None = None
         self.icon.messageClicked.connect(self._on_message_clicked)
         self.icon.setToolTip(APP_NAME)
         if self.available:
@@ -68,17 +68,26 @@ class Tray(QObject):
         self.icon.setToolTip(f"{APP_NAME}\n↓ {format_rate(down)}  ↑ {format_rate(up)}")
 
     def _on_message_clicked(self) -> None:
-        if self._update_message:
+        target = self._click_target
+        if target == "update":
             self._window.updates.show_pending()
+        elif isinstance(target, tuple) and target[0] == "files":
+            self._window.show_files(target[1])
 
     def notify_finished(self, name: str) -> None:
         if self.available:
-            self._update_message = False
+            self._click_target = None
             self.icon.showMessage(APP_NAME, t("tray.finished", name=name))
+
+    def notify_programs(self, tid: str, name: str) -> None:
+        """Правило сняло программы у magnet-ссылки: клик открывает её файлы."""
+        if self.available:
+            self._click_target = ("files", tid)
+            self.icon.showMessage(APP_NAME, t("tray.programs", name=name))
 
     def notify_update(self, version: str) -> None:
         if self.available:
-            self._update_message = True
+            self._click_target = "update"
             self.icon.showMessage(t("update.available"),
                                   t("tray.update", app=APP_NAME, version=version))
 

@@ -68,7 +68,7 @@ def _folder(panel) -> QTreeWidgetItem:
 
 def test_tabs_files_first_then_details(panel):
     assert [panel.tabText(i) for i in range(panel.count())] == ["Файлы", "Подробнее"]
-    assert panel.currentWidget() is panel.files_tab
+    assert panel.currentWidget() is panel.files_page
     assert [panel.files_tab.headerItem().text(c) for c in range(4)] == [
         "Имя", "Размер", "Готово", "Приоритет"]
 
@@ -359,3 +359,44 @@ def test_marks_cleared_with_files(qtbot):
     tree, _folder_item = _program_tree(qtbot)
     tree.clear_files()
     assert tree.locked() == set()
+
+
+def test_files_tab_bar_for_skipped(qtbot, panel, engine, tmp_path, monkeypatch):
+    payload = make_payload(tmp_path / "p", file_names=("фильм.mkv", "codec.exe"))
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    exe = next(f.index for f in engine.files(tid) if f.path.endswith("codec.exe"))
+    prios = [0 if i == exe else 4 for i in range(2)]
+    engine.set_file_priorities(tid, prios)
+    engine._meta[tid] = {"skipped_programs": [exe]}
+    _show(panel, engine, tid)
+    bar = panel.programs_bar
+    assert not bar.isHidden() and not bar.download_button.isHidden()
+    assert "codec.exe" in bar.programs_label.text()
+    calls = []
+    monkeypatch.setattr(engine, "download_programs", calls.append)
+    bar.download_button.click()
+    assert calls == [tid]
+
+
+def test_files_tab_no_bar_for_manual_untick(qtbot, panel, engine, tmp_path):
+    payload = make_payload(tmp_path / "p", file_names=("фильм.mkv", "codec.exe"))
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    exe = next(f.index for f in engine.files(tid) if f.path.endswith("codec.exe"))
+    engine.set_file_priorities(tid, [0 if i == exe else 4 for i in range(2)])
+    _show(panel, engine, tid)
+    assert panel.programs_bar.isHidden()
+    # Значок программы есть и без полосы.
+    assert not panel.files_tab.file_items()[exe].icon(0).isNull()
+
+
+def test_files_tab_disguised_bar_without_button(qtbot, panel, engine, tmp_path):
+    payload = make_payload(tmp_path / "p", file_names=("фильм.mp4.exe", "a.mkv"))
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    fake = next(f.index for f in engine.files(tid) if f.path.endswith(".exe"))
+    engine.set_file_priorities(tid, [0 if i == fake else 4 for i in range(2)])
+    engine._meta[tid] = {"skipped_programs": [fake]}
+    _show(panel, engine, tid)
+    bar = panel.programs_bar
+    assert not bar.isHidden() and bar.download_button.isHidden()
+    assert bar.property("role") == "notice-bad"
+    assert panel.files_tab.locked() == {fake}

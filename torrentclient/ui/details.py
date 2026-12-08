@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import (
@@ -41,10 +42,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from torrentclient import safety
 from torrentclient.engine import FILE_PRIORITIES, Engine, FileView, TorrentView
 from torrentclient.i18n import t
 from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_percent, format_size, format_speed
+from torrentclient.ui.programs_bar import ProgramsBar
 from torrentclient.ui.theme import Palette, faint_text, theme_manager
 from torrentclient.ui.widgets import pixel_size, text_scale
 from torrentclient.ui.wording import (
@@ -672,8 +675,25 @@ class DetailsPanel(QTabWidget):
 
         self.files_tab = FileTree()
         self.files_tab.edited.connect(self._on_files_edited)
+        # Вкладка «Файлы»: полоса «программы не скачиваются» над деревом файлов.
+        self.files_page = QWidget()
+        files_col = QVBoxLayout(self.files_page)
+        files_col.setContentsMargins(0, 0, 0, 0)
+        files_col.setSpacing(0)
+        self.programs_bar = ProgramsBar()
+        self.programs_bar.download_requested.connect(self._download_programs)
+        bar_row = QHBoxLayout()
+        bar_row.setContentsMargins(12, 8, 12, 4)
+        bar_row.addWidget(self.programs_bar)
+        self._bar_row = QWidget()
+        self._bar_row.setLayout(bar_row)
+        self._bar_row.hide()
+        files_col.addWidget(self._bar_row)
+        files_col.addWidget(self.files_tab, 1)
+        self._marked_paths: tuple[str, ...] | None = None  # для каких путей посчитаны метки
+        self._disguised: list[int] = []
         self.details_tab = self._create_details_tab()
-        self.addTab(self.files_tab, "")
+        self.addTab(self.files_page, "")
         self.addTab(self.details_tab, "")
         self._set_texts()
         self.currentChanged.connect(lambda _: self.refresh())
@@ -683,7 +703,7 @@ class DetailsPanel(QTabWidget):
     def _set_texts(self) -> None:
         """Постоянные надписи панели на текущем языке."""
         tabs = details_tabs()
-        self.setTabText(self.indexOf(self.files_tab), tabs["files"])
+        self.setTabText(self.indexOf(self.files_page), tabs["files"])
         self.setTabText(self.indexOf(self.details_tab), tabs["details"])
         self.location_title.setText(t("details.location"))
         self.open_folder_button.setText(action_label("folder"))
@@ -703,6 +723,7 @@ class DetailsPanel(QTabWidget):
         опытных» остаются как были."""
         self._set_texts()
         self.files_tab.retranslate()
+        self.programs_bar.retranslate()
         self._fill_files()
         self._fill_details()
 
@@ -825,12 +846,13 @@ class DetailsPanel(QTabWidget):
             # Выбор файлов прежнего торрента уходит в движок до смены.
             self._apply_priorities()
             self.files_tab.clear_files()
+            self._marked_paths = None
         self._view = view
         self.refresh()
 
     def refresh(self) -> None:
         current = self.currentWidget()
-        if current is self.files_tab:
+        if current is self.files_page:
             self._fill_files()
         elif current is self.details_tab:
             self._fill_details()
@@ -867,6 +889,30 @@ class DetailsPanel(QTabWidget):
         # Без метаданных список пуст; дерево строится, как только они появятся.
         files = self._engine.files(self.tid) if self.tid else []
         self.files_tab.set_files(files, keep_priorities=self._apply_tid is not None)
+        self._show_programs(files)
+
+    def _show_programs(self, files: list[FileView]) -> None:
+        """Значки программ в дереве и полоса над ним: программы, снятые правилом и ещё снятые
+        (снятые самим человеком полосы не дают)."""
+        paths = tuple(f.path for f in files)
+        if paths != self._marked_paths:
+            self._marked_paths = paths
+            programs, self._disguised = safety.classify(list(paths))
+            self.files_tab.set_marks(programs, self._disguised)
+        skipped = self._engine.skipped_programs(self.tid) if self.tid and files else []
+        locked = set(self._disguised)
+        plain = [i for i in skipped if i not in locked]
+        fake = [i for i in skipped if i in locked]
+        names = [Path(files[i].path).name for i in plain]
+        self.programs_bar.set_state(names, [Path(files[i].path).name for i in fake],
+                                    bool(plain), bool(plain))
+        self._bar_row.setVisible(bool(skipped))
+
+    def _download_programs(self) -> None:
+        if self.tid is not None:
+            self._apply_priorities()  # неотправленный выбор — до кнопки
+            self._engine.download_programs(self.tid)
+            self._fill_files()
 
     def _on_files_edited(self) -> None:
         # Галочка у папки меняет все файлы внутри, и о каждом приходит сигнал: в движок

@@ -321,6 +321,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Приостановить всё",
     "tray.resume_all": "Продолжить всё",
     "tray.finished": "Скачано: {name}",
+    "tray.programs": "В «{name}» есть программы — они не скачиваются. Нажмите, чтобы посмотреть.",
     "tray.update": "{app} {version}. Нажмите, чтобы обновить.",
 }
 

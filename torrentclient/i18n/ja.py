@@ -325,6 +325,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "すべて一時停止",
     "tray.resume_all": "すべて再開",
     "tray.finished": "ダウンロード完了：{name}",
+    "tray.programs": "「{name}」にはプログラムが含まれています。これらはダウンロードされません。クリックして確認してください。",
     "tray.update": "{app} {version}。クリックして更新します。",
 }
 

@@ -324,6 +324,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Tümünü duraklat",
     "tray.resume_all": "Tümünü sürdür",
     "tray.finished": "İndirildi: {name}",
+    "tray.programs": "“{name}” programlar içeriyor; bunlar indirilmiyor. Görmek için tıklayın.",
     "tray.update": "{app} {version}. Güncellemek için tıklayın.",
 }
 

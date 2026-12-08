@@ -328,6 +328,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Alle pausieren",
     "tray.resume_all": "Alle fortsetzen",
     "tray.finished": "Heruntergeladen: {name}",
+    "tray.programs": "„{name}“ enthält Programme – sie werden nicht heruntergeladen. Klicken Sie, um sie anzusehen.",
     "tray.update": "{app} {version}. Zum Aktualisieren klicken.",
 }
 

@@ -271,3 +271,50 @@ def test_message_click_shows_pending_update(qtbot, make_window, monkeypatch):
     w.tray.notify_finished("Сериал S01")
     w.tray.icon.messageClicked.emit()
     assert calls == [1]
+
+
+def test_programs_event_notifies(qtbot, make_window, monkeypatch):
+    from torrentclient.engine import ProgramsSkipped
+    w = make_window()
+    seen = []
+    monkeypatch.setattr(w.tray, "notify_programs", lambda tid, name: seen.append((tid, name)))
+    w._on_events([ProgramsSkipped("t1", "Фильм", 1, 0)])
+    assert seen == [("t1", "Фильм")]
+
+
+def test_notify_programs_text(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    shown = []
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
+    w.tray.notify_programs("t1", "Фильм")
+    assert shown == [("Sparrow Torrent",
+                      "В «Фильм» есть программы — они не скачиваются. "
+                      "Нажмите, чтобы посмотреть.")]
+
+
+def test_programs_click_opens_files(qtbot, make_window, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: None)
+    opened, updates = [], []
+    monkeypatch.setattr(w, "show_files", opened.append)
+    monkeypatch.setattr(w.updates, "show_pending", lambda: updates.append(1))
+    w.tray.notify_programs("t1", "Фильм")
+    w.tray.icon.messageClicked.emit()
+    assert opened == ["t1"] and updates == []
+    w.tray.notify_finished("x")
+    w.tray.icon.messageClicked.emit()
+    assert opened == ["t1"]
+    w.tray.notify_update("0.9.0")
+    w.tray.icon.messageClicked.emit()
+    assert opened == ["t1"] and updates == [1]
+
+
+def test_show_files_selects_torrent_and_files_tab(qtbot, make_window, engine, payload, tmp_path):
+    w = make_window()
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False)
+    w.details.setCurrentWidget(w.details.details_tab)
+    w.show_files(tid)
+    assert w.selected_tids() == [tid]
+    assert w.details.currentWidget() is w.details.files_page

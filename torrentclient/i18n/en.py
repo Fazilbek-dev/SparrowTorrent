@@ -318,6 +318,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Pause all",
     "tray.resume_all": "Resume all",
     "tray.finished": "Downloaded: {name}",
+    "tray.programs": "“{name}” contains programs — they aren’t being downloaded. Click to see them.",
     "tray.update": "{app} {version}. Click to update.",
 }
 

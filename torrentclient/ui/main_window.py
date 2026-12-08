@@ -36,6 +36,7 @@ from torrentclient.engine import (
     AlreadyAddedError,
     Engine,
     Event,
+    ProgramsSkipped,
     TorrentFinished,
     TorrentView,
     read_torrent,
@@ -550,6 +551,8 @@ class MainWindow(QMainWindow):
             self.remove_flow.on_event(ev)
             if isinstance(ev, TorrentFinished):
                 self.tray.notify_finished(ev.name)
+            elif isinstance(ev, ProgramsSkipped):
+                self.tray.notify_programs(ev.tid, ev.name)
 
     def _details_shown(self) -> bool:
         """Панель подробностей видна: окно не скрыто, не свёрнуто и разделитель её не свернул."""
@@ -787,6 +790,13 @@ class MainWindow(QMainWindow):
         запросы (список бывает пустым — тогда только показать окно)."""
         self.bring_to_front()
         self.handle_requests(reqs)
+
+    def show_files(self, tid: str) -> None:
+        """Окно на передний план, торрент выделен, открыта вкладка «Файлы» (клик по
+        уведомлению о программах)."""
+        self.bring_to_front()
+        self.select_tid(tid)
+        self.details.setCurrentWidget(self.details.files_page)
 
     def bring_to_front(self) -> None:
         # Снимается только «свёрнуто»: развёрнутое на весь экран окно таким и останется.

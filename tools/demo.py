@@ -215,6 +215,12 @@ class DemoEngine:
     def magnet_uri(self, tid: str) -> str:
         return f"magnet:?xt=urn:btih:{tid}" if tid in self._views else ""
 
+    def skipped_programs(self, tid: str) -> list[int]:
+        return []  # в демонстрации программ в торрентах нет
+
+    def download_programs(self, tid: str) -> None:
+        pass
+
     def trackers(self, tid: str) -> list[TrackerView]:
         if tid not in self._views:
             return []

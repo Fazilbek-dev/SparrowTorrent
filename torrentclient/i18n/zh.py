@@ -317,6 +317,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "全部暂停",
     "tray.resume_all": "全部继续",
     "tray.finished": "已下载：{name}",
+    "tray.programs": "“{name}”包含程序，它们不会被下载。点击查看。",
     "tray.update": "{app} {version}。单击以更新。",
 }
 
