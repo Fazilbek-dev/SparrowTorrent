@@ -38,7 +38,7 @@ LATIN_ALLOWED = ("Sparrow Torrent", "NAT-PMP", "GitHub", "Windows", ".torrent", 
 # жаргона (список исключений, а не разрешённых разделов: новый раздел проверяется сам).
 EXPERT_KEYS = {"details.ratio_hint", "details.advanced_hint", "details.hash",
                "details.trackers", "settings.dht", "settings.dht_hint"}
-EXPERT_PREFIXES = ("tracker.",)
+EXPERT_PREFIXES = ("tracker.", "hide.")
 # Языки латиницей: в них запрещены и английские слова (заимствования «Peers», «DHT», «ratio»).
 LATIN_SCRIPT = {"en", "es", "pt", "fr", "de", "tr", "uz"}
 

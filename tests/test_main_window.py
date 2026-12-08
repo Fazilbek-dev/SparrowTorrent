@@ -1214,7 +1214,7 @@ def test_settings_preview_applies_only_appearance(qtbot, engine, tmp_path, monke
             self.applied.append(s)
 
     class FakeDialog:
-        def __init__(self, s, parent, *, preview):
+        def __init__(self, s, parent, *, preview, **_kw):
             self.s = s
             preview(replace(s, theme="light", upload_limit_kib=77))
             preview(s)
@@ -1494,4 +1494,30 @@ def test_vpn_guard_drives_status_and_tray(qtbot, engine, tmp_path, monkeypatch):
     box["list"] = [Adapter("{vpn}", "WireGuard", True, ("127.0.0.1",))]
     w._check_vpn()
     assert notices == [False, True]
+    w.timer.stop()
+
+
+def test_proxy_checked_after_save_and_warns(qtbot, engine, tmp_path, monkeypatch):
+    from torrentclient.proxy_check import ProxyCheck
+    calls = []
+
+    def check(host, port, user, password, **kw):
+        calls.append(host)
+        return ProxyCheck("auth_failed")
+
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings(download_dir=str(tmp_path)),
+                   check_proxy=check)
+    qtbot.addWidget(w)
+    warnings = []
+    monkeypatch.setattr(w, "_show_warning", warnings.append)
+    new = Settings(download_dir=str(tmp_path), hide_mode="proxy", proxy_host="127.0.0.1",
+                   proxy_port=1, listen_port=w._settings.listen_port)
+    w._apply_settings(new)
+    qtbot.waitUntil(lambda: bool(warnings), timeout=3000)
+    assert calls == ["127.0.0.1"]
+    assert "логин" in warnings[0].lower() or "парол" in warnings[0].lower()
+    assert w.status_panel.privacy_label.text() == "Прокси не отвечает"
+    w._apply_settings(replace(new, theme="light"))  # прокси не менялся — без новой проверки
+    qtbot.wait(100)
+    assert calls == ["127.0.0.1"]
     w.timer.stop()

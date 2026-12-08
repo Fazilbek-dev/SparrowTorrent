@@ -6,6 +6,10 @@
 Тема, цвет акцента и размер текста применяются сразу через `preview` (только вид: на диск и в
 движок ничего не уходит); «Отмена» возвращает прежний вид. Лимиты скорости вводятся в МБ/с
 (1 МБ = 1024 КиБ), а хранятся, как раньше, в КиБ/с.
+
+«Скрыть мой адрес» (в «Для опытных», 0.5.1): не скрывать / через VPN (подключение Windows) /
+через SOCKS5-прокси. Пароль прокси хранится шифром DPAPI (`secret`); поле пароля пустое, пока
+его не меняли, — тогда остаётся прежний шифр. «Проверить» проверяет прокси в фоне.
 """
 
 from __future__ import annotations
@@ -31,6 +35,8 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMessageBox,
     QPushButton,
+    QRadioButton,
+    QScrollArea,
     QSizePolicy,
     QSpinBox,
     QStackedWidget,
@@ -38,9 +44,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, i18n, winshell
+from torrentclient import APP_NAME, i18n, netif, proxy_check, secret, winshell
 from torrentclient.i18n import numbers, t
+from torrentclient.netif import Adapter
+from torrentclient.proxy_check import ProxyCheck
 from torrentclient.settings import Settings
+from torrentclient.ui.background import run_in_background
 from torrentclient.ui.formatting import NBSP, format_bits
 from torrentclient.ui.theme import ACCENTS, mix, theme_manager
 from torrentclient.ui.widgets import BASE_PX, pixel_size, text_scale
@@ -53,6 +62,7 @@ from torrentclient.ui.wording import (
 )
 
 PORT_MIN, PORT_MAX = 1024, 65535
+PROXY_PORT_MIN, PROXY_PORT_MAX = 1, 65535
 WIDTH = 640  # `.dialog` макета
 NAV_WIDTH = 145  # `.settings { grid-template-columns: 145px 1fr }`
 MIN_HEIGHT = 420  # `.settings { min-height: 420px }`
@@ -78,6 +88,13 @@ def _hint(text: str, indent: int = 0) -> QLabel:
     label = _label(text, "hint")
     label.setContentsMargins(indent, 0, 0, 0)
     return label
+
+
+def proxy_result_text(result: ProxyCheck) -> str:
+    """Итог проверки прокси для людей."""
+    if result.kind == "unreachable":
+        return t("hide.result.unreachable", error=result.detail or "—")
+    return t(f"hide.result.{result.kind}")
 
 
 def _count_spin() -> QSpinBox:
@@ -283,9 +300,13 @@ class SettingsDialog(QDialog):
                  launch: Callable[[], str] = winshell.launch_command,
                  is_default: Callable[[str], bool] = winshell.is_default_torrent_handler,
                  preview: Callable[[Settings], None] | None = None,
+                 list_adapters: Callable[[], list[Adapter]] = netif.list_adapters,
+                 check_proxy: Callable[..., ProxyCheck] = proxy_check.check_proxy,
                  ) -> None:
         super().__init__(parent)
         self._s = s
+        self._list_adapters = list_adapters
+        self._check_proxy = check_proxy
         self._register = register
         self._is_default = is_default
         self._open_default_apps = open_default_apps
@@ -329,7 +350,12 @@ class SettingsDialog(QDialog):
         self.nav.setCurrentRow(0)
 
         self.port_edit.textChanged.connect(self._validate)
-        self._validate()
+        for edit in (self.proxy_host_edit, self.proxy_port_edit):
+            edit.textChanged.connect(self._validate)
+        for button in (self.hide_off, self.hide_vpn, self.hide_proxy):
+            button.toggled.connect(self._on_hide_mode)
+        self.vpn_combo.currentIndexChanged.connect(self._validate)
+        self._on_hide_mode()
         theme_manager().changed.connect(self._on_theme)
         self._on_theme()
         # Наименьший размер окна задаёт его раскладка (с крупным текстом окно шире).
@@ -617,8 +643,196 @@ class SettingsDialog(QDialog):
         self.upnp_check.setChecked(s.enable_upnp)
         self.expert_hints["upnp"] = self._check_with_hint(col, self.upnp_check,
                                                           t("settings.upnp_hint"))
+        self._build_hide(col)
         col.addStretch(1)
-        return page
+        # Раздел стал длинным: прокрутка, если окно ниже.
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setWidget(page)
+        return area
+
+    # --- «Скрыть мой адрес» ---
+
+    def _build_hide(self, col: QVBoxLayout) -> None:
+        s = self._s
+        col.addSpacing(16)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.HLine)
+        col.addWidget(line)
+        col.addSpacing(14)
+        col.addWidget(_label(t("hide.title"), "strong"))
+        col.addSpacing(3)
+        intro = _hint(t("hide.intro"))
+        intro.setWordWrap(True)
+        col.addWidget(intro)
+        col.addSpacing(8)
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        self.hide_off = QRadioButton(t("hide.off"))
+        self.hide_vpn = QRadioButton(t("hide.vpn"))
+        self.hide_proxy = QRadioButton(t("hide.proxy"))
+        self._hide_group = QButtonGroup(self)
+        for button, mode in ((self.hide_off, "off"), (self.hide_vpn, "vpn"),
+                             (self.hide_proxy, "proxy")):
+            self._hide_group.addButton(button)
+            button.setChecked(s.hide_mode == mode)
+            row.addWidget(button)
+        row.addStretch(1)
+        col.addLayout(row)
+        col.addSpacing(10)
+
+        # VPN: подключение Windows.
+        self.vpn_box = QWidget()
+        vpn_col = QVBoxLayout(self.vpn_box)
+        vpn_col.setContentsMargins(CHECK_INDENT, 0, 0, 0)
+        vpn_col.setSpacing(4)
+        vpn_row = QHBoxLayout()
+        vpn_row.addWidget(_label(t("hide.vpn_label")))
+        self.vpn_combo = QComboBox()
+        self.vpn_combo.setMinimumWidth(240)
+        # Список подключений Windows запрашивается, только когда нужен (режим «Через VPN»).
+        self._adapter_names: dict[str, str] | None = None
+        if s.vpn_adapter:
+            name = s.vpn_adapter_name or s.vpn_adapter
+            self.vpn_combo.addItem(name, s.vpn_adapter)
+        # Ничего не выбрано, пока человек не выберет: иначе подставилось бы первое подключение.
+        self.vpn_combo.setCurrentIndex(0 if s.vpn_adapter else -1)
+        vpn_row.addWidget(self.vpn_combo)
+        vpn_row.addStretch(1)
+        vpn_col.addLayout(vpn_row)
+        self.vpn_error = _label(t("hide.vpn_none"), "hint-bad")
+        vpn_col.addWidget(self.vpn_error)
+        vpn_hint = _hint(t("hide.vpn_hint"))
+        vpn_hint.setWordWrap(True)
+        vpn_col.addWidget(vpn_hint)
+        col.addWidget(self.vpn_box)
+
+        # Прокси SOCKS5.
+        self.proxy_box = QWidget()
+        proxy_col = QVBoxLayout(self.proxy_box)
+        proxy_col.setContentsMargins(CHECK_INDENT, 0, 0, 0)
+        proxy_col.setSpacing(4)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(10)
+        grid.setVerticalSpacing(6)
+        self.proxy_host_edit = QLineEdit(s.proxy_host)
+        self.proxy_port_edit = QLineEdit(str(s.proxy_port) if s.proxy_port else "")
+        self.proxy_port_edit.setFixedWidth(80)
+        self.proxy_user_edit = QLineEdit(s.proxy_user)
+        self.proxy_password_edit = QLineEdit()
+        self.proxy_password_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        # Пароль не показывается: поле пустое, пока его не меняли (тогда остаётся прежний шифр).
+        self._password_readable = secret.unprotect(s.proxy_password) is not None
+        if s.proxy_password and self._password_readable:
+            self.proxy_password_edit.setPlaceholderText("••••••")
+        grid.addWidget(_label(t("hide.proxy_host")), 0, 0)
+        grid.addWidget(self.proxy_host_edit, 0, 1)
+        grid.addWidget(_label(t("hide.proxy_port")), 0, 2)
+        grid.addWidget(self.proxy_port_edit, 0, 3)
+        grid.addWidget(_label(t("hide.proxy_user")), 1, 0)
+        grid.addWidget(self.proxy_user_edit, 1, 1)
+        grid.addWidget(_label(t("hide.proxy_password")), 1, 2)
+        grid.addWidget(self.proxy_password_edit, 1, 3)
+        grid.setColumnStretch(1, 1)
+        proxy_col.addLayout(grid)
+        self.proxy_password_hint = _label(t("hide.proxy_password_again"), "hint-bad")
+        self.proxy_password_hint.setVisible(bool(s.proxy_password) and not self._password_readable)
+        proxy_col.addWidget(self.proxy_password_hint)
+        self.proxy_error = _label(t("hide.proxy_error"), "hint-bad")
+        proxy_col.addWidget(self.proxy_error)
+        check_row = QHBoxLayout()
+        self.proxy_check_button = QPushButton(t("hide.check"))
+        self.proxy_check_button.setAutoDefault(False)
+        self.proxy_check_button.clicked.connect(self._run_proxy_check)
+        check_row.addWidget(self.proxy_check_button)
+        self.proxy_result_label = _hint("")
+        self.proxy_result_label.setWordWrap(True)
+        check_row.addWidget(self.proxy_result_label, 1)
+        proxy_col.addLayout(check_row)
+        col.addWidget(self.proxy_box)
+
+        col.addSpacing(12)
+        self.anon_check = QCheckBox(t("hide.anonymous"))
+        self.anon_check.setChecked(s.anonymous_mode)
+        self.expert_hints["anonymous"] = self._check_with_hint(col, self.anon_check,
+                                                               t("hide.anonymous_hint"))
+        self._mapping_hint = _hint(t("hide.mapping_off"), CHECK_INDENT)
+        col.addWidget(self._mapping_hint)
+
+    def _hide_mode(self) -> str:
+        if self.hide_vpn.isChecked():
+            return "vpn"
+        return "proxy" if self.hide_proxy.isChecked() else "off"
+
+    def _fill_adapters(self) -> None:
+        """Подключения Windows в списке (один раз за окно). Выбранное, которого сейчас нет, —
+        с пометкой «нет подключения»."""
+        if self._adapter_names is not None:
+            return
+        chosen = self.vpn_combo.currentData()
+        adapters = self._list_adapters()
+        self._adapter_names = {a.guid: a.name for a in adapters}
+        self.vpn_combo.blockSignals(True)
+        try:
+            self.vpn_combo.clear()
+            for a in adapters:
+                self.vpn_combo.addItem(a.name, a.guid)
+            if chosen is not None and chosen not in self._adapter_names:
+                name = self._s.vpn_adapter_name or chosen
+                self.vpn_combo.addItem(t("hide.vpn_missing", name=name), chosen)
+            self.vpn_combo.setCurrentIndex(self.vpn_combo.findData(chosen)
+                                           if chosen is not None else -1)
+        finally:
+            self.vpn_combo.blockSignals(False)
+
+    def _on_hide_mode(self, *_) -> None:
+        mode = self._hide_mode()
+        if mode == "vpn":
+            self._fill_adapters()
+        self.vpn_box.setVisible(mode == "vpn")
+        self.proxy_box.setVisible(mode == "proxy")
+        # Проброс порта и поиск в домашней сети не нужны и могут выдать адрес.
+        hidden = mode != "off"
+        for check in (self.upnp_check, self.lsd_check):
+            check.setEnabled(not hidden)
+        self._mapping_hint.setVisible(hidden)
+        self._validate()
+
+    def _proxy_port(self) -> int | None:
+        text = self.proxy_port_edit.text().strip()
+        if not text.isascii() or not text.isdigit():
+            return None
+        port = int(text)
+        return port if PROXY_PORT_MIN <= port <= PROXY_PORT_MAX else None
+
+    def _proxy_password(self) -> str:
+        """Шифр пароля для `Settings`: новый, если поле меняли; иначе прежний (нечитаемый —
+        пустой)."""
+        typed = self.proxy_password_edit.text()
+        if typed:
+            return secret.protect(typed)
+        return self._s.proxy_password if self._password_readable else ""
+
+    def _run_proxy_check(self) -> None:
+        port = self._proxy_port()
+        host = self.proxy_host_edit.text().strip()
+        if not host or port is None:
+            self.proxy_result_label.setText(t("hide.proxy_error"))
+            return
+        user = self.proxy_user_edit.text().strip()
+        password = self.proxy_password_edit.text() or (
+            secret.unprotect(self._s.proxy_password) or "")
+        self.proxy_check_button.setEnabled(False)
+        self.proxy_result_label.setText(t("hide.checking"))
+        check = self._check_proxy
+        run_in_background(lambda: check(host, port, user, password), self,
+                          self._on_proxy_checked, name="proxy-check")
+
+    def _on_proxy_checked(self, result: ProxyCheck) -> None:
+        self.proxy_check_button.setEnabled(True)
+        self.proxy_result_label.setText(proxy_result_text(result))
 
     def _build_actions(self) -> QFrame:
         footer = QFrame()
@@ -738,9 +952,18 @@ class SettingsDialog(QDialog):
         return port if PORT_MIN <= port <= PORT_MAX else None
 
     def _validate(self) -> None:
-        ok = self._port() is not None
-        self.save_button.setEnabled(ok)
-        self.port_error.setVisible(not ok)
+        port_ok = self._port() is not None
+        self.port_error.setVisible(not port_ok)
+        if not hasattr(self, "hide_off"):
+            self.save_button.setEnabled(port_ok)
+            return
+        mode = self._hide_mode()
+        vpn_ok = mode != "vpn" or self.vpn_combo.currentData() is not None
+        proxy_ok = mode != "proxy" or (bool(self.proxy_host_edit.text().strip())
+                                       and self._proxy_port() is not None)
+        self.vpn_error.setVisible(not vpn_ok)
+        self.proxy_error.setVisible(not proxy_ok)
+        self.save_button.setEnabled(port_ok and vpn_ok and proxy_ok)
 
     # --- действия ---
 
@@ -794,4 +1017,22 @@ class SettingsDialog(QDialog):
             accent=look.accent,
             large_text=look.large_text,
             language=self.language_combo.currentData(),
+            **self._hide_values(),
         )
+
+    def _hide_values(self) -> dict:
+        mode = self._hide_mode()
+        s = self._s
+        values: dict = {"hide_mode": mode, "anonymous_mode": self.anon_check.isChecked()}
+        guid = self.vpn_combo.currentData()
+        if guid is not None:
+            values["vpn_adapter"] = guid
+            values["vpn_adapter_name"] = (self._adapter_names or {}).get(guid,
+                                                                        s.vpn_adapter_name)
+        host = self.proxy_host_edit.text().strip()
+        port = self._proxy_port()
+        if mode == "proxy" or host:
+            values |= {"proxy_host": host, "proxy_port": port or 0,
+                       "proxy_user": self.proxy_user_edit.text().strip(),
+                       "proxy_password": self._proxy_password()}
+        return values

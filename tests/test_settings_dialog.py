@@ -498,3 +498,151 @@ def test_limit_spin_russian_accepts_comma(qtbot):
     text = "2,5" + spin.suffix()
     assert spin.validate(text, 0)[0] == QValidator.State.Acceptable
     assert spin.valueFromText(text) == 2.5
+
+
+# --- «Скрыть мой адрес» (0.5.1) ---
+
+from torrentclient import secret  # noqa: E402
+from torrentclient.netif import Adapter  # noqa: E402
+from torrentclient.proxy_check import ProxyCheck  # noqa: E402
+
+ADAPTERS = [Adapter("{eth}", "Ethernet", True, ("192.168.1.2",)),
+            Adapter("{vpn}", "WireGuard: Home", True, ("10.8.0.2",))]
+
+
+def _hide_dialog(qtbot, s=None, adapters=ADAPTERS, check=None):
+    return _dialog(qtbot, s, list_adapters=lambda: adapters,
+                   check_proxy=check or (lambda *a, **k: ProxyCheck("ok")))
+
+
+def test_mode_switch_shows_fields(qtbot):
+    d = _hide_dialog(qtbot)
+    assert d.hide_off.isChecked()
+    assert d.vpn_box.isHidden() and d.proxy_box.isHidden()
+    d.hide_vpn.setChecked(True)
+    assert not d.vpn_box.isHidden() and d.proxy_box.isHidden()
+    d.hide_proxy.setChecked(True)
+    assert d.vpn_box.isHidden() and not d.proxy_box.isHidden()
+
+
+def test_vpn_choice_is_returned_with_name(qtbot):
+    d = _hide_dialog(qtbot)
+    d.hide_vpn.setChecked(True)
+    d.vpn_combo.setCurrentIndex(d.vpn_combo.findData("{vpn}"))
+    s = d.value()
+    assert (s.hide_mode, s.vpn_adapter, s.vpn_adapter_name) == ("vpn", "{vpn}", "WireGuard: Home")
+
+
+def test_missing_chosen_adapter_is_listed(qtbot):
+    s = Settings(hide_mode="vpn", vpn_adapter="{gone}", vpn_adapter_name="OpenVPN")
+    d = _hide_dialog(qtbot, s)
+    i = d.vpn_combo.findData("{gone}")
+    assert i >= 0 and "OpenVPN" in d.vpn_combo.itemText(i)
+    assert d.vpn_combo.currentIndex() == i
+    assert d.value().vpn_adapter == "{gone}"
+
+
+def test_vpn_without_connection_cannot_be_saved(qtbot):
+    d = _hide_dialog(qtbot, adapters=[])
+    d.hide_vpn.setChecked(True)
+    assert not _ok(d)
+    d.hide_off.setChecked(True)
+    assert _ok(d)
+
+
+def test_proxy_needs_host_and_port(qtbot):
+    d = _hide_dialog(qtbot)
+    d.hide_proxy.setChecked(True)
+    assert not _ok(d)
+    d.proxy_host_edit.setText("proxy.example")
+    d.proxy_port_edit.setText("70000")
+    assert not _ok(d)
+    d.proxy_port_edit.setText("1080")
+    assert _ok(d)
+
+
+def test_proxy_password_is_stored_encrypted(qtbot):
+    d = _hide_dialog(qtbot)
+    d.hide_proxy.setChecked(True)
+    d.proxy_host_edit.setText("proxy.example")
+    d.proxy_port_edit.setText("1080")
+    d.proxy_user_edit.setText("ivan")
+    d.proxy_password_edit.setText("pw-секрет")
+    s = d.value()
+    assert (s.proxy_host, s.proxy_port, s.proxy_user) == ("proxy.example", 1080, "ivan")
+    assert "pw-секрет" not in s.proxy_password
+    assert secret.unprotect(s.proxy_password) == "pw-секрет"
+
+
+def test_untouched_password_keeps_blob(qtbot):
+    blob = secret.protect("old")
+    s = Settings(hide_mode="proxy", proxy_host="h", proxy_port=1080, proxy_user="u",
+                 proxy_password=blob)
+    d = _hide_dialog(qtbot, s)
+    assert d.proxy_password_edit.text() == ""
+    assert d.value().proxy_password == blob
+    assert d.value() == s
+
+
+def test_unreadable_password_asks_again(qtbot):
+    s = Settings(hide_mode="proxy", proxy_host="h", proxy_port=1080, proxy_user="u",
+                 proxy_password="bm90IGEgYmxvYg==")
+    d = _hide_dialog(qtbot, s)
+    assert not d.proxy_password_hint.isHidden()
+    assert d.value().proxy_password == ""
+
+
+def test_mapping_off_while_hidden(qtbot):
+    d = _hide_dialog(qtbot, Settings(enable_upnp=True, enable_lsd=True))
+    d.hide_vpn.setChecked(True)
+    assert not d.upnp_check.isEnabled() and not d.lsd_check.isEnabled()
+    d.hide_off.setChecked(True)
+    assert d.upnp_check.isEnabled() and d.lsd_check.isEnabled()
+    assert d.value().enable_upnp and d.value().enable_lsd
+
+
+def test_anonymous_mode_roundtrip(qtbot):
+    d = _hide_dialog(qtbot, Settings(anonymous_mode=True))
+    assert d.anon_check.isChecked()
+    d.anon_check.setChecked(False)
+    assert d.value().anonymous_mode is False
+
+
+def test_check_button_shows_result(qtbot):
+    calls = []
+
+    def check(host, port, user, password, **kw):
+        calls.append((host, port, user, password))
+        return ProxyCheck("no_udp")
+
+    d = _hide_dialog(qtbot, check=check)
+    d.hide_proxy.setChecked(True)
+    d.proxy_host_edit.setText("127.0.0.1")
+    d.proxy_port_edit.setText("1080")
+    d.proxy_user_edit.setText("u")
+    d.proxy_password_edit.setText("p")
+    d.proxy_check_button.click()
+    qtbot.waitUntil(lambda: "UDP" in d.proxy_result_label.text(), timeout=3000)
+    assert calls == [("127.0.0.1", 1080, "u", "p")]
+    assert d.proxy_check_button.isEnabled()
+
+
+def test_late_check_result_after_close_is_ignored(qtbot):
+    import threading
+    gate = threading.Event()
+
+    def slow(*a, **k):
+        gate.wait(5)
+        return ProxyCheck("ok")
+
+    # Без qtbot.addWidget: окно удаляется посреди теста, как настоящее после «Отмена».
+    d = SettingsDialog(Settings(), list_adapters=lambda: ADAPTERS, check_proxy=slow)
+    d.hide_proxy.setChecked(True)
+    d.proxy_host_edit.setText("h")
+    d.proxy_port_edit.setText("1")
+    d.proxy_check_button.click()
+    d.close()
+    d.deleteLater()
+    qtbot.wait(50)
+    gate.set()
+    qtbot.wait(200)  # ответ приходит к удалённому окну — без исключения

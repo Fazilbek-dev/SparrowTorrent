@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, AUTHOR, __version__, i18n, netif
+from torrentclient import APP_NAME, AUTHOR, __version__, i18n, netif, proxy_check, secret
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -44,6 +44,7 @@ from torrentclient.engine import (
 )
 from torrentclient.i18n import t
 from torrentclient.netif import Adapter
+from torrentclient.proxy_check import ProxyCheck
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 from torrentclient.ui import icons, window_geometry
@@ -51,7 +52,8 @@ from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
 from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.remove_flow import RemoveFlow
-from torrentclient.ui.settings_dialog import SettingsDialog
+from torrentclient.ui.background import run_in_background
+from torrentclient.ui.settings_dialog import SettingsDialog, proxy_result_text
 from torrentclient.ui.sidebar import FilterSidebar
 from torrentclient.ui.status_bar import (
     ConnectionStatus,
@@ -129,6 +131,11 @@ def magnet_dialog(parent: QWidget, text: str) -> QInputDialog:
     return dlg
 
 
+def _proxy(s: Settings) -> tuple:
+    """Что задаёт прокси: при изменении — новая проверка."""
+    return (s.hide_mode, s.proxy_host, s.proxy_port, s.proxy_user, s.proxy_password)
+
+
 def _appearance(s: Settings) -> tuple:
     """Настройки, от которых зависит тема."""
     return s.theme, s.accent, s.large_text
@@ -137,9 +144,13 @@ def _appearance(s: Settings) -> tuple:
 class MainWindow(QMainWindow):
     def __init__(self, engine: Engine, storage: Storage, settings: Settings,
                  theme: ThemeManager | None = None,
-                 list_adapters: Callable[[], list[Adapter]] = netif.list_adapters) -> None:
+                 list_adapters: Callable[[], list[Adapter]] = netif.list_adapters,
+                 check_proxy: Callable[..., ProxyCheck] = proxy_check.check_proxy) -> None:
         super().__init__()
         self._engine = engine
+        self._list_adapters = list_adapters
+        self._check_proxy = check_proxy
+        self._proxy_down = False  # последняя проверка прокси не удалась
         # «Через VPN»: сторож опрашивает подключения Windows (VPN_CHECK_MS).
         self.vpn_guard = VpnGuard(engine, list_adapters)
         self._vpn_state = "off"
@@ -231,6 +242,8 @@ class MainWindow(QMainWindow):
         self.vpn_timer.timeout.connect(self._check_vpn)
         self.vpn_timer.start()
         self._check_vpn()
+        if settings.hide_mode == "proxy":
+            self._start_proxy_check(warn=False)
         self._tick()
         self._refresh_free_space()
         self._update_actions()
@@ -557,6 +570,24 @@ class MainWindow(QMainWindow):
         self._tick_details()
         self._refresh_status()
 
+    def _start_proxy_check(self, warn: bool) -> None:
+        """Проверка прокси в фоне (после сохранения настроек и при запуске). Итог — надпись внизу
+        окна; если `warn` и что-то не так — сообщение."""
+        s = self._settings
+        password = secret.unprotect(s.proxy_password) or ""
+        check = self._check_proxy
+        run_in_background(lambda: check(s.proxy_host, s.proxy_port, s.proxy_user, password),
+                          self, lambda result: self._on_proxy_checked(result, warn),
+                          name="proxy-check")
+
+    def _on_proxy_checked(self, result: ProxyCheck, warn: bool) -> None:
+        if self._settings.hide_mode != "proxy":
+            return  # режим успели сменить
+        self._proxy_down = result.kind not in ("ok", "no_udp")
+        self._check_vpn()
+        if warn and result.kind != "ok":
+            self._show_warning(t("hide.after_save", result=proxy_result_text(result)))
+
     def _check_vpn(self) -> None:
         """Опрос сторожа VPN и надпись внизу окна. Пропажа и возвращение VPN — уведомление."""
         state = self.vpn_guard.tick(self._settings)
@@ -566,7 +597,7 @@ class MainWindow(QMainWindow):
         if state != "off":
             self.status_panel.set_privacy("vpn" if state == "up" else "vpn_down")
         elif self._settings.hide_mode == "proxy":
-            self.status_panel.set_privacy("proxy")
+            self.status_panel.set_privacy("proxy_down" if self._proxy_down else "proxy")
         else:
             self.status_panel.set_privacy("")
 
@@ -661,6 +692,10 @@ class MainWindow(QMainWindow):
         old = self._settings
         self._store_settings(new)
         self._engine.apply_settings(new)
+        if new.hide_mode != "proxy":
+            self._proxy_down = False
+        elif _proxy(old) != _proxy(new):
+            self._start_proxy_check(warn=True)
         self._check_vpn()
         if self._theme is not None and _appearance(old) != _appearance(new):
             self._theme.apply(new)
@@ -676,7 +711,8 @@ class MainWindow(QMainWindow):
             self._theme.apply(candidate)
 
     def open_settings(self) -> None:
-        dialog = SettingsDialog(self._settings, self, preview=self._preview_appearance)
+        dialog = SettingsDialog(self._settings, self, preview=self._preview_appearance,
+                                list_adapters=self._list_adapters, check_proxy=self._check_proxy)
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
