@@ -1,5 +1,15 @@
 # O‘zgarishlar jurnali
 
+## 0.5.1
+
+Manzilingizni boshqa ishtirokchilar va trekerlardan yashirish mumkin: VPN orqali yoki SOCKS5 proksi orqali. Odatda hammasi avvalgidek ishlaydi, yoqish esa “Sozlamalar → Qo‘shimcha → Manzilimni yashirish” bo‘limida.
+
+- “VPN orqali”: Windows ro‘yxatidan VPN ulanishini tanlang. Torrentlar faqat shu ulanish orqali ishlaydi. VPN uzilsa, barcha torrentlar pauzaga qo‘yiladi va VPN ulanishidan tashqariga hech narsa chiqmaydi. U qaytganda, avval ishlayotgan torrentlargina davom etadi, dastur qayta ishga tushirilgan bo‘lsa ham. Oynaning pastida “VPN orqali” yoki “VPN uzildi — torrentlar pauzada” ko‘rinadi.
+- “SOCKS5 proksi orqali”: manzil, port, login va parol. Parol Windows vositalari bilan shifrlangan holda saqlanadi. “Tekshirish” tugmasi va saqlagandan keyingi tekshiruv proksi ishlayotganini ko‘rsatadi. Proksi UDP o‘tkazmasa, trekersiz torrentlar ishtirokchilarni topa olmaydi: to‘liq tezlik uchun VPN yaxshiroq.
+- Manzil yashirilgan paytda UPnP va uy tarmog‘ida ishtirokchilarni qidirish o‘chirilgan: ular manzilni oshkor qilishi mumkin.
+- “Anonim rejim” ishtirokchilar va trekerlarga ilovaning nomi va versiyasini bildirmaydi. U manzilni yashirmaydi va odatda o‘chirilgan.
+- Dastur yangilanishlari avvalgidek to‘g‘ridan-to‘g‘ri GitHub orqali tekshiriladi.
+
 ## 0.5.0
 
 Torrentlar ichidagi dasturlar endi o‘z-o‘zidan yuklab olinmaydi: soxta “film” kompyuteringizga zararli dastur o‘tkazib yubora olmaydi.

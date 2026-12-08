@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.5.1
+
+Adresinizi diğer eşlerden ve izleyicilerden gizleyebilirsiniz: VPN üzerinden ya da SOCKS5 proxy üzerinden. Varsayılan olarak her şey eskisi gibi çalışır; “Ayarlar → Gelişmiş → Adresimi gizle” bölümünden açılır.
+
+- “VPN üzerinden”: Windows listesinden VPN bağlantısını seçin. Torrentler yalnızca onun üzerinden çalışır. VPN kopunca tüm torrentler duraklatılır ve hiçbir şey VPN’in dışından geçmez. VPN geri geldiğinde, uygulama yeniden başlatılmış olsa bile, yalnızca daha önce çalışan torrentler devam eder. Pencerenin altında “VPN üzerinden” ya da “VPN kapalı — torrentler duraklatıldı” yazar.
+- “SOCKS5 proxy üzerinden”: adres, bağlantı noktası, kullanıcı adı ve parola. Parola Windows tarafından şifrelenerek saklanır. “Denetle” düğmesi ve kaydettikten sonraki denetim proxy’nin çalışıp çalışmadığını söyler. Proxy UDP geçirmiyorsa izleyicisiz torrentler eş bulamaz: tam hız için VPN daha iyidir.
+- Adresiniz gizliyken UPnP ve ev ağındaki eş araması kapalıdır: adresinizi ele verebilirler.
+- “Anonim mod” eşlere ve izleyicilere uygulamanın adını ve sürümünü bildirmez. Adresi gizlemez ve varsayılan olarak kapalıdır.
+- Güncellemeler yine doğrudan GitHub’da denetlenir.
+
 ## 0.5.0
 
 Torrentlerin içindeki programlar artık kendiliğinden indirilmiyor: sahte bir “film” bilgisayarınıza zararlı bir program sokuşturamaz.

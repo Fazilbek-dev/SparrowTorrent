@@ -47,6 +47,8 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 **Prioridad de archivos.** En la pestaña “Archivos” cada archivo tiene “Alta”, “Normal”, “Baja” o “No descargar”. Una casilla sin marcar significa “No descargar”.
 
+**Ocultar mi dirección.** “Configuración → Avanzado”: “No ocultar” (por defecto), “A través de VPN” (los torrents funcionan solo a través de la conexión elegida; si desaparece, se ponen en pausa, y cuando vuelve, continúan) o “A través de un proxy SOCKS5” (Windows guarda la contraseña cifrada, hay un botón “Comprobar”). Si el proxy no deja pasar UDP, los torrents sin trackers no encontrarán pares: para la máxima velocidad usa una VPN o “No ocultar”.
+
 **Programas en torrents.** Los programas (`.exe`, `.msi`, `.bat`, accesos directos `.lnk` y similares) dentro de un torrent no se descargan por defecto: sobre la lista de archivos aparece una barra con el botón “Descargarlos también”. Los archivos que se hacen pasar por otra cosa (por ejemplo, `pelicula.mp4.exe`) se muestran en rojo y solo se pueden marcar a mano. Cada archivo descargado recibe la marca “de Internet”, como los de un navegador, así que Windows pregunta antes de ejecutar un programa.
 
 **Subido: 0,12× de lo descargado.** Es cuánto has dado a otros en comparación con lo que descargaste: 0,12× significa que subiste el 12 % de lo descargado. Solo importa en trackers privados que exigen mantener este número alto. En los torrents públicos no influye en nada.
@@ -73,6 +75,7 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 - La prueba `tests/test_no_network.py` comprueba que el código no tiene importaciones de red prohibidas (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` y otras). La única excepción es `torrentclient/updater.py`: puede usar `urllib`, `ssl` y `http`, y la prueba comprueba que todas sus direcciones llevan solo a `https://github.com/Fazilbek-dev/SparrowTorrent/`.
 - El módulo `libtorrent` solo se importa en `torrentclient/engine.py`.
+- En el modo “A través de un proxy SOCKS5” la aplicación se conecta al proxy que indicaste para comprobarlo (`torrentclient/proxy_check.py` es el único módulo, además de las actualizaciones, al que la prueba permite usar `socket`).
 - En el “Monitor de recursos” de Windows, pestaña “Red”, solo deben verse conexiones con pares, trackers, DHT y tu router. La búsqueda de actualizaciones aparece ahí solo después de pulsar “Buscar actualizaciones…” o con la búsqueda automática activada, y solo hacia GitHub. No hay estadísticas.
 
 ## Cómo corregir una traducción

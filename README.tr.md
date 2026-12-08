@@ -47,6 +47,8 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 
 **Dosya önceliği.** “Dosyalar” sekmesinde her dosyanın önceliği “Yüksek”, “Normal”, “Düşük” veya “İndirilmesin” olur. İşareti kaldırılmış kutu “İndirilmesin” demektir.
 
+**Adresimi gizle.** “Ayarlar → Gelişmiş”: “Gizleme” (varsayılan), “VPN üzerinden” (torrentler yalnızca seçilen bağlantı üzerinden çalışır; bağlantı kopunca duraklatılır, geri gelince devam eder) ya da “SOCKS5 proxy üzerinden” (parola Windows tarafından şifrelenerek saklanır, “Denetle” düğmesi vardır). Proxy UDP geçirmiyorsa izleyicisiz torrentler eş bulamaz: tam hız için VPN’i ya da “Gizleme”yi kullanın.
+
 **Torrentlerdeki programlar.** Torrentin içindeki programlar (`.exe`, `.msi`, `.bat`, `.lnk` kısayolları vb.) varsayılan olarak indirilmez: dosya listesinin üstünde “Bunları da indir” düğmeli bir çubuk görünür. Başka bir şey gibi görünen dosyalar (örneğin `film.mp4.exe`) kırmızı gösterilir ve yalnızca elle işaretlenebilir. İndirilen her dosyaya tarayıcıdaki gibi “internetten” işareti konur; bu yüzden Windows bir programı çalıştırmadan önce sorar.
 
 **Yüklenen: indirilenin 0,12×.** Bu, indirdiğinize göre başkalarına ne kadar verdiğinizdir: 0,12× indirdiğinizin %12’sini yüklediğiniz anlamına gelir. Yalnızca bu sayıyı yeterince yüksek tutmanızı isteyen özel izleyicilerde önemlidir. Herkese açık torrentlerde hiçbir şeyi etkilemez.
@@ -73,6 +75,7 @@ Torrent menüsündeki “Dosyaları denetle” yalnızca dosyaları torrenti ekl
 
 - `tests/test_no_network.py` testi, kodda yasak ağ içe aktarmaları (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` ve diğerleri) olmadığını denetler. Tek istisna `torrentclient/updater.py`: `urllib`, `ssl` ve `http` kullanabilir, test de içindeki tüm adreslerin yalnızca `https://github.com/Fazilbek-dev/SparrowTorrent/` adresine gittiğini denetler.
 - `libtorrent` modülü yalnızca `torrentclient/engine.py` içinde içe aktarılır.
+- “SOCKS5 proxy üzerinden” modunda uygulama, denetlemek için girdiğiniz proxy’ye bağlanır (`torrentclient/proxy_check.py`, güncellemeler dışında testin `socket` kullanmasına izin verdiği tek modüldür).
 - Windows “Kaynak İzleyicisi”nin “Ağ” sekmesinde yalnızca eşlerle, izleyicilerle, DHT ile ve modeminizle bağlantılar görünmelidir. Güncelleme denetimi orada yalnızca “Güncellemeleri denetle…”ye bastıktan sonra veya otomatik denetim açıkken ve yalnızca GitHub’a görünür. İstatistik toplanmaz.
 
 ## Bir çeviriyi düzeltme

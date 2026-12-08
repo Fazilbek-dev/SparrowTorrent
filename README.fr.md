@@ -47,6 +47,8 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 
 **Priorité des fichiers.** Dans l’onglet « Fichiers », chaque fichier a « Haute », « Normale », « Basse » ou « Ne pas télécharger ». Une case décochée signifie « Ne pas télécharger ».
 
+**Masquer mon adresse.** « Paramètres → Avancé » : « Ne pas masquer » (par défaut), « Via le VPN » (les torrents ne fonctionnent que par la connexion choisie ; si elle disparaît, ils se mettent en pause, et si elle revient, ils reprennent) ou « Via un proxy SOCKS5 » (le mot de passe est stocké chiffré par Windows, il y a un bouton « Vérifier »). Si le proxy ne laisse pas passer l’UDP, les torrents sans trackers ne trouveront pas de pairs : pour la pleine vitesse, prenez un VPN ou « Ne pas masquer ».
+
 **Programmes dans les torrents.** Les programmes (`.exe`, `.msi`, `.bat`, raccourcis `.lnk`, etc.) présents dans un torrent ne sont pas téléchargés par défaut : une barre avec le bouton « Les télécharger aussi » apparaît au-dessus de la liste des fichiers. Les fichiers qui se font passer pour autre chose (par exemple `film.mp4.exe`) sont affichés en rouge et ne peuvent être cochés qu’à la main. Chaque fichier téléchargé reçoit la marque « provenant d’Internet », comme depuis un navigateur, donc Windows demande confirmation avant de lancer un programme.
 
 **Envoyé : 0,12× du volume téléchargé.** C’est ce que vous avez donné aux autres par rapport à ce que vous avez téléchargé : 0,12× veut dire que vous avez envoyé 12 % du volume téléchargé. Cela ne compte que sur les trackers privés, qui exigent de garder ce nombre assez haut. Sur les torrents publics, cela n’a aucun effet.
@@ -73,6 +75,7 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 
 - Le test `tests/test_no_network.py` vérifie que le code ne contient pas d’imports réseau interdits (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` et d’autres). La seule exception est `torrentclient/updater.py` : il a le droit d’utiliser `urllib`, `ssl` et `http`, et le test vérifie que toutes ses adresses mènent uniquement à `https://github.com/Fazilbek-dev/SparrowTorrent/`.
 - Le module `libtorrent` n’est importé que dans `torrentclient/engine.py`.
+- Dans le mode « Via un proxy SOCKS5 », l’application se connecte au proxy que vous avez indiqué pour le vérifier (`torrentclient/proxy_check.py` est, hormis les mises à jour, le seul module auquel le test autorise `socket`).
 - Dans le « Moniteur de ressources » de Windows, onglet « Réseau », on ne doit voir que des connexions avec des pairs, des trackers, le DHT et votre routeur. La recherche de mises à jour n’y apparaît qu’après un clic sur « Rechercher des mises à jour… » ou si la recherche automatique est activée, et uniquement vers GitHub. Il n’y a pas de statistiques.
 
 ## Corriger une traduction

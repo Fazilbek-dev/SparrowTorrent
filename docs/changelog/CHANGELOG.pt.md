@@ -1,5 +1,15 @@
 # Registro de alterações
 
+## 0.5.1
+
+Agora você pode ocultar seu endereço de outros pares e de trackers: por uma VPN ou por um proxy SOCKS5. Por padrão tudo funciona como antes; ative em “Configurações → Avançado → Ocultar meu endereço”.
+
+- “Pela VPN”: escolha a conexão VPN na lista do Windows. Os torrents funcionam só por ela. Se a VPN cair, todos os torrents são pausados e nada sai fora da VPN. Quando ela volta, continuam exatamente os torrents que estavam em andamento, mesmo que o aplicativo tenha sido reiniciado. Na parte de baixo da janela aparece “Pela VPN” ou “VPN desconectada — torrents pausados”.
+- “Por um proxy SOCKS5”: endereço, porta, login e senha. A senha é guardada criptografada pelo Windows. O botão “Verificar” e a verificação depois de salvar dizem se o proxy funciona. Se o proxy não deixa passar UDP, torrents sem trackers não encontram pares: para a velocidade total, uma VPN é melhor.
+- Enquanto o endereço está oculto, o UPnP e a busca de pares na rede doméstica ficam desativados: eles poderiam revelar o endereço.
+- O “Modo anônimo” não informa aos pares e aos trackers o nome e a versão do aplicativo. Ele não oculta o endereço e vem desativado por padrão.
+- As atualizações continuam sendo verificadas diretamente no GitHub.
+
 ## 0.5.0
 
 Programas dentro de torrents não são mais baixados por conta própria: um “filme” falso não consegue colocar um programa nocivo no seu computador.

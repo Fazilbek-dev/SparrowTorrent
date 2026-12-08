@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1
+
+You can now hide your address from other peers and trackers: through a VPN or through a SOCKS5 proxy. By default everything works as before; turn it on in “Settings → Advanced → Hide my address”.
+
+- “Through VPN”: choose the VPN connection from the Windows list. Torrents work only through it. If the VPN drops, all torrents pause and nothing goes around the VPN. When it’s back, exactly the torrents that were running continue, even after the app was restarted. The bottom of the window shows “Through VPN” or “VPN is off — torrents are paused”.
+- “Through a SOCKS5 proxy”: address, port, login and password. The password is stored encrypted by Windows. The “Check” button and the check after saving tell you whether the proxy works. If the proxy doesn’t pass UDP, torrents without trackers won’t find peers: for full speed a VPN is better.
+- While your address is hidden, UPnP and peer search in your home network are off: they could reveal your address.
+- “Anonymous mode” doesn’t tell peers and trackers the app’s name and version. It doesn’t hide your address and is off by default.
+- Updates are still checked directly on GitHub.
+
 ## 0.5.0
 
 Programs inside torrents are no longer downloaded on their own: a fake “movie” can’t slip a harmful program onto your computer.

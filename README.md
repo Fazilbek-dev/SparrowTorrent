@@ -47,6 +47,8 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 **File priority.** On the “Files” tab every file has “High”, “Normal”, “Low” or “Don't download”. An unchecked box means “Don't download”.
 
+**Hide my address.** “Settings → Advanced”: “Don't hide” (the default), “Through VPN” (torrents work only through the chosen connection; if it drops they pause, when it's back they continue) or “Through a SOCKS5 proxy” (the password is stored encrypted by Windows, there's a “Check” button). If the proxy doesn't pass UDP, torrents without trackers won't find peers: for full speed use a VPN or “Don't hide”.
+
 **Programs in torrents.** Programs (`.exe`, `.msi`, `.bat`, `.lnk` shortcuts and so on) inside a torrent aren't downloaded by default: a bar with a “Download them too” button appears above the file list. Files that pose as something else (for example, `movie.mp4.exe`) are shown in red, and you can only tick them by hand. Every downloaded file gets the “from the internet” mark, as from a browser, so Windows asks before running a program.
 
 **Uploaded: 0.12× the downloaded amount.** This is how much you have given to others compared to what you downloaded: 0.12× means you uploaded 12% of the downloaded amount. It only matters on private trackers that require you to keep this number high enough. On public torrents it doesn't affect anything.
@@ -72,6 +74,7 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 ## How to make sure the app doesn't use the network more than it should
 
 - The test `tests/test_no_network.py` checks that the code has no forbidden network imports (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` and others). The only exception is `torrentclient/updater.py`: it may use `urllib`, `ssl` and `http`, and the test checks that all addresses in it lead only to `https://github.com/Fazilbek-dev/SparrowTorrent/`.
+- In “Through a SOCKS5 proxy” mode the app connects to the proxy you entered to check it (`torrentclient/proxy_check.py` is the only module besides updates that the test allows to use `socket`).
 - The `libtorrent` module is imported only in `torrentclient/engine.py`.
 - In Windows “Resource Monitor”, on the “Network” tab, you should see only connections to peers, trackers, DHT and your router. The update check shows up there only after you press “Check for updates…” or with automatic checking on, and only to GitHub. There are no statistics.
 

@@ -47,6 +47,8 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 **Priorität der Dateien.** Auf der Registerkarte „Dateien“ hat jede Datei „Hoch“, „Normal“, „Niedrig“ oder „Nicht herunterladen“. Ein entferntes Häkchen bedeutet „Nicht herunterladen“.
 
+**Meine Adresse verbergen.** „Einstellungen → Erweitert“: „Nicht verbergen“ (Standard), „Über VPN“ (Torrents laufen nur über die gewählte Verbindung; fällt sie weg, werden sie pausiert, ist sie wieder da, laufen sie weiter) oder „Über einen SOCKS5-Proxy“ (das Passwort wird von Windows verschlüsselt gespeichert, es gibt die Schaltfläche „Prüfen“). Leitet der Proxy kein UDP durch, finden Torrents ohne Tracker keine Peers: Für volle Geschwindigkeit nehmen Sie ein VPN oder „Nicht verbergen“.
+
 **Programme in Torrents.** Programme (`.exe`, `.msi`, `.bat`, `.lnk`-Verknüpfungen und so weiter) in einem Torrent werden standardmäßig nicht heruntergeladen: Über der Dateiliste erscheint eine Leiste mit der Schaltfläche „Auch diese laden“. Dateien, die sich als etwas anderes ausgeben (zum Beispiel `film.mp4.exe`), werden rot angezeigt und lassen sich nur von Hand anhaken. Jede heruntergeladene Datei bekommt die Markierung „aus dem Internet“ wie aus einem Browser, deshalb fragt Windows vor dem Start eines Programms nach.
 
 **Hochgeladen: 0,12× der heruntergeladenen Menge.** Das ist, wie viel Sie anderen gegeben haben, im Verhältnis zu dem, was Sie heruntergeladen haben: 0,12× heißt, Sie haben 12 % der heruntergeladenen Menge hochgeladen. Das ist nur bei privaten Trackern wichtig, die verlangen, diesen Wert hoch genug zu halten. Bei öffentlichen Torrents spielt die Zahl keine Rolle.
@@ -73,6 +75,7 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 - Der Test `tests/test_no_network.py` prüft, dass der Code keine verbotenen Netzwerk-Importe enthält (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` und andere). Die einzige Ausnahme ist `torrentclient/updater.py`: Es darf `urllib`, `ssl` und `http` nutzen, und der Test prüft, dass alle Adressen darin nur zu `https://github.com/Fazilbek-dev/SparrowTorrent/` führen.
 - Das Modul `libtorrent` wird nur in `torrentclient/engine.py` importiert.
+- Im Modus „Über einen SOCKS5-Proxy“ verbindet sich die App zur Prüfung mit dem Proxy, den Sie eingegeben haben (`torrentclient/proxy_check.py` ist neben den Updates das einzige Modul, dem der Test `socket` erlaubt).
 - Im Windows-„Ressourcenmonitor“, Registerkarte „Netzwerk“, sollten nur Verbindungen zu Peers, Trackern, DHT und Ihrem Router zu sehen sein. Die Suche nach Updates erscheint dort nur nach einem Klick auf „Nach Updates suchen…“ oder bei eingeschalteter automatischer Suche, und nur zu GitHub. Es gibt keine Statistik.
 
 ## Eine Übersetzung korrigieren

@@ -1,5 +1,15 @@
 # Änderungsprotokoll
 
+## 0.5.1
+
+Sie können Ihre Adresse jetzt vor anderen Peers und Trackern verbergen: über ein VPN oder über einen SOCKS5-Proxy. Standardmäßig funktioniert alles wie bisher; eingeschaltet wird es unter „Einstellungen → Erweitert → Meine Adresse verbergen“.
+
+- „Über VPN“: Wählen Sie die VPN-Verbindung aus der Windows-Liste. Torrents laufen nur darüber. Wird das VPN getrennt, werden alle Torrents pausiert, und nichts läuft am VPN vorbei. Sobald es wieder da ist, laufen genau die Torrents weiter, die vorher liefen, auch wenn die App neu gestartet wurde. Unten im Fenster steht „Über VPN“ oder „VPN getrennt – Torrents pausiert“.
+- „Über einen SOCKS5-Proxy“: Adresse, Port, Benutzername und Passwort. Das Passwort wird von Windows verschlüsselt gespeichert. Die Schaltfläche „Prüfen“ und die Prüfung nach dem Speichern zeigen, ob der Proxy funktioniert. Leitet der Proxy kein UDP durch, finden Torrents ohne Tracker keine Peers: Für volle Geschwindigkeit ist ein VPN besser.
+- Solange Ihre Adresse verborgen ist, sind UPnP und die Suche nach Peers im Heimnetz ausgeschaltet: Sie könnten die Adresse verraten.
+- Der „Anonyme Modus“ verrät Peers und Trackern nicht den Namen und die Version der App. Er verbirgt die Adresse nicht und ist standardmäßig aus.
+- Updates werden weiterhin direkt bei GitHub geprüft.
+
 ## 0.5.0
 
 Programme in Torrents werden nicht mehr von selbst heruntergeladen: Ein vorgetäuschter „Film“ kann Ihrem Computer kein schädliches Programm mehr unterschieben.

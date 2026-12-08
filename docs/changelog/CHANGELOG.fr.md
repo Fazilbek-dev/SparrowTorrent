@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.5.1
+
+Vous pouvez désormais masquer votre adresse aux autres pairs et aux trackers : via un VPN ou via un proxy SOCKS5. Par défaut, tout fonctionne comme avant ; cela s’active dans « Paramètres → Avancé → Masquer mon adresse ».
+
+- « Via le VPN » : choisissez la connexion VPN dans la liste de Windows. Les torrents ne fonctionnent que par elle. Si le VPN se coupe, tous les torrents se mettent en pause et rien ne passe en dehors du VPN. Quand il revient, exactement les torrents qui étaient actifs reprennent, même si l’application a été redémarrée. En bas de la fenêtre s’affiche « Via le VPN » ou « VPN déconnecté — torrents en pause ».
+- « Via un proxy SOCKS5 » : adresse, port, identifiant et mot de passe. Le mot de passe est stocké chiffré par Windows. Le bouton « Vérifier » et la vérification après l’enregistrement indiquent si le proxy fonctionne. Si le proxy ne laisse pas passer l’UDP, les torrents sans trackers ne trouveront pas de pairs : pour la pleine vitesse, un VPN vaut mieux.
+- Tant que votre adresse est masquée, UPnP et la recherche de pairs sur le réseau local sont désactivés : ils pourraient révéler l’adresse.
+- Le « Mode anonyme » ne communique pas aux pairs et aux trackers le nom et la version de l’application. Il ne masque pas l’adresse et est désactivé par défaut.
+- Les mises à jour sont toujours vérifiées directement sur GitHub.
+
 ## 0.5.0
 
 Les programmes présents dans les torrents ne sont plus téléchargés d’eux-mêmes : un faux « film » ne peut plus glisser un programme nuisible sur votre ordinateur.

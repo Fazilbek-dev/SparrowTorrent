@@ -47,6 +47,8 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 **Fayllar ustuvorligi.** “Fayllar” yorlig‘ida har bir faylda “Yuqori”, “Oddiy”, “Past” yoki “Yuklab olinmasin” bor. Olib tashlangan belgi “Yuklab olinmasin” degani.
 
+**Manzilimni yashirish.** “Sozlamalar → Qo‘shimcha”: “Yashirmaslik” (odatda), “VPN orqali” (torrentlar faqat tanlangan ulanish orqali ishlaydi; u yo‘qolsa — pauza, qaytsa — davom etadi) yoki “SOCKS5 proksi orqali” (parol Windows vositalari bilan shifrlangan holda saqlanadi, “Tekshirish” tugmasi bor). Proksi UDP o‘tkazmasa, trekersiz torrentlar ishtirokchilarni topa olmaydi: to‘liq tezlik uchun VPN yoki “Yashirmaslik” dan foydalaning.
+
 **Torrentlardagi dasturlar.** Torrent ichidagi dasturlar (`.exe`, `.msi`, `.bat`, `.lnk` yorliqlari va hokazo) odatda yuklab olinmaydi: fayllar ro‘yxati tepasida “Ularni ham yuklab olish” tugmali qator paydo bo‘ladi. Boshqa narsa bo‘lib ko‘rinadigan fayllar (masalan, `film.mp4.exe`) qizil rangda ko‘rsatiladi va ularni faqat qo‘lda belgilash mumkin. Yuklab olingan har bir faylga brauzerdagidek “internetdan” belgisi qo‘yiladi, shuning uchun Windows dasturni ishga tushirishdan oldin so‘raydi.
 
 **Uzatildi: yuklab olinganning 0,12×.** Bu yuklab olganingizga nisbatan boshqalarga qancha berganingiz: 0,12× yuklab olingan hajmning 12 foizi uzatilganini bildiradi. Bu faqat shu sonni yetarlicha yuqori ushlab turishni talab qiladigan yopiq (xususiy) trekerlarda muhim. Ochiq torrentlarda bu son hech narsaga ta’sir qilmaydi.
@@ -73,6 +75,7 @@ Torrent menyusidagi “Fayllarni tekshirish” faqat fayllarni torrent qo‘shil
 
 - `tests/test_no_network.py` testi kodda taqiqlangan tarmoq importlari (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` va boshqalar) yo‘qligini tekshiradi. Yagona istisno — `torrentclient/updater.py`: unga `urllib`, `ssl` va `http` ruxsat etilgan, test esa undagi barcha manzillar faqat `https://github.com/Fazilbek-dev/SparrowTorrent/` ga olib borishini tekshiradi.
 - `libtorrent` moduli faqat `torrentclient/engine.py` da import qilinadi.
+- “SOCKS5 proksi orqali” rejimida dastur tekshirish uchun siz kiritgan proksiga o‘zi ulanadi (`torrentclient/proxy_check.py` — yangilanishlardan tashqari testda `socket` ishlatishga ruxsat berilgan yagona modul).
 - Windows “Resurslar monitori” (Resource Monitor) ning “Tarmoq” (Network) yorlig‘ida faqat ishtirokchilar, trekerlar, DHT va routeringiz bilan ulanishlar ko‘rinishi kerak. Yangilanishlarni tekshirish u yerda faqat “Yangilanishlarni tekshirish…” bosilgandan keyin yoki avtomatik tekshirish yoqilganda va faqat GitHub’ga ko‘rinadi. Statistika yig‘ilmaydi.
 
 ## Tarjimani qanday tuzatish mumkin
