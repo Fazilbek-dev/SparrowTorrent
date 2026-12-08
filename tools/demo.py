@@ -215,6 +215,9 @@ class DemoEngine:
     def magnet_uri(self, tid: str) -> str:
         return f"magnet:?xt=urn:btih:{tid}" if tid in self._views else ""
 
+    def set_quiet(self, on: bool) -> None:
+        pass  # тихий режим в демонстрации скорости не меняет
+
     def skipped_programs(self, tid: str) -> list[int]:
         return []  # в демонстрации программ в торрентах нет
 

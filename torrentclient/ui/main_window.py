@@ -151,6 +151,7 @@ class MainWindow(QMainWindow):
                  clock: Callable[[], datetime] = datetime.now) -> None:
         super().__init__()
         self._clock = clock
+        self._quiet_on = False  # тихий режим сейчас (решает _check_quiet)
         self._engine = engine
         self._list_adapters = list_adapters
         self._check_proxy = check_proxy
@@ -584,6 +585,7 @@ class MainWindow(QMainWindow):
         """Тихий режим по расписанию и последнему щелчку: движку и черепахе внизу окна."""
         s = self._settings
         on = quiet.is_quiet(s, self._clock())
+        self._quiet_on = on
         self._engine.set_quiet(on)
         self.status_panel.set_quiet(on, s.quiet_down_kib, s.quiet_up_kib)
 
@@ -658,7 +660,7 @@ class MainWindow(QMainWindow):
         self.tray.update_tooltip(down, up)
         self.sidebar.set_speeds(down, up)
         s = self._settings
-        if self._engine.quiet:
+        if self._quiet_on:
             self.status_panel.set_speeds(down, up, s.quiet_down_kib, s.quiet_up_kib)
         else:
             self.status_panel.set_speeds(down, up, s.download_limit_kib, s.upload_limit_kib)
