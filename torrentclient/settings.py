@@ -39,6 +39,16 @@ class Settings:
     window_geometry: str = ""
     # Язык интерфейса: «system» (как в Windows) или код из `i18n.LANGUAGES`.
     language: str = "system"
+    # «Скрыть мой адрес» (0.5.1): не скрывать, через VPN (подключение по GUID адаптера) или через
+    # SOCKS5-прокси. Пароль прокси — только шифр DPAPI в base64 (`secret.protect`).
+    hide_mode: Literal["off", "vpn", "proxy"] = "off"
+    vpn_adapter: str = ""
+    vpn_adapter_name: str = ""  # последнее известное имя — показать, когда подключения нет
+    proxy_host: str = ""
+    proxy_port: int = 0
+    proxy_user: str = ""
+    proxy_password: str = ""
+    anonymous_mode: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:

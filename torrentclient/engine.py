@@ -50,7 +50,7 @@ from typing import Literal
 
 import libtorrent as lt
 
-from torrentclient import i18n, safety, winshell
+from torrentclient import i18n, safety, secret, winshell
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 
@@ -208,8 +208,38 @@ class ProgramsSkipped:
 Event = TorrentFinished | TorrentErrored | MetadataReceived | TorrentRemoved | ProgramsSkipped
 
 
-def _settings_pack(s: Settings) -> dict:
+def _endpoint(address: str, port: int) -> str:
+    return f"[{address}]:{port}" if ":" in address else f"{address}:{port}"
+
+
+def _privacy_pack(s: Settings, bind: list[str] | None, proxy_password: str) -> dict:
+    """«Скрыть мой адрес». VPN — слушать и соединяться только с адресов подключения (нет адресов —
+    с 127.0.0.1: наружу ничего не уходит). Прокси — всё через SOCKS5 (мимо него libtorrent
+    ничего не шлёт). В обоих режимах проброс порта и поиск в локальной сети выключены."""
+    port = s.listen_port
+    out: dict = {"anonymous_mode": s.anonymous_mode, "outgoing_interfaces": "",
+                 "proxy_type": int(lt.proxy_type_t.none), "proxy_hostname": "",
+                 "proxy_port": 0, "proxy_username": "", "proxy_password": ""}
+    if s.hide_mode in ("vpn", "proxy"):
+        out |= {"enable_upnp": False, "enable_natpmp": False, "enable_lsd": False}
+    if s.hide_mode == "vpn":
+        addresses = list(bind) if bind else ["127.0.0.1"]
+        out["listen_interfaces"] = ",".join(_endpoint(a, port) for a in addresses)
+        out["outgoing_interfaces"] = ",".join(addresses)
+    elif s.hide_mode == "proxy":
+        kind = lt.proxy_type_t.socks5_pw if s.proxy_user else lt.proxy_type_t.socks5
+        out |= {"proxy_type": int(kind), "proxy_hostname": s.proxy_host,
+                "proxy_port": s.proxy_port, "proxy_username": s.proxy_user,
+                "proxy_password": proxy_password if s.proxy_user else "",
+                # Имена трекеров разрешает прокси: иначе DNS-запросы выдают, куда идёт обмен.
+                "proxy_hostnames": True, "proxy_peer_connections": True,
+                "proxy_tracker_connections": True}
+    return out
+
+
+def _settings_pack(s: Settings, bind: list[str] | None = None, proxy_password: str = "") -> dict:
     """Настройки сессии из Settings. Лимиты и размеры очередей приводятся к допустимым границам.
+    `bind` — адреса VPN-подключения (режим «Через VPN»), `proxy_password` — расшифрованный пароль.
 
     Порт не проверяется: его заранее приводит `Engine._ensure_port`.
     """
@@ -258,7 +288,7 @@ def _settings_pack(s: Settings) -> dict:
             | lt.alert_category.port_mapping
             | lt.alert_category.peer
         ),
-    }
+    } | _privacy_pack(s, bind, proxy_password)
 
 
 def _state(st) -> State:
@@ -478,6 +508,9 @@ class Engine:
         self._settings = settings
         # Переопределения настроек сессии (в тестах — только 127.0.0.1); сохраняются при apply_settings.
         self._overrides = overrides or {}
+        # Адреса VPN-подключения в режиме «Через VPN»; None — подключения нет (или ещё не
+        # опрошено): привязка к 127.0.0.1, наружу ничего не уходит.
+        self._bind: list[str] | None = None
         self._ensure_port(settings)
         self._ses = lt.session(self._session_params(settings))
         self._handles: dict[str, lt.torrent_handle] = {}
@@ -529,8 +562,23 @@ class Engine:
             # Как и для .resume: правильный bencode ещё не значит правильные данные.
             except Exception as e:
                 log.warning("Состояние сессии повреждено (%r), используется пустое", e)
-        params.settings = _settings_pack(s) | self._overrides
+        params.settings = self._pack(s)
         return params
+
+    def _pack(self, s: Settings) -> dict:
+        return _settings_pack(s, self._bind, self._proxy_password(s)) | self._overrides
+
+    @staticmethod
+    def _proxy_password(s: Settings) -> str:
+        """Пароль прокси из шифра. Не расшифровался (другая учётная запись или компьютер) —
+        пустой; в журнал — без шифра."""
+        if s.hide_mode != "proxy" or not s.proxy_password:
+            return ""
+        password = secret.unprotect(s.proxy_password)
+        if password is None:
+            log.warning("Пароль прокси не удалось расшифровать: его нужно ввести заново")
+            return ""
+        return password
 
     def _restore(self) -> None:
         """Добавляет в сессию торренты из данных возобновления; повреждённые файлы → `.bad`."""
@@ -604,8 +652,39 @@ class Engine:
     def apply_settings(self, s: Settings) -> None:
         """Применяет настройки к работающей сессии. Новый порт начинает слушаться сразу."""
         self._ensure_port(s)
+        was_vpn = self._settings.hide_mode == "vpn"
         self._settings = s
-        self._ses.apply_settings(_settings_pack(s) | self._overrides)
+        if s.hide_mode != "vpn" or not was_vpn:
+            self._bind = None  # в режим VPN — до первого опроса подключения привязка к 127.0.0.1
+        self._ses.apply_settings(self._pack(s))
+        if was_vpn and s.hide_mode != "vpn":
+            self.resume(self.vpn_paused())
+
+    # --- «Через VPN» ---
+
+    def vpn_paused(self) -> list[str]:
+        """Торренты, поставленные на паузу из-за пропажи VPN (`vpn_paused` в meta.json)."""
+        return [tid for tid in self._handles if self._meta.get(tid, {}).get("vpn_paused")]
+
+    def set_vpn_addresses(self, addresses: list[str] | None) -> None:
+        """Сторож VPN: адреса подключения или None — его нет. Пропало — привязка к 127.0.0.1 и
+        пауза всех торрентов, которые человек не ставил на паузу (запоминается в meta.json).
+        Вернулось — привязка к новым адресам и продолжение ровно этих торрентов. Вне режима VPN
+        ничего не делает."""
+        if self._settings.hide_mode != "vpn":
+            return
+        self._bind = list(addresses) if addresses else None
+        self._ses.apply_settings(self._pack(self._settings))
+        if addresses:
+            self.resume(self.vpn_paused())
+            return
+        running = [tid for tid, h in self._handles.items()
+                   if int(h.flags()) & _AUTO_MANAGED]
+        for tid in running:
+            self._meta.setdefault(tid, {})["vpn_paused"] = True
+        if running:
+            self._save_meta()
+            self.pause(running)
 
     # --- добавление ---
 
@@ -1103,6 +1182,16 @@ class Engine:
             self._set_waiting(tid, "")
 
     def resume(self, tids: list[str]) -> None:
+        # Продолжил человек или вернулся VPN: пауза из-за VPN больше не числится.
+        cleared = False
+        for tid in tids:
+            m = self._meta.get(tid)
+            if m is not None and m.pop("vpn_paused", None) is not None:
+                cleared = True
+                if not m:
+                    del self._meta[tid]
+        if cleared:
+            self._save_meta()
         for tid in tids:
             self._errored.discard(tid)
         for h in self._each(tids):

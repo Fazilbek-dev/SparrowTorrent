@@ -67,3 +67,13 @@ def test_language_roundtrip_and_first_run(tmp_path):
     assert st.load_settings().language == "system"  # файла нет — первый запуск
     st.save_settings(Settings(language="ja"))
     assert st.load_settings().language == "ja"
+
+
+def test_hide_address_defaults_and_bad_mode():
+    s = Settings()
+    assert (s.hide_mode, s.vpn_adapter, s.vpn_adapter_name) == ("off", "", "")
+    assert (s.proxy_host, s.proxy_port, s.proxy_user, s.proxy_password) == ("", 0, "", "")
+    assert s.anonymous_mode is False
+    assert Settings.from_dict({"hide_mode": "bad"}).hide_mode == "off"
+    assert Settings.from_dict({"hide_mode": "vpn", "proxy_port": 1080}).hide_mode == "vpn"
+    assert Settings.from_dict({"proxy_password": "QUJD"}).to_dict()["proxy_password"] == "QUJD"
