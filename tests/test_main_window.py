@@ -1816,3 +1816,68 @@ def test_unticking_cancels_countdown_and_rechecks(qtbot, engine, payload, tmp_pa
         dialog._step()
     assert shut == []
     w.timer.stop()
+
+
+# --- папка-наблюдатель (0.6.1) ---
+
+def _watch_window(qtbot, engine, tmp_path):
+    watch = tmp_path / "watch"
+    watch.mkdir()
+    s = Settings(download_dir=str(tmp_path / "dl"), watch_dir=str(watch),
+                 categories=[{"id": "other", "name": "Разное", "path": str(tmp_path / "Разное"),
+                              "kind": "other"}])
+    w = MainWindow(engine, Storage(tmp_path / "data"), s)
+    qtbot.addWidget(w)
+    return w, watch
+
+
+def test_watch_folder_adds_once(qtbot, engine, payload, tmp_path, monkeypatch):
+    import shutil
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    notes = []
+    monkeypatch.setattr(w.tray, "notify_watch", notes.append)
+    shutil.copy(payload.torrent, watch / "x.torrent")
+    w._check_watch()
+    [view] = engine.torrents()
+    assert (watch / "x.torrent.added").exists() and not (watch / "x.torrent").exists()
+    assert engine.category(view.tid) == "other"
+    assert notes and notes[0] == ["Сериал S01"]
+    shutil.copy(payload.torrent, watch / "y.torrent")
+    w._check_watch()  # тот же торрент — уже в списке
+    assert len(engine.torrents()) == 1 and (watch / "y.torrent.added").exists()
+    w.timer.stop()
+
+
+def test_watch_folder_bad_and_busy(qtbot, engine, tmp_path, monkeypatch):
+    from torrentclient import watch_folder
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    (watch / "bad.torrent").write_bytes(b"not a torrent")
+    w._check_watch()
+    assert (watch / "bad.torrent.bad").exists()
+    (watch / "busy.torrent").write_bytes(b"not a torrent")
+    real = watch_folder.mark
+
+    def busy(path, suffix):
+        raise PermissionError(32, "busy")
+
+    monkeypatch.setattr(watch_folder, "mark", busy)
+    w._check_watch()
+    assert (watch / "busy.torrent").exists()
+    monkeypatch.setattr(watch_folder, "mark", real)
+    w._check_watch()
+    assert (watch / "busy.torrent.bad").exists()
+    w.timer.stop()
+
+
+def test_watch_folder_unchecks_programs(qtbot, engine, tmp_path):
+    import shutil
+    from conftest import make_payload
+    payload = make_payload(tmp_path / "p", file_names=("film.mkv", "codec.exe"))
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    shutil.copy(payload.torrent, watch / "p.torrent")
+    w._check_watch()
+    [view] = engine.torrents()
+    prios = {f.path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]: f.priority
+             for f in engine.files(view.tid)}
+    assert prios["codec.exe"] == 0 and prios["film.mkv"] == 4
+    w.timer.stop()

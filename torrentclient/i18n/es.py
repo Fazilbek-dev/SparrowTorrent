@@ -406,6 +406,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Pausar todo",
     "tray.resume_all": "Reanudar todo",
     "tray.finished": "Descargado: {name}",
+    "tray.watch_added": "Añadido desde la carpeta: {names}",
     "privacy.vpn": "A través de VPN",
     "privacy.vpn_down": "VPN desconectada: torrents en pausa",
     "privacy.proxy": "A través del proxy",

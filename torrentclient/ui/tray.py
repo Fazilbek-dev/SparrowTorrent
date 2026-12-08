@@ -94,6 +94,15 @@ class Tray(QObject):
             self._click_target = ("files", tid)
             self.icon.showMessage(APP_NAME, t("tray.programs", name=name))
 
+    def notify_watch(self, names: list[str]) -> None:
+        """Добавлено из папки-наблюдателя (одно уведомление на пачку)."""
+        if self.available and names:
+            self._click_target = None
+            shown = ", ".join(names[:3])
+            if len(names) > 3:
+                shown = t("programs.more", names=shown, count=len(names) - 3)
+            self.icon.showMessage(APP_NAME, t("tray.watch_added", names=shown))
+
     def notify_vpn(self, up: bool) -> None:
         """VPN пропал (торренты на паузе) или вернулся."""
         if self.available:

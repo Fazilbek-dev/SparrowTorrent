@@ -36,12 +36,15 @@ from torrentclient import (
     APP_NAME,
     AUTHOR,
     __version__,
+    categories,
     i18n,
     netif,
     power,
     proxy_check,
     quiet,
+    safety,
     secret,
+    watch_folder,
 )
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
@@ -89,6 +92,7 @@ REFRESH_MS = 1000
 FREE_SPACE_MS = 10_000
 VPN_CHECK_MS = 2000  # опрос подключения в режиме «Через VPN»
 QUIET_CHECK_MS = 60_000  # тихий режим по расписанию проверяется раз в минуту
+WATCH_MS = 5000  # папка-наблюдатель
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
@@ -285,6 +289,10 @@ class MainWindow(QMainWindow):
         self.quiet_timer.setInterval(QUIET_CHECK_MS)
         self.quiet_timer.timeout.connect(self._check_quiet)
         self.quiet_timer.start()
+        self.watch_timer = QTimer(self)
+        self.watch_timer.setInterval(WATCH_MS)
+        self.watch_timer.timeout.connect(self._check_watch)
+        self.watch_timer.start()
         self.status_panel.quiet_clicked.connect(self._toggle_quiet)
         self._check_quiet()
         self._check_vpn()
@@ -632,6 +640,63 @@ class MainWindow(QMainWindow):
         self._update_stack()
         self._tick_details()
         self._refresh_status()
+
+    # --- папка-наблюдатель (0.6.1) ---
+
+    def _check_watch(self) -> None:
+        """Новые .torrent из папки-наблюдателя — без окна, с подсказанной категорией и снятыми
+        программами; файл → .added (или .bad). Занятый файл — в следующий раз."""
+        folder = self._settings.watch_dir
+        if not folder:
+            return
+        added: list[str] = []
+        for path in watch_folder.new_torrents(folder):
+            try:
+                meta = read_torrent(path)
+            except (RuntimeError, OSError):
+                self._mark_watched(path, ".bad")
+                continue
+            try:
+                tid = self._add_quietly(path, meta)
+            except AlreadyAddedError:
+                tid = None
+            except (RuntimeError, OSError) as e:
+                log.warning("Не удалось добавить %s из папки-наблюдателя: %s", path, e)
+                self._mark_watched(path, ".bad")
+                continue
+            if self._mark_watched(path, ".added") and tid is not None:
+                added.append(meta.name)
+        if added:
+            self.tray.notify_watch(added)
+
+    def _mark_watched(self, path: str, suffix: str) -> bool:
+        try:
+            watch_folder.mark(path, suffix)
+        except OSError as e:
+            log.info("Файл %s пока занят (%s), попробую позже", path, e)
+            return False
+        return True
+
+    def _add_quietly(self, path: str, meta) -> str:
+        """Добавление .torrent без окна: как с настройками окна добавления по умолчанию."""
+        s = self._settings
+        paths = [p for p, _ in meta.files]
+        programs, _disguised = safety.classify(paths)
+        skipped = set(programs)
+        prios = [0 if i in skipped else 4 for i in range(len(paths))]
+        cid = categories.suggest(meta.files, categories.of(s))
+        cat = categories.by_id(categories.of(s), cid)
+        dest = cat.path if cat is not None else s.download_dir
+        incomplete = bool(s.incomplete_dir)
+        only_programs = bool(paths) and not any(prios)
+        tid = self._engine.add_torrent_file(
+            path, s.incomplete_dir if incomplete else dest, not only_programs, prios,
+            s.create_subfolder, skipped_programs=programs, category=cid,
+            target_dir=dest if incomplete else None, incomplete=incomplete,
+            programs_paused=only_programs)
+        if only_programs:
+            self.tray.notify_programs(tid, meta.name)
+        return tid
 
     def _check_quiet(self) -> None:
         """Тихий режим по расписанию и последнему щелчку: движку и черепахе внизу окна."""

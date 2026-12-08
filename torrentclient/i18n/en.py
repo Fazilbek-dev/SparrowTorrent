@@ -397,6 +397,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Pause all",
     "tray.resume_all": "Resume all",
     "tray.finished": "Downloaded: {name}",
+    "tray.watch_added": "Added from the folder: {names}",
     "privacy.vpn": "Through VPN",
     "privacy.vpn_down": "VPN is off — torrents are paused",
     "privacy.proxy": "Through proxy",

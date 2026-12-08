@@ -400,6 +400,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Призупинити все",
     "tray.resume_all": "Продовжити все",
     "tray.finished": "Завантажено: {name}",
+    "tray.watch_added": "Додано з папки: {names}",
     "privacy.vpn": "Через VPN",
     "privacy.vpn_down": "VPN вимкнено — торенти на паузі",
     "privacy.proxy": "Через проксі",

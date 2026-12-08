@@ -404,6 +404,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "すべて一時停止",
     "tray.resume_all": "すべて再開",
     "tray.finished": "ダウンロード完了：{name}",
+    "tray.watch_added": "フォルダーから追加しました：{names}",
     "privacy.vpn": "VPN 経由",
     "privacy.vpn_down": "VPN が切断されました — トレントは一時停止中",
     "privacy.proxy": "プロキシ経由",

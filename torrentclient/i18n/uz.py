@@ -409,6 +409,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Hammasini pauza qilish",
     "tray.resume_all": "Hammasini davom ettirish",
     "tray.finished": "Yuklab olindi: {name}",
+    "tray.watch_added": "Jilddan qo‘shildi: {names}",
     "privacy.vpn": "VPN orqali",
     "privacy.vpn_down": "VPN uzildi — torrentlar pauzada",
     "privacy.proxy": "Proksi orqali",

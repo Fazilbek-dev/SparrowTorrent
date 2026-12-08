@@ -403,6 +403,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Tümünü duraklat",
     "tray.resume_all": "Tümünü sürdür",
     "tray.finished": "İndirildi: {name}",
+    "tray.watch_added": "Klasörden eklendi: {names}",
     "privacy.vpn": "VPN üzerinden",
     "privacy.vpn_down": "VPN kapalı — torrentler duraklatıldı",
     "privacy.proxy": "Proxy üzerinden",

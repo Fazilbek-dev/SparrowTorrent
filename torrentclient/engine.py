@@ -835,7 +835,7 @@ class Engine:
                          priority: Priority = "normal",
                          skipped_programs: list[int] | None = None,
                          category: str | None = None, target_dir: str | None = None,
-                         incomplete: bool = False) -> str:
+                         incomplete: bool = False, programs_paused: bool = False) -> str:
         """`skipped_programs` — номера файлов, снятых окном добавления по правилу «программа»
         (запоминаются для полосы «Скачать и их» на вкладке «Файлы»)."""
         data = Path(path).read_bytes()
@@ -848,6 +848,8 @@ class Engine:
             atp.renamed_files = renames
         meta = {"skipped_programs": list(skipped_programs)} if skipped_programs else {}
         meta |= _order_meta(category, target_dir, incomplete)
+        if programs_paused:
+            meta["programs_paused"] = True  # торрент из одних программ: «Скачать и их» продолжит
         tid = self._add(atp, atp.ti.info_hashes(), save_path, start, priority, meta or None)
         self._storage.save_torrent_file(tid, data)
         return tid

@@ -396,6 +396,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "全部暂停",
     "tray.resume_all": "全部继续",
     "tray.finished": "已下载：{name}",
+    "tray.watch_added": "已从文件夹添加：{names}",
     "privacy.vpn": "通过 VPN",
     "privacy.vpn_down": "VPN 已断开 — 种子已暂停",
     "privacy.proxy": "通过代理",
