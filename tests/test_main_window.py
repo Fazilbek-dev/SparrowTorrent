@@ -1521,3 +1521,47 @@ def test_proxy_checked_after_save_and_warns(qtbot, engine, tmp_path, monkeypatch
     qtbot.wait(100)
     assert calls == ["127.0.0.1"]
     w.timer.stop()
+
+
+def test_stale_proxy_answer_is_ignored(qtbot, engine, tmp_path, monkeypatch):
+    import threading
+
+    from torrentclient.proxy_check import ProxyCheck
+    gate = threading.Event()
+
+    def check(host, port, user, password, **kw):
+        if host == "slow.example":
+            gate.wait(5)
+            return ProxyCheck("unreachable", "timeout")
+        return ProxyCheck("ok")
+
+    w = MainWindow(engine, Storage(tmp_path / "data"), Settings(download_dir=str(tmp_path)),
+                   check_proxy=check)
+    qtbot.addWidget(w)
+    warnings = []
+    monkeypatch.setattr(w, "_show_warning", warnings.append)
+    base = Settings(download_dir=str(tmp_path), hide_mode="proxy", proxy_port=1080,
+                    listen_port=w._settings.listen_port)
+    w._apply_settings(replace(base, proxy_host="slow.example"))
+    w._apply_settings(replace(base, proxy_host="good.example"))
+    qtbot.waitUntil(lambda: w.status_panel.privacy_label.text() == "Через прокси", timeout=3000)
+    gate.set()
+    qtbot.wait(300)
+    assert warnings == []
+    assert w.status_panel.privacy_label.text() == "Через прокси"
+    w.timer.stop()
+
+
+def test_no_incoming_is_not_a_warning_while_address_hidden(qtbot, engine, tmp_path, monkeypatch):
+    w = MainWindow(engine, Storage(tmp_path / "data"),
+                   Settings(download_dir=str(tmp_path), hide_mode="proxy", proxy_host="h",
+                            proxy_port=1),
+                   check_proxy=lambda *a, **k: __import__("torrentclient.proxy_check",
+                                                          fromlist=["x"]).ProxyCheck("ok"))
+    qtbot.addWidget(w)
+    monkeypatch.setattr(engine, "dht_nodes", lambda: 5)  # связь есть
+    monkeypatch.setattr(engine, "has_incoming", lambda: False)
+    w.connection._start -= 10_000  # давно запущена, входящих нет
+    w._refresh_status()
+    assert w.conn_light.kind() != "no_incoming"
+    w.timer.stop()

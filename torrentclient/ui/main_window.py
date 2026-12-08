@@ -576,13 +576,14 @@ class MainWindow(QMainWindow):
         s = self._settings
         password = secret.unprotect(s.proxy_password) or ""
         check = self._check_proxy
+        checked = _proxy(s)
         run_in_background(lambda: check(s.proxy_host, s.proxy_port, s.proxy_user, password),
-                          self, lambda result: self._on_proxy_checked(result, warn),
+                          self, lambda result: self._on_proxy_checked(result, warn, checked),
                           name="proxy-check")
 
-    def _on_proxy_checked(self, result: ProxyCheck, warn: bool) -> None:
-        if self._settings.hide_mode != "proxy":
-            return  # режим успели сменить
+    def _on_proxy_checked(self, result: ProxyCheck, warn: bool, checked: tuple) -> None:
+        if _proxy(self._settings) != checked:
+            return  # прокси (или режим) успели сменить: ответ о прежнем
         self._proxy_down = result.kind not in ("ok", "no_udp")
         self._check_vpn()
         if warn and result.kind != "ok":
@@ -637,7 +638,10 @@ class MainWindow(QMainWindow):
         self.status_panel.set_speeds(down, up, s.download_limit_kib, s.upload_limit_kib)
         connected = (self._engine.dht_nodes() > 0
                      or any(v.seeds + v.peers > 0 for v in self.model.views()))
-        kind = self.connection.update(connected, self._engine.has_incoming())
+        # Пока адрес скрыт, входящих подключений и не ждём (проброс порта выключен): совет
+        # «включите UPnP» был бы неверным.
+        incoming = self._engine.has_incoming() or self._settings.hide_mode != "off"
+        kind = self.connection.update(connected, incoming)
         self.status_panel.set_connection(kind, self._engine.listen_port())
 
     def _refresh_free_space(self) -> None:

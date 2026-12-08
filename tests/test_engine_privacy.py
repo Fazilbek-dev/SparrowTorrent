@@ -152,3 +152,53 @@ def test_bad_password_blob_means_empty_password(make_engine, caplog):
         make_engine("data", s)
     text = " ".join(r.getMessage() for r in caplog.records)
     assert "bm90IGEgYmxvYg==" not in text and text
+
+
+# --- итоговая проверка 0.5.1 ---
+
+def test_session_state_never_stores_proxy_password(make_engine, tmp_path):
+    s = Settings(hide_mode="proxy", proxy_host="127.0.0.1", proxy_port=1, proxy_user="u",
+                 proxy_password=secret.protect("SuperSecret123"))
+    e = make_engine("data", s)
+    e.shutdown()
+    data = (tmp_path / "data" / "session.dat").read_bytes()
+    assert b"SuperSecret123" not in data
+
+
+def test_person_pause_clears_vpn_flag(make_engine, tmp_path):
+    e = _vpn_engine(make_engine)
+    a, b = _add(e, tmp_path, 1), _add(e, tmp_path, 2)
+    e.set_vpn_addresses(None)
+    e.pause([a])  # человек: «Приостановить» (или «Приостановить все» в трее)
+    e.set_vpn_addresses(["127.0.0.1"])
+    wait_until(lambda: _states(e)[b] not in ("paused", "checking")
+               and _states(e)[a] == "paused", e)
+    assert e.vpn_paused() == []
+
+
+def test_flags_left_outside_vpn_mode_resume_at_start(make_engine, tmp_path):
+    e = _vpn_engine(make_engine)
+    a = _add(e, tmp_path, 1)
+    e.set_vpn_addresses(None)
+    e.save_dirty()
+    wait_until(lambda: not e._saving, e)
+    e.shutdown()
+    # Программа закрылась после записи «Не скрывать», но до apply_settings (или файл правили).
+    again = make_engine("data", Settings())
+    wait_until(lambda: _states(again)[a] != "paused", again)
+    assert again.vpn_paused() == []
+
+
+def test_vpn_binding_reaches_libtorrent(tmp_path):
+    from torrentclient.engine import Engine
+    e = Engine(Storage(tmp_path / "data"), Settings(hide_mode="vpn", vpn_adapter="{g}"),
+               {"enable_dht": False, "enable_upnp": False, "enable_natpmp": False,
+                "enable_lsd": False})
+    try:
+        assert e._ses.get_settings()["outgoing_interfaces"] == "127.0.0.1"
+        e.set_vpn_addresses(["127.0.0.1"])
+        e.set_vpn_addresses(None)
+        assert e._ses.get_settings()["outgoing_interfaces"] == "127.0.0.1"
+        assert e._ses.get_settings()["listen_interfaces"].startswith("127.0.0.1:")
+    finally:
+        e.shutdown()

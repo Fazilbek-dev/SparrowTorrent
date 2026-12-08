@@ -551,6 +551,10 @@ class Engine:
         # События, возникшие при восстановлении (до первого poll()).
         self._pending_events: list[Event] = []
         self._restore()
+        # Пауза из-за VPN осталась, а режим уже не VPN (программа закрылась между сохранением
+        # настроек и их применением, файл правили): продолжить, иначе пауза навсегда.
+        if settings.hide_mode != "vpn" and self.vpn_paused():
+            self.resume(self.vpn_paused())
 
     def _session_params(self, s: Settings):
         """Сохранённое состояние сессии (узлы DHT и т. п.), поверх — текущие настройки."""
@@ -680,11 +684,11 @@ class Engine:
             return
         running = [tid for tid, h in self._handles.items()
                    if int(h.flags()) & _AUTO_MANAGED]
-        for tid in running:
-            self._meta.setdefault(tid, {})["vpn_paused"] = True
         if running:
-            self._save_meta()
             self.pause(running)
+            for tid in running:
+                self._meta.setdefault(tid, {})["vpn_paused"] = True
+            self._save_meta()
 
     # --- добавление ---
 
@@ -1174,6 +1178,9 @@ class Engine:
         return [h for h in map(self._handles.get, tids) if h is not None]
 
     def pause(self, tids: list[str]) -> None:
+        # Поставил на паузу человек: пауза из-за VPN больше не числится, и возвращение VPN этот
+        # торрент не продолжит (set_vpn_addresses ставит признак уже после своей паузы).
+        self._clear_vpn_paused(tids)
         # Без снятия auto_managed очередь сессии сама возобновила бы торрент.
         for h in self._each(tids):
             h.unset_flags(lt.torrent_flags.auto_managed)
@@ -1181,8 +1188,7 @@ class Engine:
         for tid in tids:
             self._set_waiting(tid, "")
 
-    def resume(self, tids: list[str]) -> None:
-        # Продолжил человек или вернулся VPN: пауза из-за VPN больше не числится.
+    def _clear_vpn_paused(self, tids: list[str]) -> None:
         cleared = False
         for tid in tids:
             m = self._meta.get(tid)
@@ -1192,6 +1198,10 @@ class Engine:
                     del self._meta[tid]
         if cleared:
             self._save_meta()
+
+    def resume(self, tids: list[str]) -> None:
+        # Продолжил человек или вернулся VPN: пауза из-за VPN больше не числится.
+        self._clear_vpn_paused(tids)
         for tid in tids:
             self._errored.discard(tid)
         for h in self._each(tids):
@@ -1374,7 +1384,10 @@ class Engine:
                 if isinstance(a, (lt.save_resume_data_alert, lt.save_resume_data_failed_alert)):
                     self._resume_alert(a)
         try:
-            self._storage.save_session(lt.write_session_params_buf(self._ses.session_state()))
+            # Только состояние DHT: настройки (в том числе пароль прокси) в файл не пишутся —
+            # при запуске их всё равно задают текущие Settings.
+            state = self._ses.session_state(lt.save_state_flags_t.save_dht_state)
+            self._storage.save_session(lt.write_session_params_buf(state))
         except OSError:
             log.exception("Не удалось записать состояние сессии")
         self._handles.clear()
