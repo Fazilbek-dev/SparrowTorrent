@@ -268,7 +268,7 @@ def test_readd_replaces_leftover_meta_entry(make_engine, tmp_path, payload):
     e._meta[MAGNET_HASH] = {"priority": "low", "subfolder": True, "subfolder_applied": True}
     e.add_magnet(uri, str(tmp_path / "dl"), subfolder=False)
     assert Storage(tmp_path / "data").load_meta()[MAGNET_HASH] == {
-        "subfolder": False, "subfolder_applied": False}
+        "subfolder": False, "subfolder_applied": False, "skip_programs": True}
     assert _view(e, MAGNET_HASH).priority == "normal"
 
 

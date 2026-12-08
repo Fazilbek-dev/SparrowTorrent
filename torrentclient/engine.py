@@ -28,6 +28,11 @@
   изменении; для magnet-ссылки там лежит выбор `subfolder` и признак `subfolder_applied`,
   для торрента с заданным приоритетом — `priority` (нет записи — «обычный»; при добавлении
   обычный не записывается, чтобы данные 0.2.1 не менялись без надобности).
+- Программы в торрентах (с 0.5.0, см. `safety`): номера файлов, снятых правилом и ещё снятых, —
+  `skipped_programs` в `meta.json`. У `.torrent` их снимает окно добавления, у magnet-ссылки —
+  движок, когда приходят сведения (`skip_programs` при добавлении, `skip_programs_applied`
+  после: правило применяется один раз, а magnet-ссылки до 0.5.0 не трогаются). Торрент из
+  одних программ правило ставит на паузу (`programs_paused`).
 - Приоритет торрента — это порядок очереди сессии: `queue_position_set` в 2.1.3 нет, поэтому
   торренты по очереди отправляются в конец (`queue_position_bottom`) в нужном порядке. Скорость
   приоритет не меняет. Раздаваемые торренты в очереди загрузок не стоят (`queue_position` −1).
@@ -45,7 +50,7 @@ from typing import Literal
 
 import libtorrent as lt
 
-from torrentclient import i18n, winshell
+from torrentclient import i18n, safety, winshell
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 
@@ -53,6 +58,11 @@ log = logging.getLogger(__name__)
 
 DHT_BOOTSTRAP_NODES = "dht.libtorrent.org:25401,dht.transmissionbt.com:6881"
 PORT_RANGE = (49152, 65000)
+# Magnet-ссылка добавляется с приоритетом «пропустить» у первых стольких файлов: libtorrent
+# начинает качать сразу, как придут сведения, — раньше, чем `poll()` увидит их и снимет
+# программы. Лишние значения libtorrent отбрасывает, файлы сверх этого числа получают
+# «обычный» (у таких огромных торрентов программа могла бы начать качаться до правила).
+MAGNET_HOLD_FILES = 10000
 
 _PAUSED = int(lt.torrent_flags.paused)
 _AUTO_MANAGED = int(lt.torrent_flags.auto_managed)
@@ -186,7 +196,16 @@ class TorrentRemoved:
     tid: str
 
 
-Event = TorrentFinished | TorrentErrored | MetadataReceived | TorrentRemoved
+@dataclass(frozen=True)
+class ProgramsSkipped:
+    """Правило сняло программы у magnet-ссылки, когда пришли сведения."""
+    tid: str
+    name: str
+    count: int  # сколько программ снято
+    disguised: int  # из них маскирующихся
+
+
+Event = TorrentFinished | TorrentErrored | MetadataReceived | TorrentRemoved | ProgramsSkipped
 
 
 def _settings_pack(s: Settings) -> dict:
@@ -496,6 +515,8 @@ class Engine:
         # Обгоны в очереди из _reorder: {tid: (tid первого обогнавшего, до какого момента
         # (monotonic) уход качающегося торрента в очередь объясняется этим обгоном)}.
         self._overtaken: dict[str, tuple[str, float]] = {}
+        # События, возникшие при восстановлении (до первого poll()).
+        self._pending_events: list[Event] = []
         self._restore()
 
     def _session_params(self, s: Settings):
@@ -557,6 +578,12 @@ class Engine:
             # Сведения есть, а выбор не применён (закрылась сразу после их прихода): применяется
             # сейчас. Правило считается от исходных путей торрента, повтор ничего не портит.
             self._apply_subfolder(tid)
+            # То же для правила «программа»: без сведений в данных возобновления файлы снова
+            # стоят на «пропустить» (MAGNET_HOLD_FILES), и правило должно сработать ещё раз.
+            if (m is not None and m.get("skip_programs") and m.get("skip_programs_applied")
+                    and self._handles[tid].torrent_file() is None):
+                self._meta_update(tid, skip_programs_applied=False)
+            self._pending_events += self._apply_skip_programs(tid)
         # Записи торрентов, которых больше нет (данные повреждены, файл удалён), ни к чему: при
         # повторном добавлении они применились бы к новой копии. Нечитаемый сейчас `.resume`
         # прочитается при следующем запуске — его запись остаётся.
@@ -584,7 +611,10 @@ class Engine:
 
     def add_torrent_file(self, path: str, save_path: str, start: bool = True,
                          file_priorities: list[int] | None = None, subfolder: bool = True,
-                         priority: Priority = "normal") -> str:
+                         priority: Priority = "normal",
+                         skipped_programs: list[int] | None = None) -> str:
+        """`skipped_programs` — номера файлов, снятых окном добавления по правилу «программа»
+        (запоминаются для полосы «Скачать и их» на вкладке «Файлы»)."""
         data = Path(path).read_bytes()
         atp = lt.load_torrent_buffer(data)
         layout = atp.ti.layout()
@@ -593,7 +623,8 @@ class Engine:
         renames = _subfolder_renames(layout, subfolder)
         if renames:
             atp.renamed_files = renames
-        tid = self._add(atp, atp.ti.info_hashes(), save_path, start, priority)
+        meta = {"skipped_programs": list(skipped_programs)} if skipped_programs else None
+        tid = self._add(atp, atp.ti.info_hashes(), save_path, start, priority, meta)
         self._storage.save_torrent_file(tid, data)
         return tid
 
@@ -601,9 +632,12 @@ class Engine:
                    subfolder: bool = True, priority: Priority = "normal") -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
+        # Ничего не качать, пока правило «программа» не посмотрит на файлы (_apply_skip_programs).
+        atp.file_priorities = [0] * MAGNET_HOLD_FILES
         before = _dir_names(save_path)
         tid = self._add(atp, atp.info_hashes, save_path, start, priority,
-                        {"subfolder": subfolder, "subfolder_applied": False})
+                        {"subfolder": subfolder, "subfolder_applied": False,
+                         "skip_programs": True})
         if not subfolder:
             self._names_before[tid] = (save_path, before)
         return tid
@@ -676,7 +710,8 @@ class Engine:
             self.save_dirty()
         self._ses.post_torrent_updates()
         self._ses.post_session_stats()
-        events: list[Event] = []
+        events: list[Event] = self._pending_events
+        self._pending_events = []
         for a in self._ses.pop_alerts():
             if isinstance(a, lt.session_stats_alert):
                 self._dht_nodes = a.values.get("dht.dht_nodes", 0)
@@ -715,17 +750,19 @@ class Engine:
         elif isinstance(a, lt.torrent_finished_alert):
             # «Готово» наступает, когда куски проверены, но ещё могут лежать в буфере записи.
             # Событие выдаётся после flush_cache, чтобы файлы на диске уже были целыми.
-            if tid in self._downloading:
+            # Торрент из одних программ, поставленный правилом на паузу, ничего не скачал.
+            if tid in self._downloading and not self._meta.get(tid, {}).get("programs_paused"):
                 self._downloading.discard(tid)
                 self._flushing.add(tid)
                 a.handle.flush_cache()
         elif isinstance(a, lt.cache_flushed_alert):
             if tid in self._flushing:
                 self._flushing.discard(tid)
+                self._mark_downloaded(tid)
                 return [TorrentFinished(tid, a.torrent_name)]
         elif isinstance(a, lt.metadata_received_alert):
             self._apply_subfolder(tid)
-            return [MetadataReceived(tid)]
+            return [MetadataReceived(tid), *self._apply_skip_programs(tid)]
         elif isinstance(a, (lt.file_renamed_alert, lt.file_rename_failed_alert)):
             self._renamed(tid, a.index)
         elif isinstance(a, lt.torrent_error_alert):
@@ -793,6 +830,85 @@ class Engine:
         for i, new_path in renames.items():
             h.rename_file(i, new_path)
         self._meta_update(tid, subfolder_applied=True)
+
+    # --- программы в торрентах ---
+
+    def _apply_skip_programs(self, tid: str) -> list[Event]:
+        """Снимает программы у magnet-ссылки, добавленной с 0.5.0, когда пришли сведения, —
+        один раз (`skip_programs_applied`). Сняты все файлы — торрент на паузу."""
+        m = self._meta.get(tid)
+        if m is None or not m.get("skip_programs") or m.get("skip_programs_applied"):
+            return []
+        h = self._handles[tid]
+        ti = h.torrent_file()
+        if ti is None:
+            return []
+        programs, disguised = safety.classify([p for _, p in _real_paths(h, ti.layout())])
+        values: dict = {"skip_programs_applied": True}
+        events: list[Event] = []
+        # До этого все файлы стояли на «пропустить» (MAGNET_HOLD_FILES): теперь — все, кроме программ.
+        skipped = set(programs)
+        prios = [0 if i in skipped else 4 for i in range(len(self.files(tid)))]
+        self.set_file_priorities(tid, prios)
+        if programs:
+            values["skipped_programs"] = programs
+            if not any(prios):
+                self.pause([tid])
+                self._downloading.discard(tid)
+                values["programs_paused"] = True
+            events.append(ProgramsSkipped(tid, h.status().name, len(programs), len(disguised)))
+        self._meta_update(tid, **values)
+        return events
+
+    def skipped_programs(self, tid: str) -> list[int]:
+        """Номера файлов, снятых правилом «программа» и всё ещё снятых."""
+        listed = self._meta.get(tid, {}).get("skipped_programs") or []
+        prios = [f.priority for f in self.files(tid)]
+        return [i for i in listed if i < len(prios) and prios[i] == 0]
+
+    def disguised_files(self, tid: str) -> list[int]:
+        """Номера маскирующихся программ среди файлов торрента (без сведений — пусто)."""
+        return safety.classify([f.path for f in self.files(tid)])[1]
+
+    def download_programs(self, tid: str) -> None:
+        """«Скачать и их»: программы, снятые правилом, кроме маскирующихся, — «обычный».
+        Торрент, поставленный правилом на паузу, продолжает загрузку."""
+        files = self.files(tid)
+        if not files:
+            return
+        locked = set(self.disguised_files(tid))
+        prios = [f.priority for f in files]
+        for i in self.skipped_programs(tid):
+            if i not in locked:
+                prios[i] = 4
+        self.set_file_priorities(tid, prios)
+        m = self._meta.get(tid, {})
+        if m.pop("programs_paused", None) is not None:
+            self._save_meta()
+            if any(prios):
+                # Состояние «загрузка» было ещё до паузы, и state_changed больше не придёт.
+                self._downloading.add(tid)
+                self.resume([tid])
+
+    def _forget_ticked_programs(self, tid: str, priorities: list[int]) -> None:
+        """Программы, на которые поставили галочку, правилу больше не принадлежат."""
+        m = self._meta.get(tid)
+        listed = m.get("skipped_programs") if m is not None else None
+        if not listed:
+            return
+        left = [i for i in listed if i < len(priorities) and priorities[i] == 0]
+        if left != listed:
+            if left:
+                m["skipped_programs"] = left
+            else:
+                del m["skipped_programs"]
+            self._save_meta()
+
+    def _mark_downloaded(self, tid: str) -> None:
+        """Пометка «из интернета» каждому докачанному выбранному файлу."""
+        for f, path in zip(self.files(tid), self.file_paths(tid)):
+            if f.priority > 0 and f.progress >= 1.0:
+                safety.mark_from_internet(path)
 
     def _renamed(self, tid: str, index: int) -> None:
         """Ответ на rename_file (успешный или нет). После последнего — убирает прежнюю
@@ -1102,6 +1218,7 @@ class Engine:
         prio = _file_priorities(ti.layout(), priorities)
         h.prioritize_files(prio)
         self._pending_prio[tid] = prio
+        self._forget_ticked_programs(tid, priorities)
 
     def trackers(self, tid: str) -> list[TrackerView]:
         h = self._handles.get(tid)

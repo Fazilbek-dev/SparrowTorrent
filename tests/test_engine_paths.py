@@ -127,8 +127,8 @@ def _magnet_without_metadata(make_engine, tmp_path, payload, dl):
 def test_magnet_subfolder_applied_after_restart(make_engine, tmp_path, payload):
     dl = tmp_path / "dl"
     tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
-    assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
-                                                           "subfolder_applied": False}
+    assert Storage(tmp_path / "leech").load_meta()[tid] == {
+        "subfolder": False, "subfolder_applied": False, "skip_programs": True}
     old = dl / "Сериал S01"
     seed = make_engine("seed")
     seed.add_torrent_file(payload.torrent, str(payload.parent))
@@ -147,16 +147,18 @@ def test_magnet_subfolder_applied_after_restart(make_engine, tmp_path, payload):
     assert [f.path for f in leech.files(tid)] == ["серия 1.bin", "серия 2.bin"]
     # После переименования всех файлов пустая прежняя корневая папка убрана.
     wait_until(lambda: not old.exists(), leech)
-    assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
-                                                           "subfolder_applied": True}
+    assert Storage(tmp_path / "leech").load_meta()[tid] == {
+        "subfolder": False, "subfolder_applied": True,
+        "skip_programs": True, "skip_programs_applied": True}
 
     # Перезапуск со сведениями: правило уже применено и больше не применяется.
     leech.shutdown()
     again = make_engine("leech")
     assert again._renaming == {}  # rename_file не вызывался
     assert [f.path for f in again.files(tid)] == ["серия 1.bin", "серия 2.bin"]
-    assert Storage(tmp_path / "leech").load_meta()[tid] == {"subfolder": False,
-                                                           "subfolder_applied": True}
+    assert Storage(tmp_path / "leech").load_meta()[tid] == {
+        "subfolder": False, "subfolder_applied": True,
+        "skip_programs": True, "skip_programs_applied": True}
     again.remove([tid])
     assert tid not in Storage(tmp_path / "leech").load_meta()
 
@@ -201,11 +203,14 @@ def test_subfolder_reapplied_when_metadata_was_not_saved(make_engine, tmp_path, 
     # закрылась сразу после их прихода): при новом приходе сведений правило применяется снова.
     dl = tmp_path / "dl"
     tid = _magnet_without_metadata(make_engine, tmp_path, payload, dl)
-    Storage(tmp_path / "leech").save_meta({tid: {"subfolder": False, "subfolder_applied": True}})
+    Storage(tmp_path / "leech").save_meta({tid: {"subfolder": False, "subfolder_applied": True,
+                                                 "skip_programs": True,
+                                                 "skip_programs_applied": True}})
     seed = make_engine("seed")
     seed.add_torrent_file(payload.torrent, str(payload.parent))
     leech = make_engine("leech")
     assert Storage(tmp_path / "leech").load_meta()[tid]["subfolder_applied"] is False
+    assert Storage(tmp_path / "leech").load_meta()[tid]["skip_programs_applied"] is False
     _download(seed, leech, tid)
     assert (dl / "серия 1.bin").read_bytes() == payload.file1_bytes
     assert [f.path for f in leech.files(tid)] == ["серия 1.bin", "серия 2.bin"]
