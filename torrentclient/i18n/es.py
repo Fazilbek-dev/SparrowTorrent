@@ -155,6 +155,12 @@ TEXTS: dict[str, str] = {
                                    "abre el puerto {port} manualmente."),
     "connection.offline_tip": "No se puede contactar con nadie. Comprueba tu conexión a internet.",
     "limit.tip": "Haz clic para cambiar el límite",
+    "quiet.title": "Modo silencioso",
+    "quiet.schedule": "Según horario: de",
+    "quiet.until": "a",
+    "quiet.hint": "La tortuga de la parte inferior de la ventana activa y desactiva el modo silencioso a mano, hasta el siguiente cambio del horario.",
+    "quiet.tip_on": "Modo silencioso activado: ↓ {down}, ↑ {up}. Haz clic para desactivarlo.",
+    "quiet.tip_off": "Modo silencioso: ↓ {down}, ↑ {up}. Haz clic para activarlo.",
     "limit.none": "Sin límite",
     "limit.current": "(límite {speed})",
     # «412 GB libres en D:»; без буквы диска — «412 GB libres en el disco».

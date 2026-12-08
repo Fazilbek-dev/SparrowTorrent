@@ -646,3 +646,31 @@ def test_late_check_result_after_close_is_ignored(qtbot):
     qtbot.wait(50)
     gate.set()
     qtbot.wait(200)  # ответ приходит к удалённому окну — без исключения
+
+
+# --- тихий режим (0.5.2) ---
+
+def test_quiet_section_roundtrip(qtbot):
+    s = Settings(quiet_down_kib=2048, quiet_up_kib=0, quiet_schedule=True, quiet_from="23:00",
+                 quiet_to="07:00", quiet_days=0b1000001)
+    d = _dialog(qtbot, s)
+    assert d.value() == s
+    d.quiet_up_check.setChecked(True)
+    d.quiet_up_spin.setValue(0.5)
+    d.quiet_schedule_check.setChecked(False)
+    d.quiet_day_buttons[1].setChecked(True)  # вторник (бит 1)
+    v = d.value()
+    assert v.quiet_up_kib == 512 and v.quiet_schedule is False
+    assert v.quiet_days == 0b1000011
+
+
+def test_quiet_days_start_by_language(qtbot):
+    d = _dialog(qtbot)
+    first = d.quiet_days_row.itemAt(0).widget()
+    assert first is d.quiet_day_buttons[0]  # по-русски неделя с понедельника
+    i18n.set_language("en")
+    try:
+        d2 = _dialog(qtbot)
+        assert d2.quiet_days_row.itemAt(0).widget() is d2.quiet_day_buttons[6]  # с воскресенья
+    finally:
+        i18n.set_language("ru")

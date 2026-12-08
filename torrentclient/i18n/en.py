@@ -154,6 +154,12 @@ TEXTS: dict[str, str] = {
                                    "forward port {port} manually."),
     "connection.offline_tip": "Can't reach anyone. Check your internet connection.",
     "limit.tip": "Click to change the limit",
+    "quiet.title": "Quiet mode",
+    "quiet.schedule": "On a schedule: from",
+    "quiet.until": "to",
+    "quiet.hint": "The turtle at the bottom of the window turns quiet mode on and off by hand — until the next change in the schedule.",
+    "quiet.tip_on": "Quiet mode is on: ↓ {down}, ↑ {up}. Click to turn it off.",
+    "quiet.tip_off": "Quiet mode: ↓ {down}, ↑ {up}. Click to turn it on.",
     "limit.none": "No limit",
     "limit.current": "(limit {speed})",
     # «412 GB free on D:»; без буквы диска — «412 GB free on the disk».

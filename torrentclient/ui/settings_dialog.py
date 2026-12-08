@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import replace
 
-from PySide6.QtCore import QLocale, QRectF, QSize, Qt
+from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTime
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QStackedWidget,
+    QTimeEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -450,6 +451,8 @@ class SettingsDialog(QDialog):
         self._down_shown = self.down_spin.value()
         self._up_shown = self.up_spin.value()
         col.addSpacing(22)
+        self._build_quiet(col)
+        col.addSpacing(22)
 
         col.addWidget(_label(t("settings.queue"), "small"))
         col.addSpacing(8)
@@ -476,6 +479,83 @@ class SettingsDialog(QDialog):
         col.addWidget(queue_hint)
         col.addStretch(1)
         return page
+
+    def _build_quiet(self, col: QVBoxLayout) -> None:
+        """«Тихий режим»: свои ограничения и расписание (дни — с первого дня недели языка)."""
+        s = self._s
+        col.addWidget(_label(t("quiet.title"), "small"))
+        col.addSpacing(8)
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(8)
+        self.quiet_down_check, self.quiet_down_spin, self.quiet_down_hint = self._limit_row(
+            grid, 0, t("settings.limit_down"), s.quiet_down_kib)
+        self.quiet_up_check, self.quiet_up_spin, self.quiet_up_hint = self._limit_row(
+            grid, 1, t("settings.limit_up"), s.quiet_up_kib)
+        grid.setColumnStretch(3, 1)
+        col.addLayout(grid)
+        self._quiet_down_shown = self.quiet_down_spin.value()
+        self._quiet_up_shown = self.quiet_up_spin.value()
+        col.addSpacing(10)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.quiet_schedule_check = QCheckBox(t("quiet.schedule"))
+        self.quiet_schedule_check.setChecked(s.quiet_schedule)
+        self.quiet_from_edit = QTimeEdit(QTime.fromString(s.quiet_from, "HH:mm"))
+        self.quiet_to_edit = QTimeEdit(QTime.fromString(s.quiet_to, "HH:mm"))
+        for edit in (self.quiet_from_edit, self.quiet_to_edit):
+            edit.setDisplayFormat("HH:mm")
+        row.addWidget(self.quiet_schedule_check)
+        row.addWidget(self.quiet_from_edit)
+        row.addWidget(_label(t("quiet.until")))
+        row.addWidget(self.quiet_to_edit)
+        row.addStretch(1)
+        col.addLayout(row)
+        col.addSpacing(6)
+        locale = QLocale(i18n.current())
+        first = locale.firstDayOfWeek().value - 1  # Qt: понедельник — 1
+        # Кнопки по битам (0 — понедельник), а в ряду — с первого дня недели языка.
+        self.quiet_day_buttons: list[QPushButton] = []
+        for bit in range(7):
+            button = QPushButton(locale.dayName(bit + 1, QLocale.FormatType.ShortFormat))
+            button.setCheckable(True)
+            button.setChecked(bool(s.quiet_days & (1 << bit)))
+            button.setProperty("compact", True)
+            button.setAutoDefault(False)
+            self.quiet_day_buttons.append(button)
+        self.quiet_days_row = QHBoxLayout()
+        self.quiet_days_row.setContentsMargins(CHECK_INDENT, 0, 0, 0)
+        self.quiet_days_row.setSpacing(4)
+        for k in range(7):
+            self.quiet_days_row.addWidget(self.quiet_day_buttons[(first + k) % 7])
+        self.quiet_days_row.addStretch(1)
+        col.addLayout(self.quiet_days_row)
+        col.addSpacing(6)
+        hint = _hint(t("quiet.hint"))
+        hint.setWordWrap(True)
+        col.addWidget(hint)
+        self.quiet_schedule_check.toggled.connect(self._update_quiet)
+        self._update_quiet()
+
+    def _update_quiet(self, *_) -> None:
+        on = self.quiet_schedule_check.isChecked()
+        for w in (self.quiet_from_edit, self.quiet_to_edit, *self.quiet_day_buttons):
+            w.setEnabled(on)
+
+    def _quiet_values(self) -> dict:
+        s = self._s
+        days = sum(1 << bit for bit, b in enumerate(self.quiet_day_buttons) if b.isChecked())
+        return {
+            "quiet_down_kib": self._limit_kib(self.quiet_down_check, self.quiet_down_spin,
+                                              self._quiet_down_shown, s.quiet_down_kib),
+            "quiet_up_kib": self._limit_kib(self.quiet_up_check, self.quiet_up_spin,
+                                            self._quiet_up_shown, s.quiet_up_kib),
+            "quiet_schedule": self.quiet_schedule_check.isChecked(),
+            "quiet_from": self.quiet_from_edit.time().toString("HH:mm"),
+            "quiet_to": self.quiet_to_edit.time().toString("HH:mm"),
+            "quiet_days": days,
+        }
 
     def _limit_row(self, grid: QGridLayout, row: int, text: str,
                    kib: int) -> tuple[QCheckBox, QDoubleSpinBox, QLabel]:
@@ -926,10 +1006,15 @@ class SettingsDialog(QDialog):
     def _update_limits(self) -> None:
         if not hasattr(self, "_down_shown"):
             return
-        rows = ((self.down_check, self.down_spin, self.down_hint, self._down_shown,
+        rows = [(self.down_check, self.down_spin, self.down_hint, self._down_shown,
                  self._s.download_limit_kib),
                 (self.up_check, self.up_spin, self.up_hint, self._up_shown,
-                 self._s.upload_limit_kib))
+                 self._s.upload_limit_kib)]
+        if hasattr(self, "_quiet_up_shown"):
+            rows += [(self.quiet_down_check, self.quiet_down_spin, self.quiet_down_hint,
+                      self._quiet_down_shown, self._s.quiet_down_kib),
+                     (self.quiet_up_check, self.quiet_up_spin, self.quiet_up_hint,
+                      self._quiet_up_shown, self._s.quiet_up_kib)]
         for check, spin, hint, shown, original in rows:
             spin.setEnabled(check.isChecked())
             if check.isChecked():
@@ -1018,6 +1103,7 @@ class SettingsDialog(QDialog):
             large_text=look.large_text,
             language=self.language_combo.currentData(),
             **self._hide_values(),
+            **self._quiet_values(),
         )
 
     def _hide_values(self) -> dict:

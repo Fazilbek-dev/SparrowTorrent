@@ -159,6 +159,12 @@ TEXTS: dict[str, str] = {
                                    "UPnP am Router oder leiten Sie Port {port} manuell weiter."),
     "connection.offline_tip": "Niemand erreichbar. Prüfen Sie Ihre Internetverbindung.",
     "limit.tip": "Klicken, um das Limit zu ändern",
+    "quiet.title": "Ruhemodus",
+    "quiet.schedule": "Nach Zeitplan: von",
+    "quiet.until": "bis",
+    "quiet.hint": "Die Schildkröte unten im Fenster schaltet den Ruhemodus von Hand ein und aus – bis zur nächsten Änderung im Zeitplan.",
+    "quiet.tip_on": "Ruhemodus ist an: ↓ {down}, ↑ {up}. Klicken, um ihn auszuschalten.",
+    "quiet.tip_off": "Ruhemodus: ↓ {down}, ↑ {up}. Klicken, um ihn einzuschalten.",
     "limit.none": "Kein Limit",
     "limit.current": "(Limit {speed})",
     # «412 GB frei auf D:»; без буквы диска — «412 GB frei auf dem Datenträger».

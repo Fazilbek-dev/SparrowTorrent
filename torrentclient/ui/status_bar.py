@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QSizePoli
 
 from torrentclient import disk
 from torrentclient.i18n import t
+from torrentclient.ui import icons
 from torrentclient.ui.formatting import format_bits, format_rate, format_speed
 from torrentclient.ui.theme import Palette, theme_manager
 from torrentclient.ui.torrent_list import readable
@@ -232,6 +233,7 @@ class StatusPanel(QWidget):
     вид «down» (скачивание) или «up» (отдача)."""
 
     limit_clicked = Signal(str, QWidget)
+    quiet_clicked = Signal()  # щелчок по черепахе (тихий режим)
     # Ответ фоновой проверки места: путь и свободные байты (None — неизвестно).
     _free_space_ready = Signal(str, object)
 
@@ -265,6 +267,17 @@ class StatusPanel(QWidget):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.clicked.connect(lambda _=False, k=kind, b=button: self.limit_clicked.emit(k, b))
             layout.addWidget(button)
+        # Черепаха: тихий режим (0.5.2). Состояние задаёт окно (`set_quiet`).
+        self.quiet_button = QPushButton()
+        self.quiet_button.setCheckable(True)
+        self.quiet_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.quiet_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.quiet_button.setProperty("iconOnly", True)
+        self.quiet_button.clicked.connect(lambda _=False: self.quiet_clicked.emit())
+        self._quiet = (False, 0, 0)
+        layout.addWidget(self.quiet_button)
+        theme_manager().changed.connect(self._show_quiet_icon)
+        self._show_quiet_icon()
         layout.addStretch(1)
         self.free_label = _ShrinkLabel()
         layout.addWidget(self.free_label)
@@ -277,10 +290,31 @@ class StatusPanel(QWidget):
             button.setToolTip(t("limit.tip"))
         self.conn_light.updateGeometry()  # наименьшая ширина — по подписи «Нет сети»
         self.set_privacy(self._privacy)
+        self.set_quiet(*self._quiet)
 
     def set_speeds(self, down: int, up: int, down_limit_kib: int, up_limit_kib: int) -> None:
         self.down_label.setText(speed_text("↓", down, down_limit_kib))
         self.up_label.setText(speed_text("↑", up, up_limit_kib))
+
+    def _show_quiet_icon(self) -> None:
+        p = theme_manager().palette()
+        size = round(14 * pixel_size(self.font()) / BASE_PX)
+        self.quiet_button.setIcon(icons.icon("turtle", p.accent if self._quiet[0] else p.muted,
+                                             size))
+
+    def set_quiet(self, on: bool, down_kib: int, up_kib: int) -> None:
+        """Черепаха нажата, пока тихий режим включён; в подсказке — тихие ограничения."""
+        self._quiet = (on, down_kib, up_kib)
+
+        def limit(kib: int) -> str:
+            return format_speed(kib * 1024) if kib > 0 else t("limit.none")
+
+        self.quiet_button.blockSignals(True)
+        self.quiet_button.setChecked(on)
+        self.quiet_button.blockSignals(False)
+        self.quiet_button.setToolTip(t("quiet.tip_on" if on else "quiet.tip_off",
+                                       down=limit(down_kib), up=limit(up_kib)))
+        self._show_quiet_icon()
 
     def set_privacy(self, kind: str) -> None:
         """Как идёт трафик: "" (не скрывается — надписи нет), "vpn", "vpn_down", "proxy",

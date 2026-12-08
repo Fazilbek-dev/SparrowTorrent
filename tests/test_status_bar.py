@@ -20,3 +20,17 @@ def test_privacy_label(qtbot):
     assert panel.privacy_label.text() == "Прокси не отвечает"
     panel.set_privacy("")
     assert panel.privacy_label.isHidden()
+
+
+def test_quiet_button(qtbot):
+    panel = StatusPanel()
+    qtbot.addWidget(panel)
+    assert not panel.quiet_button.isChecked()
+    panel.set_quiet(True, 1024, 205)
+    assert panel.quiet_button.isChecked()
+    tip = panel.quiet_button.toolTip()
+    assert "Тихий режим" in tip and "1,0" in tip and "205" in tip
+    with qtbot.waitSignal(panel.quiet_clicked, timeout=1000):
+        panel.quiet_button.click()
+    panel.set_quiet(False, 1024, 205)
+    assert not panel.quiet_button.isChecked()

@@ -157,6 +157,12 @@ TEXTS: dict[str, str] = {
     "connection.offline_tip": ("Não foi possível se conectar a ninguém. Verifique sua conexão "
                                "com a internet."),
     "limit.tip": "Clique para mudar o limite",
+    "quiet.title": "Modo silencioso",
+    "quiet.schedule": "Por agendamento: das",
+    "quiet.until": "às",
+    "quiet.hint": "A tartaruga na parte de baixo da janela liga e desliga o modo silencioso manualmente, até a próxima mudança do agendamento.",
+    "quiet.tip_on": "Modo silencioso ativado: ↓ {down}, ↑ {up}. Clique para desativar.",
+    "quiet.tip_off": "Modo silencioso: ↓ {down}, ↑ {up}. Clique para ativar.",
     "limit.none": "Sem limite",
     "limit.current": "(limite {speed})",
     # «412 GB livres em D:»; без буквы диска — «412 GB livres no disco» (в «{place}» уже

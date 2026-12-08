@@ -159,6 +159,12 @@ TEXTS: dict[str, str] = {
                                    "{port} numaralı bağlantı noktasını elle yönlendirin."),
     "connection.offline_tip": "Kimseye ulaşılamıyor. İnternet bağlantınızı denetleyin.",
     "limit.tip": "Sınırı değiştirmek için tıklayın",
+    "quiet.title": "Sessiz mod",
+    "quiet.schedule": "Zamanlama:",
+    "quiet.until": "–",
+    "quiet.hint": "Pencerenin altındaki kaplumbağa sessiz modu elle açıp kapatır; zamanlamadaki bir sonraki değişikliğe kadar geçerlidir.",
+    "quiet.tip_on": "Sessiz mod açık: ↓ {down}, ↑ {up}. Kapatmak için tıklayın.",
+    "quiet.tip_off": "Sessiz mod: ↓ {down}, ↑ {up}. Açmak için tıklayın.",
     "limit.none": "Sınırsız",
     "limit.current": "(sınır {speed})",
     # «D: sürücüsünde 412 GB boş»; без буквы диска — «Diskte 412 GB boş».

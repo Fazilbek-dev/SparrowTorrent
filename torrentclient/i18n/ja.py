@@ -161,6 +161,12 @@ TEXTS: dict[str, str] = {
                                    "ポート {port} を手動で転送してください。"),
     "connection.offline_tip": "どこにも接続できません。インターネット接続を確認してください。",
     "limit.tip": "クリックして制限を変更",
+    "quiet.title": "静かモード",
+    "quiet.schedule": "スケジュール：",
+    "quiet.until": "〜",
+    "quiet.hint": "ウィンドウ下部のカメを押すと、静かモードを手動でオン・オフできます。次のスケジュール切り替えまで有効です。",
+    "quiet.tip_on": "静かモードはオンです：↓ {down}、↑ {up}。クリックでオフにします。",
+    "quiet.tip_off": "静かモード：↓ {down}、↑ {up}。クリックでオンにします。",
     "limit.none": "制限なし",
     "limit.current": "（制限 {speed}）",
     # «D: の空き 412 GB»; без буквы диска — «ディスクの空き 412 GB».

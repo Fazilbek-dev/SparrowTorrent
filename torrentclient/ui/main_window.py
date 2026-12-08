@@ -8,6 +8,7 @@ import os
 import time
 from collections import deque
 from collections.abc import Callable
+from datetime import datetime
 from dataclasses import dataclass, replace
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer
@@ -31,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, AUTHOR, __version__, i18n, netif, proxy_check, secret
+from torrentclient import APP_NAME, AUTHOR, __version__, i18n, netif, proxy_check, quiet, secret
 from torrentclient.args import AddRequest
 from torrentclient.engine import (
     AlreadyAddedError,
@@ -75,6 +76,7 @@ log = logging.getLogger(__name__)
 REFRESH_MS = 1000
 FREE_SPACE_MS = 10_000
 VPN_CHECK_MS = 2000  # опрос подключения в режиме «Через VPN»
+QUIET_CHECK_MS = 60_000  # тихий режим по расписанию проверяется раз в минуту
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
@@ -145,8 +147,10 @@ class MainWindow(QMainWindow):
     def __init__(self, engine: Engine, storage: Storage, settings: Settings,
                  theme: ThemeManager | None = None,
                  list_adapters: Callable[[], list[Adapter]] = netif.list_adapters,
-                 check_proxy: Callable[..., ProxyCheck] = proxy_check.check_proxy) -> None:
+                 check_proxy: Callable[..., ProxyCheck] = proxy_check.check_proxy,
+                 clock: Callable[[], datetime] = datetime.now) -> None:
         super().__init__()
+        self._clock = clock
         self._engine = engine
         self._list_adapters = list_adapters
         self._check_proxy = check_proxy
@@ -241,6 +245,12 @@ class MainWindow(QMainWindow):
         self.vpn_timer.setInterval(VPN_CHECK_MS)
         self.vpn_timer.timeout.connect(self._check_vpn)
         self.vpn_timer.start()
+        self.quiet_timer = QTimer(self)
+        self.quiet_timer.setInterval(QUIET_CHECK_MS)
+        self.quiet_timer.timeout.connect(self._check_quiet)
+        self.quiet_timer.start()
+        self.status_panel.quiet_clicked.connect(self._toggle_quiet)
+        self._check_quiet()
         self._check_vpn()
         if settings.hide_mode == "proxy":
             self._start_proxy_check(warn=False)
@@ -570,6 +580,19 @@ class MainWindow(QMainWindow):
         self._tick_details()
         self._refresh_status()
 
+    def _check_quiet(self) -> None:
+        """Тихий режим по расписанию и последнему щелчку: движку и черепахе внизу окна."""
+        s = self._settings
+        on = quiet.is_quiet(s, self._clock())
+        self._engine.set_quiet(on)
+        self.status_panel.set_quiet(on, s.quiet_down_kib, s.quiet_up_kib)
+
+    def _toggle_quiet(self) -> None:
+        """Щелчок по черепахе — до ближайшей смены по расписанию."""
+        self._store_settings(quiet.toggle(self._settings, self._clock()), warn=False)
+        self._check_quiet()
+        self._refresh_status()
+
     def _start_proxy_check(self, warn: bool) -> None:
         """Проверка прокси в фоне (после сохранения настроек и при запуске). Итог — надпись внизу
         окна; если `warn` и что-то не так — сообщение."""
@@ -635,7 +658,10 @@ class MainWindow(QMainWindow):
         self.tray.update_tooltip(down, up)
         self.sidebar.set_speeds(down, up)
         s = self._settings
-        self.status_panel.set_speeds(down, up, s.download_limit_kib, s.upload_limit_kib)
+        if self._engine.quiet:
+            self.status_panel.set_speeds(down, up, s.quiet_down_kib, s.quiet_up_kib)
+        else:
+            self.status_panel.set_speeds(down, up, s.download_limit_kib, s.upload_limit_kib)
         connected = (self._engine.dht_nodes() > 0
                      or any(v.seeds + v.peers > 0 for v in self.model.views()))
         # Пока адрес скрыт, входящих подключений и не ждём (проброс порта выключен): совет
@@ -696,6 +722,7 @@ class MainWindow(QMainWindow):
         old = self._settings
         self._store_settings(new)
         self._engine.apply_settings(new)
+        self._check_quiet()
         if new.hide_mode != "proxy":
             self._proxy_down = False
         elif _proxy(old) != _proxy(new):

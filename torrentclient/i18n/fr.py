@@ -163,6 +163,12 @@ TEXTS: dict[str, str] = {
     "connection.offline_tip": ("Impossible de joindre qui que ce soit. Vérifiez votre connexion "
                                "Internet."),
     "limit.tip": "Cliquez pour changer la limite",
+    "quiet.title": "Mode discret",
+    "quiet.schedule": "Selon un horaire : de",
+    "quiet.until": "à",
+    "quiet.hint": "La tortue en bas de la fenêtre active et désactive le mode discret à la main, jusqu’au prochain changement de l’horaire.",
+    "quiet.tip_on": "Mode discret activé : ↓ {down}, ↑ {up}. Cliquez pour le désactiver.",
+    "quiet.tip_off": "Mode discret : ↓ {down}, ↑ {up}. Cliquez pour l’activer.",
     "limit.none": "Sans limite",
     "limit.current": "(limite {speed})",
     # «412 Go libres sur D:»; без буквы диска — «412 Go libres sur le disque».

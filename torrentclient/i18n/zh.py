@@ -156,6 +156,12 @@ TEXTS: dict[str, str] = {
     "connection.no_incoming_tip": "速度可能较低。请在路由器上开启 UPnP，或手动转发端口 {port}。",
     "connection.offline_tip": "无法连接到任何人。请检查网络连接。",
     "limit.tip": "单击以更改限速",
+    "quiet.title": "安静模式",
+    "quiet.schedule": "按计划：从",
+    "quiet.until": "到",
+    "quiet.hint": "窗口底部的小乌龟可手动开启或关闭安静模式，直到计划中的下一次切换为止。",
+    "quiet.tip_on": "安静模式已开启：↓ {down}，↑ {up}。单击可关闭。",
+    "quiet.tip_off": "安静模式：↓ {down}，↑ {up}。单击可开启。",
     "limit.none": "不限速",
     "limit.current": "（限速 {speed}）",
     # «D: 可用 412 GB»; без буквы диска — «磁盘可用 412 GB».

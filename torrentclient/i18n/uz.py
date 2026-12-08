@@ -163,6 +163,12 @@ TEXTS: dict[str, str] = {
                                    "yoqing yoki {port} portini qo‘lda yo‘naltiring."),
     "connection.offline_tip": "Hech kimga ulanib bo‘lmayapti. Internet aloqasini tekshiring.",
     "limit.tip": "Cheklovni o‘zgartirish uchun bosing",
+    "quiet.title": "Sokin rejim",
+    "quiet.schedule": "Jadval bo‘yicha:",
+    "quiet.until": "–",
+    "quiet.hint": "Oynaning pastidagi toshbaqa sokin rejimni qo‘lda yoqadi va o‘chiradi — jadvaldagi keyingi o‘zgarishgacha.",
+    "quiet.tip_on": "Sokin rejim yoqilgan: ↓ {down}, ↑ {up}. O‘chirish uchun bosing.",
+    "quiet.tip_off": "Sokin rejim: ↓ {down}, ↑ {up}. Yoqish uchun bosing.",
     "limit.none": "Cheklovsiz",
     "limit.current": "(cheklov {speed})",
     # «D: diskida 412 GB bo‘sh»; без буквы диска — «Diskda 412 GB bo‘sh».

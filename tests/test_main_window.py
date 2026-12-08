@@ -1565,3 +1565,32 @@ def test_no_incoming_is_not_a_warning_while_address_hidden(qtbot, engine, tmp_pa
     w._refresh_status()
     assert w.conn_light.kind() != "no_incoming"
     w.timer.stop()
+
+
+def test_quiet_mode_follows_schedule_and_click(qtbot, engine, tmp_path):
+    from datetime import datetime
+    now = {"t": datetime(2026, 12, 7, 10, 0)}  # понедельник
+    s = Settings(download_dir=str(tmp_path), quiet_schedule=True, quiet_days=31,
+                 quiet_from="09:00", quiet_to="18:00")
+    w = MainWindow(engine, Storage(tmp_path / "data"), s, clock=lambda: now["t"])
+    qtbot.addWidget(w)
+    assert engine.quiet is True
+    assert w.status_panel.quiet_button.isChecked()
+    w.status_panel.quiet_button.click()
+    assert engine.quiet is False
+    assert w._settings.quiet_manual == "off"
+    assert w._settings.quiet_manual_until == int(datetime(2026, 12, 7, 18, 0).timestamp())
+    now["t"] = datetime(2026, 12, 8, 10, 0)
+    w._check_quiet()
+    assert engine.quiet is True
+    w.timer.stop()
+
+
+def test_quiet_limits_shown_in_status(qtbot, engine, tmp_path):
+    s = Settings(download_dir=str(tmp_path), download_limit_kib=0, quiet_down_kib=1024,
+                 quiet_manual="on")
+    w = MainWindow(engine, Storage(tmp_path / "data"), s)
+    qtbot.addWidget(w)
+    w._refresh_status()
+    assert "1,0" in w.status_panel.down_label.text()
+    w.timer.stop()
