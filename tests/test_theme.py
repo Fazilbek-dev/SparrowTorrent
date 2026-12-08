@@ -291,8 +291,8 @@ def test_assets_fall_back_when_temp_is_unwritable(tmp_path, monkeypatch):
     monkeypatch.setattr(theme.tempfile, "gettempdir", lambda: str(blocker))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     qss = stylesheet(LIGHT, large_text=False)
-    assert (tmp_path / "local" / "TorrentClient" / "theme").is_dir()
-    assert (tmp_path / "local" / "TorrentClient" / "theme").as_posix() in qss
+    assert (tmp_path / "local" / "SparrowTorrent" / "theme").is_dir()
+    assert (tmp_path / "local" / "SparrowTorrent" / "theme").as_posix() in qss
 
 
 def test_assets_skipped_when_nowhere_writable(tmp_path, monkeypatch):

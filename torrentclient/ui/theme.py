@@ -19,7 +19,7 @@ from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
-from torrentclient import INTERNAL_NAME, winshell
+from torrentclient import DATA_DIR_NAME, winshell
 from torrentclient.settings import Settings
 from torrentclient.ui import icons
 
@@ -226,10 +226,10 @@ def app_font(large_text: bool) -> QFont:
 # --- Картинки для QSS (стрелки, галочки) ---
 
 def _assets_dirs() -> list[Path]:
-    dirs = [Path(tempfile.gettempdir()) / f"{INTERNAL_NAME}-theme"]
+    dirs = [Path(tempfile.gettempdir()) / f"{DATA_DIR_NAME}-theme"]
     local = os.environ.get("LOCALAPPDATA")
     if local:
-        dirs.append(Path(local) / INTERNAL_NAME / "theme")
+        dirs.append(Path(local) / DATA_DIR_NAME / "theme")
     return dirs
 
 

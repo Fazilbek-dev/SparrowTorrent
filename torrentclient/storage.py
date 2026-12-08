@@ -1,4 +1,4 @@
-"""Хранение данных в папке TorrentClient внутри APPDATA. Не зависит от libtorrent."""
+"""Хранение данных в папке SparrowTorrent внутри APPDATA. Не зависит от libtorrent."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from torrentclient import INTERNAL_NAME
+from torrentclient import DATA_DIR_NAME, LEGACY_DATA_DIR_NAME
 from torrentclient.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -32,8 +32,45 @@ def atomic_write(path: Path, data: bytes) -> None:
         raise
 
 
-def default_root() -> Path:
-    return Path(os.environ["APPDATA"]) / INTERNAL_NAME
+_migration_error: OSError | None = None
+
+
+def last_migration_error() -> OSError | None:
+    """Почему не удался последний перенос старой папки данных (None — удался или не нужен).
+    Перенос идёт до настройки журнала, поэтому причина записывается в журнал позже."""
+    return _migration_error
+
+
+def data_root(appdata: Path, migrate: bool) -> Path:
+    """Папка данных внутри `appdata` (только путь: создаёт её `Storage`).
+
+    До 0.4.1 данные лежали в `TorrentClient`. Если есть только старая папка и `migrate`, она
+    переименовывается в новую (одна операция на том же диске). Не вышло (файл занят, нет
+    прав) — работа идёт из старой папки, перенос повторится при следующем запуске. Переносить
+    можно только основной копии программы, когда в папку больше никто не пишет."""
+    global _migration_error
+    _migration_error = None
+    new = appdata / DATA_DIR_NAME
+    old = appdata / LEGACY_DATA_DIR_NAME
+    if new.exists():
+        if old.exists():
+            log.warning("Есть и %s, и прежняя %s: используется новая, прежняя не тронута",
+                        new, old)
+        return new
+    if not old.exists():
+        return new
+    if not migrate:
+        return old
+    try:
+        os.rename(old, new)
+    except OSError as e:
+        _migration_error = e
+        return old
+    return new
+
+
+def default_root(migrate: bool = False) -> Path:
+    return data_root(Path(os.environ["APPDATA"]), migrate)
 
 
 def peek_settings(root: Path) -> Settings | None:

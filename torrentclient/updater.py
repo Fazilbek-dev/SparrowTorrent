@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from torrentclient import INTERNAL_NAME, update_key
+from torrentclient import DATA_DIR_NAME, INTERNAL_NAME, update_key
 from torrentclient.i18n import LANGUAGES
 from torrentclient.update_check import (
     IntegrityError, Manifest, NetworkError, UpdateCancelled, is_newer,
@@ -151,7 +151,7 @@ class Update:
 
 def update_dir() -> Path:
     """Папка для скачанного установщика (только путь, без создания)."""
-    return Path(os.environ["LOCALAPPDATA"]) / INTERNAL_NAME / "update"
+    return Path(os.environ["LOCALAPPDATA"]) / DATA_DIR_NAME / "update"
 
 
 def _release_file_url(version: str, name: str) -> str:

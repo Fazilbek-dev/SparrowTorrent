@@ -439,13 +439,13 @@ def test_early_read_creates_nothing(tmp_path):
 def test_upgrade_from_0_3_keeps_russian_on_english_windows(tmp_path, monkeypatch):
     """settings.json от 0.3.x (без «language») на английской Windows: язык остаётся русским —
     по настоящему пути запуска (чтение до окна и применение)."""
-    from torrentclient import INTERNAL_NAME
+    from torrentclient import LEGACY_DATA_DIR_NAME
     from torrentclient.__main__ import apply_language, read_settings
 
     monkeypatch.setattr(i18n, "system_ui_languages", lambda: ["en-US"])
     monkeypatch.setenv("APPDATA", str(tmp_path))
     text = '{"theme": "dark", "listen_port": 51413}'
-    path = _settings_file(tmp_path / INTERNAL_NAME, text)
+    path = _settings_file(tmp_path / LEGACY_DATA_DIR_NAME, text)  # папка 0.3.x
     i18n.set_language("en")
     assert apply_language(read_settings()) == "ru"
     assert i18n.current() == "ru"

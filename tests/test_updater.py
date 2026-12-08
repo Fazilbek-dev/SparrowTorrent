@@ -225,7 +225,7 @@ def test_download_rejects_wrong_size(tmp_path):
 
 def test_update_dir(monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", "C:/L")
-    assert update_dir().parts[-2:] == ("TorrentClient", "update")
+    assert update_dir().parts[-2:] == ("SparrowTorrent", "update")
 
 
 class _Opener:

@@ -16,7 +16,7 @@ from torrentclient.engine import Engine
 from torrentclient.i18n import t
 from torrentclient.settings import Settings
 from torrentclient.single_instance import RUNNING_MUTEX, SingleInstance, server_name
-from torrentclient.storage import Storage, default_root, peek_settings
+from torrentclient.storage import Storage, default_root, last_migration_error, peek_settings
 from torrentclient.ui.main_window import MainWindow
 from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.theme import ThemeManager
@@ -42,6 +42,20 @@ def read_settings() -> Settings | None:
         return peek_settings(default_root())
     except Exception:  # до окна и журнала: программа работает дальше
         return None
+
+
+def open_primary_storage() -> Storage:
+    """Хранилище основной копии. Только она переносит папку данных 0.4.0 и старше
+    (`TorrentClient` → `SparrowTorrent` в `%APPDATA%`): в этот момент в папку больше никто не пишет.
+    Вызывается до журнала — он лежит в той же папке."""
+    return Storage(default_root(migrate=True))
+
+
+def report_data_migration() -> None:
+    """Запись в журнал, если перенос папки данных не удался (повторится при следующем запуске)."""
+    error = last_migration_error()
+    if error is not None:
+        log.warning("Папку данных не удалось перенести, работа идёт из прежней: %s", error)
 
 
 def apply_language(settings: Settings | None) -> str:
@@ -138,10 +152,11 @@ def main() -> int:
             return 1
         return 0
 
-    storage = Storage(default_root())
+    storage = open_primary_storage()
     setup_logging(storage.logs_dir)
     _install_excepthook()
     log.info("Запуск %s %s", APP_NAME, __version__)
+    report_data_migration()
     settings = load_primary_settings(storage, app)
     theme.apply(settings)
     engine = Engine(storage, settings)
