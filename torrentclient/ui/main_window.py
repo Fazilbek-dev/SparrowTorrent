@@ -71,7 +71,7 @@ FREE_SPACE_MS = 10_000
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
-SOURCE_URL = "https://github.com/Fazilbek-dev/TorrentClient"
+SOURCE_URL = "https://github.com/Fazilbek-dev/SparrowTorrent"
 ICON_PX = 17
 
 

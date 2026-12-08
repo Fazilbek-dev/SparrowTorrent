@@ -10,7 +10,7 @@ Ce qui a changé dans chaque version : [journal des modifications](docs/changel
 
 ## Installation
 
-1. Téléchargez `TorrentClient-Setup-<version>.exe` sur la page des [versions](https://github.com/Fazilbek-dev/TorrentClient/releases/latest) et lancez-le.
+1. Téléchargez `TorrentClient-Setup-<version>.exe` sur la page des [versions](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) et lancez-le.
 2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Cela arrive parce que le programme d’installation n’a pas de signature numérique.
 3. L’application s’installe dans `%LOCALAPPDATA%\Programs\TorrentClient`. Dans l’assistant, vous pouvez laisser cochée la case « Ouvrir les fichiers .torrent et les liens magnet avec cette application » et ajouter un raccourci sur le bureau.
 
@@ -67,7 +67,7 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 
 ## Comment s’assurer que l’application n’utilise pas le réseau plus que nécessaire
 
-- Le test `tests/test_no_network.py` vérifie que le code ne contient pas d’imports réseau interdits (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` et d’autres). La seule exception est `torrentclient/updater.py` : il a le droit d’utiliser `urllib`, `ssl` et `http`, et le test vérifie que toutes ses adresses mènent uniquement à `https://github.com/Fazilbek-dev/TorrentClient/`.
+- Le test `tests/test_no_network.py` vérifie que le code ne contient pas d’imports réseau interdits (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` et d’autres). La seule exception est `torrentclient/updater.py` : il a le droit d’utiliser `urllib`, `ssl` et `http`, et le test vérifie que toutes ses adresses mènent uniquement à `https://github.com/Fazilbek-dev/SparrowTorrent/`.
 - Le module `libtorrent` n’est importé que dans `torrentclient/engine.py`.
 - Dans le « Moniteur de ressources » de Windows, onglet « Réseau », on ne doit voir que des connexions avec des pairs, des trackers, le DHT et votre routeur. La recherche de mises à jour n’y apparaît qu’après un clic sur « Rechercher des mises à jour… » ou si la recherche automatique est activée, et uniquement vers GitHub. Il n’y a pas de statistiques.
 
@@ -78,7 +78,7 @@ Tous les textes d’une langue sont dans un seul fichier, `torrentclient/i18n/<c
 1. Trouvez le texte dans `TEXTS` (les formes qui dépendent d’un nombre sont dans `PLURALS`) et modifiez-le. Laissez tels quels les champs comme `{name}` et les accolades `{{ }}`.
 2. Lancez les tests : `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. Ils repèrent une clé manquante, un champ cassé ou du jargon technique sur l’écran principal.
 
-Si vous ne voulez pas toucher au code, ouvrez une issue sur [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) avec le texte actuel, l’endroit où vous l’avez vu et votre correction.
+Si vous ne voulez pas toucher au code, ouvrez une issue sur [GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues) avec le texte actuel, l’endroit où vous l’avez vu et votre correction.
 
 ## Pour les développeurs
 

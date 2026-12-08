@@ -22,7 +22,7 @@ ALLOWED = {
     "TorrentClient-updater",  # User-Agent
     update_check._FILE_RE.pattern,  # имя файла установщика в манифесте
 }
-REPO_URL = "https://github.com/Fazilbek-dev/TorrentClient"
+REPO_URL = "https://github.com/Fazilbek-dev/SparrowTorrent"
 
 
 def _docstring_ids(tree: ast.AST) -> set[int]:
@@ -100,7 +100,7 @@ def test_branding_scan_sees_string_constants(tmp_path):
         '"""TorrentClient docstring."""\n'
         'TITLE = "TorrentClient"\n'
         'MUTEX = "TorrentClientRunning"\n'
-        'URL = "https://github.com/Fazilbek-dev/TorrentClient/releases"\n',
+        'URL = "https://github.com/Fazilbek-dev/SparrowTorrent/releases"\n',
         encoding="utf-8")
     (tmp_path / "__init__.py").write_text('INTERNAL_NAME = "TorrentClient"\n', encoding="utf-8")
     # Пропускается только __init__.py самого пакета (там INTERNAL_NAME), а не подпакетов.

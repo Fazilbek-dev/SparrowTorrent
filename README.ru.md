@@ -10,7 +10,7 @@
 
 ## Установка
 
-1. Скачайте `TorrentClient-Setup-<версия>.exe` на странице [выпусков](https://github.com/Fazilbek-dev/TorrentClient/releases/latest) и запустите его.
+1. Скачайте `TorrentClient-Setup-<версия>.exe` на странице [выпусков](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) и запустите его.
 2. Если появится «Система Windows защитила ваш компьютер», нажмите «Подробнее», затем «Выполнить в любом случае». Так бывает, потому что установщик не подписан цифровой подписью.
 3. Программа ставится в `%LOCALAPPDATA%\Programs\TorrentClient`. В мастере можно оставить флажок «Открывать .torrent и magnet-ссылки этой программой» и добавить ярлык на рабочий стол.
 
@@ -67,7 +67,7 @@
 
 ## Как убедиться, что программа не ходит в сеть сверх нужного
 
-- Тест `tests/test_no_network.py` проверяет, что в коде нет запрещённых сетевых импортов (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` и других). Единственное исключение — `torrentclient/updater.py`: ему разрешены `urllib`, `ssl` и `http`, и тест проверяет, что все адреса в нём ведут только на `https://github.com/Fazilbek-dev/TorrentClient/`.
+- Тест `tests/test_no_network.py` проверяет, что в коде нет запрещённых сетевых импортов (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` и других). Единственное исключение — `torrentclient/updater.py`: ему разрешены `urllib`, `ssl` и `http`, и тест проверяет, что все адреса в нём ведут только на `https://github.com/Fazilbek-dev/SparrowTorrent/`.
 - Модуль `libtorrent` импортируется только в `torrentclient/engine.py`.
 - В «Мониторе ресурсов» Windows на вкладке «Сеть» должны быть видны только соединения с пирами, трекерами, DHT и роутером. Проверка обновлений появляется там только после нажатия «Проверить обновления…» или при включённой галочке автоматической проверки, и только к GitHub. Статистики нет.
 
@@ -78,7 +78,7 @@
 1. Найдите текст в `TEXTS` (формы, которые зависят от числа, — в `PLURALS`) и поправьте его. Подстановки вида `{name}` и `{{ }}` оставьте как есть.
 2. Запустите тесты: `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. Они найдут пропавший ключ, сломанную подстановку или жаргон на главном экране.
 
-Если не хочется трогать код, откройте issue на [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues): какой текст сейчас, где вы его видели и как правильно.
+Если не хочется трогать код, откройте issue на [GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues): какой текст сейчас, где вы его видели и как правильно.
 
 ## Для разработки
 

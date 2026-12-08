@@ -22,7 +22,7 @@ from torrentclient.updater import Update
 
 UPDATE = Update("0.2.0", "Исправления <b>не HTML</b>",
                 Manifest("0.2.0", "TorrentClient-Setup-0.2.0.exe", "0" * 64, 10),
-                "https://github.com/Fazilbek-dev/TorrentClient/releases/download/v0.2.0/x.exe")
+                "https://github.com/Fazilbek-dev/SparrowTorrent/releases/download/v0.2.0/x.exe")
 NOW = 2_000_000.7
 INSTALLER = Path("C:/tmp/TorrentClient-Setup-0.2.0.exe")
 

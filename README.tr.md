@@ -10,7 +10,7 @@ Her sürümde neler değişti: [değişiklik günlüğü](docs/changelog/CHANGEL
 
 ## Kurulum
 
-1. `TorrentClient-Setup-<sürüm>.exe` dosyasını [sürümler](https://github.com/Fazilbek-dev/TorrentClient/releases/latest) sayfasından indirip çalıştırın.
+1. `TorrentClient-Setup-<sürüm>.exe` dosyasını [sürümler](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) sayfasından indirip çalıştırın.
 2. Windows “Windows kişisel bilgisayarınızı korudu” derse “Ek bilgi”ye, ardından “Yine de çalıştır”a tıklayın. Bu, kurulum programının dijital imzası olmadığı için olur.
 3. Uygulama `%LOCALAPPDATA%\Programs\TorrentClient` klasörüne kurulur. Sihirbazda “.torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç” kutusunu işaretli bırakabilir ve masaüstüne kısayol ekleyebilirsiniz.
 
@@ -67,7 +67,7 @@ Torrent menüsündeki “Dosyaları denetle” yalnızca dosyaları torrenti ekl
 
 ## Uygulamanın ağı gerekenden fazla kullanmadığından nasıl emin olunur
 
-- `tests/test_no_network.py` testi, kodda yasak ağ içe aktarmaları (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` ve diğerleri) olmadığını denetler. Tek istisna `torrentclient/updater.py`: `urllib`, `ssl` ve `http` kullanabilir, test de içindeki tüm adreslerin yalnızca `https://github.com/Fazilbek-dev/TorrentClient/` adresine gittiğini denetler.
+- `tests/test_no_network.py` testi, kodda yasak ağ içe aktarmaları (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` ve diğerleri) olmadığını denetler. Tek istisna `torrentclient/updater.py`: `urllib`, `ssl` ve `http` kullanabilir, test de içindeki tüm adreslerin yalnızca `https://github.com/Fazilbek-dev/SparrowTorrent/` adresine gittiğini denetler.
 - `libtorrent` modülü yalnızca `torrentclient/engine.py` içinde içe aktarılır.
 - Windows “Kaynak İzleyicisi”nin “Ağ” sekmesinde yalnızca eşlerle, izleyicilerle, DHT ile ve modeminizle bağlantılar görünmelidir. Güncelleme denetimi orada yalnızca “Güncellemeleri denetle…”ye bastıktan sonra veya otomatik denetim açıkken ve yalnızca GitHub’a görünür. İstatistik toplanmaz.
 
@@ -78,7 +78,7 @@ Bir dilin tüm metinleri tek bir dosyadadır: `torrentclient/i18n/<kod>.py`. Tü
 1. Metni `TEXTS` içinde bulun (sayıya bağlı biçimler `PLURALS` içindedir) ve değiştirin. `{name}` gibi yer tutucuları ve `{{ }}` ayraçlarını olduğu gibi bırakın.
 2. Testleri çalıştırın: `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. Eksik bir anahtarı, bozuk bir yer tutucuyu veya ana ekrandaki teknik jargonu yakalarlar.
 
-Koda dokunmak istemiyorsanız [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) üzerinde bir issue açın: şimdiki metin, onu nerede gördüğünüz ve düzeltmeniz.
+Koda dokunmak istemiyorsanız [GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues) üzerinde bir issue açın: şimdiki metin, onu nerede gördüğünüz ve düzeltmeniz.
 
 ## Geliştiriciler için
 

@@ -10,7 +10,7 @@ What changed in each version: [CHANGELOG](docs/changelog/CHANGELOG.en.md).
 
 ## Installing
 
-1. Download `TorrentClient-Setup-<version>.exe` from the [Releases](https://github.com/Fazilbek-dev/TorrentClient/releases/latest) page and run it.
+1. Download `TorrentClient-Setup-<version>.exe` from the [Releases](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) page and run it.
 2. If Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. This happens because the installer has no digital signature.
 3. The app is installed into `%LOCALAPPDATA%\Programs\TorrentClient`. In the wizard you can keep the “Open .torrent files and magnet links with this app” box checked and add a desktop shortcut.
 
@@ -67,7 +67,7 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 ## How to make sure the app doesn't use the network more than it should
 
-- The test `tests/test_no_network.py` checks that the code has no forbidden network imports (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` and others). The only exception is `torrentclient/updater.py`: it may use `urllib`, `ssl` and `http`, and the test checks that all addresses in it lead only to `https://github.com/Fazilbek-dev/TorrentClient/`.
+- The test `tests/test_no_network.py` checks that the code has no forbidden network imports (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` and others). The only exception is `torrentclient/updater.py`: it may use `urllib`, `ssl` and `http`, and the test checks that all addresses in it lead only to `https://github.com/Fazilbek-dev/SparrowTorrent/`.
 - The `libtorrent` module is imported only in `torrentclient/engine.py`.
 - In Windows “Resource Monitor”, on the “Network” tab, you should see only connections to peers, trackers, DHT and your router. The update check shows up there only after you press “Check for updates…” or with automatic checking on, and only to GitHub. There are no statistics.
 
@@ -78,7 +78,7 @@ All texts of one language live in one file, `torrentclient/i18n/<code>.py`. The 
 1. Find the text in `TEXTS` (forms that depend on a number are in `PLURALS`) and change it. Keep `{name}`-style placeholders and `{{ }}` as they are.
 2. Run the tests: `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. They catch a missing key, a broken placeholder or technical jargon on the main screen.
 
-If you don't want to touch code, open an issue on [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) with the current text, where you saw it, and your fix.
+If you don't want to touch code, open an issue on [GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues) with the current text, where you saw it, and your fix.
 
 ## Development
 

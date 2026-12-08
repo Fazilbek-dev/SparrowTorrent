@@ -15,7 +15,7 @@ from torrentclient.updater import (
 
 SEED = bytes(range(32))
 PUB = ed25519.public_key(SEED)
-BASE = "https://github.com/Fazilbek-dev/TorrentClient/releases/download"
+BASE = "https://github.com/Fazilbek-dev/SparrowTorrent/releases/download"
 INSTALLER = b"installer-bytes" * 100
 
 
@@ -49,7 +49,7 @@ class FakeHttp:
         progress(len(r), len(r))
 
 
-LATEST = "https://github.com/Fazilbek-dev/TorrentClient/releases/latest/download/update.json"
+LATEST = "https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest/download/update.json"
 
 
 def make_http(ver, manifest_ver=None, with_sig=True, notes=b"notes", sign_seed=SEED,
@@ -72,7 +72,7 @@ def make_http(ver, manifest_ver=None, with_sig=True, notes=b"notes", sign_seed=S
 
 
 def test_check_url_allowlist():
-    check_url("https://github.com/Fazilbek-dev/TorrentClient/releases/latest/download/x")
+    check_url("https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest/download/x")
     check_url("https://release-assets.githubusercontent.com/a")
     for bad in ["http://github.com/a", "https://github.com.evil.io/a", "https://evil.io/a",
                 "https://githubusercontent.com.evil.io/a", "file:///C:/a",

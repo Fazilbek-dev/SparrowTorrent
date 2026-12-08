@@ -10,7 +10,7 @@
 
 ## 安装
 
-1. 从[发布](https://github.com/Fazilbek-dev/TorrentClient/releases/latest)页面下载 `TorrentClient-Setup-<版本>.exe` 并运行。
+1. 从[发布](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest)页面下载 `TorrentClient-Setup-<版本>.exe` 并运行。
 2. 如果 Windows 显示“Windows 已保护你的电脑”，点击“更多信息”，再点击“仍要运行”。这是因为安装程序没有数字签名。
 3. 程序安装在 `%LOCALAPPDATA%\Programs\TorrentClient`。在安装向导中，可以保留“Open .torrent files and magnet links with this app”（用此应用打开 .torrent 文件和磁力链接）的勾选，并勾选“Create a desktop shortcut”添加桌面快捷方式（中文 Windows 上安装向导是英文的）。
 
@@ -67,7 +67,7 @@
 
 ## 如何确认程序不会多用网络
 
-- 测试 `tests/test_no_network.py` 检查代码中没有被禁止的网络导入（`socket`、`urllib`、`http`、`ssl`、`requests`、`QtNetwork` 等）。唯一的例外是 `torrentclient/updater.py`：它可以使用 `urllib`、`ssl` 和 `http`，测试会检查其中所有地址都只指向 `https://github.com/Fazilbek-dev/TorrentClient/`。
+- 测试 `tests/test_no_network.py` 检查代码中没有被禁止的网络导入（`socket`、`urllib`、`http`、`ssl`、`requests`、`QtNetwork` 等）。唯一的例外是 `torrentclient/updater.py`：它可以使用 `urllib`、`ssl` 和 `http`，测试会检查其中所有地址都只指向 `https://github.com/Fazilbek-dev/SparrowTorrent/`。
 - `libtorrent` 模块只在 `torrentclient/engine.py` 中导入。
 - 在 Windows“资源监视器”的“网络”选项卡中，应该只看到与其他用户（peer）、Tracker、DHT 和你的路由器的连接。检查更新只有在点击“检查更新…”后或开启了自动检查时才会出现在那里，而且只连接 GitHub。没有任何统计。
 
@@ -78,7 +78,7 @@
 1. 在 `TEXTS` 中找到这段文字（随数字变化的形式在 `PLURALS` 中）并修改。像 `{name}` 这样的占位符和 `{{ }}` 保持原样。
 2. 运行测试：`.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`。测试会发现缺少的键、损坏的占位符或主界面上的技术术语。
 
-如果不想改代码，可以在 [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) 上提一个 issue：写明现在的文字、在哪里看到的，以及你的修改建议。
+如果不想改代码，可以在 [GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues) 上提一个 issue：写明现在的文字、在哪里看到的，以及你的修改建议。
 
 ## 开发
 

@@ -10,7 +10,7 @@ Windows 10/11（x64）向けのシンプルな BitTorrent クライアントで�
 
 ## インストール
 
-1. [リリース](https://github.com/Fazilbek-dev/TorrentClient/releases/latest)ページから `TorrentClient-Setup-<バージョン>.exe` をダウンロードして実行します。
+1. [リリース](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest)ページから `TorrentClient-Setup-<バージョン>.exe` をダウンロードして実行します。
 2. 「Windows によって PC が保護されました」と表示されたら、「詳細情報」をクリックし、次に「実行」をクリックします。インストーラーにデジタル署名がないため、この画面が出ます。
 3. アプリは `%LOCALAPPDATA%\Programs\TorrentClient` にインストールされます。ウィザードでは「.torrent ファイルとマグネットリンクをこのアプリで開く」のチェックを残したり、デスクトップにショートカットを作成したりできます。
 
@@ -67,7 +67,7 @@ Windows 10/11（x64）向けのシンプルな BitTorrent クライアントで�
 
 ## アプリが必要以上にネットワークを使わないことを確かめるには
 
-- テスト `tests/test_no_network.py` は、コードに禁止されたネットワーク関連の import（`socket`、`urllib`、`http`、`ssl`、`requests`、`QtNetwork` など）がないことを確認します。唯一の例外は `torrentclient/updater.py` で、`urllib`、`ssl`、`http` を使えます。テストは、その中のすべてのアドレスが `https://github.com/Fazilbek-dev/TorrentClient/` だけを指していることを確認します。
+- テスト `tests/test_no_network.py` は、コードに禁止されたネットワーク関連の import（`socket`、`urllib`、`http`、`ssl`、`requests`、`QtNetwork` など）がないことを確認します。唯一の例外は `torrentclient/updater.py` で、`urllib`、`ssl`、`http` を使えます。テストは、その中のすべてのアドレスが `https://github.com/Fazilbek-dev/SparrowTorrent/` だけを指していることを確認します。
 - `libtorrent` モジュールは `torrentclient/engine.py` でのみ import されます。
 - Windows の「リソース モニター」の「ネットワーク」タブには、ほかのユーザー（peer）、トラッカー、DHT、ルーターとの接続だけが表示されるはずです。更新の確認がそこに現れるのは、「更新を確認…」を押した後か自動確認がオンのときだけで、接続先は GitHub だけです。統計は送信しません。
 
@@ -78,7 +78,7 @@ Windows 10/11（x64）向けのシンプルな BitTorrent クライアントで�
 1. `TEXTS` の中からテキストを探して直します（数によって変わる形は `PLURALS` にあります）。`{name}` のようなプレースホルダーと `{{ }}` はそのまま残してください。
 2. テストを実行します：`.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`。キーの抜け、壊れたプレースホルダー、メイン画面の専門用語を見つけます。
 
-コードを触りたくない場合は、[GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) で issue を作成し、今のテキスト、それを見た場所、直した案を書いてください。
+コードを触りたくない場合は、[GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues) で issue を作成し、今のテキスト、それを見た場所、直した案を書いてください。
 
 ## 開発者向け
 

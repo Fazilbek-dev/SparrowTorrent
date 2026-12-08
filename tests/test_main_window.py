@@ -1165,7 +1165,7 @@ def test_about_shows_version_and_source(window, monkeypatch):
     [(parent, title, text)] = shown
     assert parent is window
     assert f"Sparrow Torrent {__version__}" in text and title == "О программе"
-    assert "Исходный код: https://github.com/Fazilbek-dev/TorrentClient" in text
+    assert "Исходный код: https://github.com/Fazilbek-dev/SparrowTorrent" in text
 
 
 def test_update_controller_uses_window_settings(window, engine, monkeypatch):

@@ -10,7 +10,7 @@ Har bir versiyada nima o‘zgargani: [o‘zgarishlar jurnali](docs/changelog/CHA
 
 ## O‘rnatish
 
-1. `TorrentClient-Setup-<versiya>.exe` faylini [relizlar](https://github.com/Fazilbek-dev/TorrentClient/releases/latest) sahifasidan yuklab oling va ishga tushiring.
+1. `TorrentClient-Setup-<versiya>.exe` faylini [relizlar](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) sahifasidan yuklab oling va ishga tushiring.
 2. Windows “Windows protected your PC” (rus tilidagi Windowsda “Система Windows защитила ваш компьютер”) oynasini ko‘rsatsa, “More info” (“Подробнее”), so‘ng “Run anyway” (“Выполнить в любом случае”) tugmasini bosing. Bu o‘rnatuvchida raqamli imzo yo‘qligi uchun chiqadi.
 3. Dastur `%LOCALAPPDATA%\Programs\TorrentClient` jildiga o‘rnatiladi. O‘rnatish ustasida “Open .torrent files and magnet links with this app” (.torrent fayllar va magnet havolalarni shu dasturda ochish) belgisini qoldirish va “Create a desktop shortcut” bilan ish stoliga yorliq qo‘shish mumkin (o‘zbek tilidagi Windowsda o‘rnatish ustasi inglizcha).
 
@@ -67,7 +67,7 @@ Torrent menyusidagi “Fayllarni tekshirish” faqat fayllarni torrent qo‘shil
 
 ## Dastur tarmoqdan keragidan ortiq foydalanmasligiga qanday ishonch hosil qilish mumkin
 
-- `tests/test_no_network.py` testi kodda taqiqlangan tarmoq importlari (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` va boshqalar) yo‘qligini tekshiradi. Yagona istisno — `torrentclient/updater.py`: unga `urllib`, `ssl` va `http` ruxsat etilgan, test esa undagi barcha manzillar faqat `https://github.com/Fazilbek-dev/TorrentClient/` ga olib borishini tekshiradi.
+- `tests/test_no_network.py` testi kodda taqiqlangan tarmoq importlari (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` va boshqalar) yo‘qligini tekshiradi. Yagona istisno — `torrentclient/updater.py`: unga `urllib`, `ssl` va `http` ruxsat etilgan, test esa undagi barcha manzillar faqat `https://github.com/Fazilbek-dev/SparrowTorrent/` ga olib borishini tekshiradi.
 - `libtorrent` moduli faqat `torrentclient/engine.py` da import qilinadi.
 - Windows “Resurslar monitori” (Resource Monitor) ning “Tarmoq” (Network) yorlig‘ida faqat ishtirokchilar, trekerlar, DHT va routeringiz bilan ulanishlar ko‘rinishi kerak. Yangilanishlarni tekshirish u yerda faqat “Yangilanishlarni tekshirish…” bosilgandan keyin yoki avtomatik tekshirish yoqilganda va faqat GitHub’ga ko‘rinadi. Statistika yig‘ilmaydi.
 
@@ -78,7 +78,7 @@ Bir tilning barcha matnlari bitta faylda: `torrentclient/i18n/<kod>.py`. O‘zbe
 1. Matnni `TEXTS` ichidan toping (songa bog‘liq shakllar `PLURALS` ichida) va tuzating. `{name}` kabi o‘rinbosarlarni va `{{ }}` qavslarini o‘zgartirmang.
 2. Testlarni ishga tushiring: `.venv\Scripts\python -m pytest tests/test_i18n_catalogs.py -q`. Ular yo‘qolgan kalitni, buzilgan o‘rinbosarni yoki asosiy ekrandagi texnik jargonni topadi.
 
-Kodga tegishni xohlamasangiz, [GitHub](https://github.com/Fazilbek-dev/TorrentClient/issues) da issue oching: hozirgi matn, uni qayerda ko‘rganingiz va to‘g‘ri varianti.
+Kodga tegishni xohlamasangiz, [GitHub](https://github.com/Fazilbek-dev/SparrowTorrent/issues) da issue oching: hozirgi matn, uni qayerda ko‘rganingiz va to‘g‘ri varianti.
 
 ## Dasturchilar uchun
 

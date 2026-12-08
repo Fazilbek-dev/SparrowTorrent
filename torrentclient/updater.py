@@ -21,7 +21,7 @@ from torrentclient.update_check import (
 
 # Без API GitHub: оно даёт без входа 60 запросов в час на адрес (общий адрес VPN или
 # провайдера исчерпывает их чужими запросами), а скачивание файлов выпуска так не ограничено.
-RELEASES_URL = "https://github.com/Fazilbek-dev/TorrentClient/releases"
+RELEASES_URL = "https://github.com/Fazilbek-dev/SparrowTorrent/releases"
 LATEST_MANIFEST_URL = RELEASES_URL + "/latest/download/update.json"
 USER_AGENT = "TorrentClient-updater"
 TIMEOUT = 30
