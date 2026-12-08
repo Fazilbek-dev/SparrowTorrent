@@ -47,6 +47,10 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 **Priorität der Dateien.** Auf der Registerkarte „Dateien“ hat jede Datei „Hoch“, „Normal“, „Niedrig“ oder „Nicht herunterladen“. Ein entferntes Häkchen bedeutet „Nicht herunterladen“.
 
+**Mit Freunden teilen.** „Teilen…“ in der Symbolleiste: Wählen Sie eine Datei oder einen Ordner und kopieren Sie den Link für einen Freund. Der Torrent wird nirgends bekannt gegeben, deshalb bekommt die Dateien nur, wer den Link hat (er wird in Sparrow Torrent geöffnet). Ihr Computer muss erreichbar sein: Der Router-Port wird per UPnP geöffnet. Ändert sich Ihre Adresse, kopieren Sie den Link erneut aus dem Torrent-Menü. Das Entfernen Ihres eigenen Teilens löscht die Dateien nicht.
+
+**Ruhezustand und Herunterfahren.** Während etwas heruntergeladen wird, wechselt der Computer nicht in den Ruhezustand (das lässt sich unter „Allgemein“ ausschalten). „Computer herunterfahren, wenn alles heruntergeladen ist“ gibt es im Zahnrad-Menü und im Infobereich, mit einem 60-Sekunden-Countdown und „Abbrechen“.
+
 **Ruhemodus.** Die Schildkröte unten im Fenster schaltet ruhige Geschwindigkeitsbegrenzungen ein (standardmäßig 1 MB/s Download, 205 KB/s Upload), damit Torrents nicht stören, wenn Sie das Internet brauchen. Unter „Einstellungen → Geschwindigkeit“ können Sie eigene Begrenzungen und einen Zeitplan nach Uhrzeit und Wochentagen festlegen.
 
 **Teilen bis.** „Einstellungen → Allgemein“: ohne Begrenzung, bis ich ebenso viel geteilt habe, 24 Stunden oder 7 Tage, und danach pausieren („Teilen beendet“) oder aus der Liste entfernen (Dateien bleiben). Ein Torrent kann in seinem Menü einen eigenen Wert haben.

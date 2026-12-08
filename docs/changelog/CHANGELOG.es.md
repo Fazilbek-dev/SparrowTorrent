@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.6.0
+
+Puedes compartir tus archivos con amigos de modo que solo los reciba quien tenga el enlace. Y el equipo ya no se suspende a mitad de una descarga y puede apagarse solo cuando todo se ha descargado.
+
+- “Compartir…” en la barra de herramientas y en el engranaje: elige un archivo o una carpeta, la aplicación crea un torrent con ellos, empieza a compartir y te da un enlace para un amigo. Ese torrent no se anuncia en ningún sitio: ni en la búsqueda de pares, ni a los trackers, ni en la red doméstica. Por eso solo puede encontrar y descargar los archivos quien tenga el enlace. Tu amigo lo abre en Sparrow Torrent y se conecta directamente contigo.
+- Para que tu amigo se conecte, tu equipo debe ser accesible desde internet: normalmente es la redirección de puertos en el router (UPnP), que viene activada por defecto. La ventana “Compartir con amigos” muestra si se pudo abrir el puerto. Si tu proveedor cambia tu dirección, hay que copiar el enlace de nuevo: “Copiar enlace para un amigo” en el menú del torrent. En el modo “A través de un proxy” no se puede compartir.
+- Quitar un torrent que compartes tú no borra tus archivos: son los originales.
+- “No dejar que el equipo se suspenda mientras haya descargas” en “Configuración → General”, activado por defecto. Compartir y los torrents en pausa no impiden que el equipo se suspenda.
+- “Apagar el equipo cuando todo se haya descargado” en el engranaje y en la bandeja. Cuando todo está descargado, aparece una ventana con una cuenta atrás de 60 segundos y el botón “Cancelar”. Los torrents en pausa porque ha desaparecido la VPN retrasan el apagado.
+- Si un enlace magnet tiene un solo origen, la aplicación vuelve a conectarse a él a los 10 segundos en lugar de al cabo de un minuto.
+
 ## 0.5.2
 
 Los torrents estorban menos: un modo silencioso para cuando necesitas internet, compartir durante el tiempo que decidas, y puedes ver una película sin esperar a que termine de descargarse.

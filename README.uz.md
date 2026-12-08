@@ -47,6 +47,10 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 **Fayllar ustuvorligi.** “Fayllar” yorlig‘ida har bir faylda “Yuqori”, “Oddiy”, “Past” yoki “Yuklab olinmasin” bor. Olib tashlangan belgi “Yuklab olinmasin” degani.
 
+**Do‘stlar bilan ulashish.** Asboblar panelidagi “Ulashish…”: fayl yoki jildni tanlang va do‘stingiz uchun havolani nusxalang. Torrent hech qayerda e’lon qilinmaydi, shuning uchun fayllarni faqat havolasi bor kishi oladi (uni Sparrow Torrent’da oching). Kompyuteringizga kirish mumkin bo‘lishi kerak: routerdagi port UPnP orqali ochiladi. Manzil o‘zgarsa, havolani torrent menyusidan qayta nusxalang. O‘zingiz tarqatayotgan torrentni olib tashlash fayllarni o‘chirmaydi.
+
+**Uyqu va o‘chirish.** Yuklab olish davomida kompyuter uxlab qolmaydi (buni “Asosiy” bo‘limida o‘chirib qo‘yish mumkin). “Hammasi yuklab olingach, kompyuterni o‘chirish” tishli g‘ildirak menyusida va trayda bor, 60 soniyalik sanoq va “Bekor qilish” bilan.
+
 **Sokin rejim.** Oynaning pastidagi toshbaqa sokin tezlik cheklovlarini yoqadi (odatda yuklab olish 1 MB/s, uzatish 205 KB/s), shunda internet kerak bo‘lganda torrentlar xalaqit bermaydi. “Sozlamalar → Tezlik” bo‘limida o‘z cheklovlaringizni va vaqt hamda hafta kunlari bo‘yicha jadvalni belgilash mumkin.
 
 **Tarqatish muddati.** “Sozlamalar → Asosiy”: cheklovsiz, hajmicha tarqatguncha, 24 soat yoki 7 kun, so‘ng pauza (“Tarqatish yakunlandi”) yoki ro‘yxatdan olib tashlash (fayllar qoladi). Torrent uchun uning menyusida o‘z qiymatini tanlash mumkin.

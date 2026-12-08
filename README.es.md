@@ -47,6 +47,10 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 **Prioridad de archivos.** En la pestaña “Archivos” cada archivo tiene “Alta”, “Normal”, “Baja” o “No descargar”. Una casilla sin marcar significa “No descargar”.
 
+**Compartir con amigos.** “Compartir…” en la barra de herramientas: elige un archivo o una carpeta y copia el enlace para un amigo. El torrent no se anuncia en ningún sitio, así que solo recibirá los archivos quien tenga el enlace (ábrelo en Sparrow Torrent). Tu equipo debe ser accesible: el puerto del router se abre por UPnP. Si tu dirección cambia, copia el enlace de nuevo desde el menú del torrent. Quitar un torrent que compartes tú no borra los archivos.
+
+**Suspensión y apagado.** Mientras hay descargas, el equipo no se suspende (puedes desactivarlo en “General”). “Apagar el equipo cuando todo se haya descargado” está en el engranaje y en la bandeja, con una cuenta atrás de 60 segundos y “Cancelar”.
+
 **Modo silencioso.** La tortuga de abajo en la ventana activa límites de velocidad silenciosos (por defecto 1 MB/s de descarga y 205 KB/s de subida) para que los torrents no estorben cuando necesitas internet. En “Configuración → Velocidad” puedes fijar tus propios límites y un horario por hora y días de la semana.
 
 **Compartir hasta.** “Configuración → General”: sin límite, hasta compartir tanto como pesa, 24 horas o 7 días, y después pausar (“Compartir terminado”) o quitar de la lista (los archivos se quedan). Un torrent puede tener su propio valor en su menú.

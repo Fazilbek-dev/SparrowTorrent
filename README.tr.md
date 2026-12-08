@@ -47,6 +47,10 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 
 **Dosya önceliği.** “Dosyalar” sekmesinde her dosyanın önceliği “Yüksek”, “Normal”, “Düşük” veya “İndirilmesin” olur. İşareti kaldırılmış kutu “İndirilmesin” demektir.
 
+**Arkadaşlarla paylaş.** Araç çubuğunda “Paylaş…”: bir dosya ya da klasör seçin ve arkadaşınız için bağlantıyı kopyalayın. Torrent hiçbir yerde duyurulmaz, bu yüzden dosyaları yalnızca bağlantıya sahip olan alabilir (bağlantıyı Sparrow Torrent’te açın). Bilgisayarınıza erişilebilmesi gerekir: modemdeki port UPnP ile açılır. Adresiniz değişirse bağlantıyı torrent menüsünden yeniden kopyalayın. Kendi paylaşımınızı kaldırmak dosyaları silmez.
+
+**Uyku ve kapatma.** İndirme sürerken bilgisayar uykuya geçmez (bunu “Genel” bölümünden kapatabilirsiniz). “Her şey indirildiğinde bilgisayarı kapat” dişli menüsünde ve bildirim alanında bulunur; 60 saniyelik geri sayım ve “İptal” ile birlikte.
+
 **Sessiz mod.** Pencerenin altındaki kaplumbağa, sessiz hız sınırlarını açar (varsayılan olarak indirme 1 MB/s, yükleme 205 KB/s); böylece internete ihtiyaç duyduğunuzda torrentler engel olmaz. “Ayarlar → Hız” bölümünde kendi sınırlarınızı ve saate ve haftanın günlerine göre bir zamanlama belirleyebilirsiniz.
 
 **Paylaşma sınırı.** “Ayarlar → Genel”: sınırsız, boyutu kadar paylaşana dek, 24 saat ya da 7 gün; sonra duraklat (“Paylaşım tamamlandı”) ya da listeden kaldır (dosyalar kalır). Bir torrentin menüsünde kendi değeri olabilir.

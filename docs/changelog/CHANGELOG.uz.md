@@ -1,5 +1,16 @@
 # O‘zgarishlar jurnali
 
+## 0.6.0
+
+Fayllaringizni do‘stlar bilan ulashishingiz mumkin, ularni faqat havolasi bor kishi oladi. Kompyuter esa endi yuklab olish o‘rtasida uxlab qolmaydi va hammasi yuklab olingach, o‘zi o‘chishi mumkin.
+
+- Asboblar paneli va tishli g‘ildirak menyusidagi “Ulashish…”: fayl yoki jildni tanlang, dastur undan torrent yasaydi, tarqatishni boshlaydi va do‘stingiz uchun havola beradi. Bunday torrent hech qayerda e’lon qilinmaydi: na ishtirokchilarni qidirishda, na trekerlarga, na uy tarmog‘ida. Shuning uchun fayllarni faqat havola bergan kishingiz topib, yuklab olishi mumkin. Do‘stingiz uni Sparrow Torrent’da ochadi va to‘g‘ridan-to‘g‘ri sizga ulanadi.
+- Do‘stingiz ulanishi uchun kompyuteringizga internetdan kirish mumkin bo‘lishi kerak: ko‘pincha bu routerdagi portni yo‘naltirish (UPnP), u odatda yoqilgan. “Do‘stlar bilan ulashish” oynasi port ochilganini yoki ochilmaganini ko‘rsatadi. Provayder manzilingizni o‘zgartirsa, havolani qayta nusxalash kerak: torrent menyusidagi “Do‘st uchun havolani nusxalash”. “Proksi orqali” rejimida ulashib bo‘lmaydi.
+- O‘zingiz tarqatayotgan torrentni olib tashlash fayllaringizni o‘chirmaydi: ular asl nusxalar.
+- “Sozlamalar → Asosiy” bo‘limida “Yuklab olish davomida kompyuter uxlab qolmasin”, odatda yoqilgan. Tarqatish va pauzadagi torrentlar kompyuterni uyg‘oq ushlamaydi.
+- Tishli g‘ildirak menyusida va trayda “Hammasi yuklab olingach, kompyuterni o‘chirish”. Hammasi tugagach, 60 soniya sanaydigan va “Bekor qilish” tugmali oyna paydo bo‘ladi. VPN yo‘qolgani uchun pauzaga qo‘yilgan torrentlar o‘chirishni kechiktiradi.
+- Magnet havolada manba bitta bo‘lsa, dastur unga bir daqiqadan keyin emas, 10 soniyadan keyin qayta ulanadi.
+
 ## 0.5.2
 
 Torrentlar kamroq xalaqit beradi: internet kerak bo‘lganda sokin rejim, o‘zingiz belgilagan muddatcha tarqatish va filmni yuklab bo‘lishini kutmay ko‘rish imkoniyati.

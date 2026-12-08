@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.6.0
+
+Dosyalarınızı arkadaşlarınızla, yalnızca bağlantıya sahip olan alabilecek şekilde paylaşabilirsiniz. Üstelik bilgisayar artık indirmenin ortasında uykuya geçmez ve her şey indirildiğinde kendini kapatabilir.
+
+- Araç çubuğundaki ve dişli menüsündeki “Paylaş…”: bir dosya ya da klasör seçin, uygulama ondan bir torrent yapar, paylaşmaya başlar ve size arkadaşınız için bir bağlantı verir. Böyle bir torrent hiçbir yerde duyurulmaz: ne eş aramasında, ne trackerlarda, ne de ev ağında. Bu yüzden dosyaları yalnızca bağlantıyı verdiğiniz kişi bulup indirebilir. Arkadaşınız bağlantıyı Sparrow Torrent’te açar ve doğrudan size bağlanır.
+- Arkadaşınızın bağlanabilmesi için bilgisayarınıza internetten erişilebilmesi gerekir: genellikle bu, modemdeki port yönlendirmesidir (UPnP) ve varsayılan olarak açıktır. “Arkadaşlarla paylaş” penceresi portun açılıp açılamadığını gösterir. Servis sağlayıcınız adresinizi değiştirirse bağlantıyı yeniden kopyalamanız gerekir: torrent menüsündeki “Arkadaş için bağlantıyı kopyala”. “proxy üzerinden” modunda paylaşım yapılamaz.
+- Kendi paylaşımınızı kaldırmak dosyalarınızı silmez: onlar orijinallerdir.
+- “Ayarlar → Genel” bölümünde “İndirme sürerken bilgisayarın uykuya geçmesine izin verme”, varsayılan olarak açık. Paylaşım ve duraklatılmış torrentler bilgisayarı uyanık tutmaz.
+- Dişli menüsünde ve bildirim alanında “Her şey indirildiğinde bilgisayarı kapat”. Her şey bittiğinde 60 saniyelik geri sayımı ve “İptal” düğmesi olan bir pencere açılır. VPN koptuğu için duraklatılan torrentler kapanmayı geciktirir.
+- Bir magnet bağlantısının yalnızca tek kaynağı varsa uygulama ona bir dakika yerine 10 saniye sonra yeniden bağlanır.
+
 ## 0.5.2
 
 Torrentler daha az engel olur: internete ihtiyaç duyduğunuzda sessiz mod, karar verdiğiniz kadar paylaşma ve bir filmi indirme bitmeden izleyebilme.

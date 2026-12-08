@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0
+
+You can share your files with friends so that only someone with the link can get them. And the computer no longer falls asleep in the middle of a download and can shut itself down when everything is downloaded.
+
+- “Share…” on the toolbar and in the gear menu: choose a file or a folder, the app makes a torrent from it, starts sharing and gives you a link for a friend. Such a torrent is never announced anywhere — not in peer search, not to trackers, not on the home network — so only the person you gave the link to can find and download the files. Your friend opens it in Sparrow Torrent and connects to you directly.
+- For your friend to connect, your computer must be reachable from the internet: usually that's port forwarding on the router (UPnP), which is on by default. The “Share” window shows whether the port could be opened. If your provider changes your address, copy the link again with “Copy link for a friend” in the torrent menu. Sharing isn't available in “Through a proxy” mode.
+- Removing your own share doesn't delete your files: they're the originals.
+- “Keep the computer awake while downloading” in “Settings → General”, on by default. Sharing and paused torrents don't keep it awake.
+- “Shut down the computer when everything is downloaded” in the gear menu and the tray. When everything is done, a window counts down 60 seconds with a “Cancel” button. Torrents paused because the VPN dropped delay the shutdown.
+- When a magnet link has only one source, the app reconnects to it after 10 seconds instead of a minute.
+
 ## 0.5.2
 
 Torrents get in the way less: a quiet mode for when you need the internet, sharing for as long as you decide, and you can watch a movie before it finishes downloading.

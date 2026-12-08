@@ -47,6 +47,10 @@ Les nombres, les tailles et la durée suivent les règles de la langue : « 0,
 
 **Priorité des fichiers.** Dans l’onglet « Fichiers », chaque fichier a « Haute », « Normale », « Basse » ou « Ne pas télécharger ». Une case décochée signifie « Ne pas télécharger ».
 
+**Partager avec des amis.** « Partager… » dans la barre d’outils : choisissez un fichier ou un dossier et copiez le lien pour un ami. Le torrent n’est annoncé nulle part, donc seule la personne qui a le lien obtiendra les fichiers (à ouvrir dans Sparrow Torrent). Votre ordinateur doit être joignable : le port du routeur est ouvert par UPnP. Si votre adresse change, copiez de nouveau le lien depuis le menu du torrent. Supprimer votre propre partage ne supprime pas les fichiers.
+
+**Veille et extinction.** Pendant un téléchargement, l’ordinateur ne se met pas en veille (on peut le désactiver dans « Général »). « Éteindre l’ordinateur quand tout est téléchargé » se trouve dans le menu de l’engrenage et dans la zone de notification, avec un compte à rebours de 60 secondes et « Annuler ».
+
 **Mode discret.** La tortue en bas de la fenêtre active des limites de vitesse discrètes (par défaut 1 Mo/s en téléchargement, 205 Ko/s en envoi) pour que les torrents ne gênent pas quand vous avez besoin d’internet. Dans « Paramètres → Vitesse », vous pouvez définir vos propres limites et un horaire par heure et jours de la semaine.
 
 **Partager jusqu’à.** « Paramètres → Général » : sans limite, jusqu’à avoir partagé autant, 24 heures ou 7 jours, puis mettre en pause (« Partage terminé ») ou retirer de la liste (les fichiers restent). Un torrent peut avoir sa propre valeur dans son menu.

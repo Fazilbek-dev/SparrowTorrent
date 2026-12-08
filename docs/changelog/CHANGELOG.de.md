@@ -1,5 +1,16 @@
 # Änderungsprotokoll
 
+## 0.6.0
+
+Sie können Ihre Dateien mit Freunden teilen, sodass nur Personen mit dem Link sie bekommen. Und der Computer schläft mitten im Download nicht mehr ein und kann sich selbst herunterfahren, wenn alles heruntergeladen ist.
+
+- „Teilen…“ in der Symbolleiste und im Zahnrad-Menü: Wählen Sie eine Datei oder einen Ordner, die App macht daraus einen Torrent, beginnt zu teilen und gibt Ihnen einen Link für einen Freund. Ein solcher Torrent wird nirgends bekannt gegeben: nicht bei der Suche nach Peers, nicht bei Trackern, nicht im Heimnetz. Deshalb kann nur die Person, der Sie den Link gegeben haben, die Dateien finden und herunterladen. Ihr Freund öffnet ihn in Sparrow Torrent und verbindet sich direkt mit Ihnen.
+- Damit sich Ihr Freund verbinden kann, muss Ihr Computer aus dem Internet erreichbar sein: Meist ist das die Portweiterleitung am Router (UPnP), die standardmäßig eingeschaltet ist. Das Fenster „Mit Freunden teilen“ zeigt, ob sich der Port öffnen ließ. Ändert Ihr Anbieter Ihre Adresse, müssen Sie den Link erneut kopieren: „Link für einen Freund kopieren“ im Torrent-Menü. Im Modus „Über einen Proxy“ ist Teilen nicht möglich.
+- Das Entfernen Ihres eigenen Teilens löscht Ihre Dateien nicht: Es sind die Originale.
+- „Computer während des Downloads nicht in den Ruhezustand wechseln lassen“ unter „Einstellungen → Allgemein“, standardmäßig eingeschaltet. Teilen und pausierte Torrents halten den Computer nicht wach.
+- „Computer herunterfahren, wenn alles heruntergeladen ist“ im Zahnrad-Menü und im Infobereich. Wenn alles fertig ist, erscheint ein Fenster mit einem 60-Sekunden-Countdown und der Schaltfläche „Abbrechen“. Torrents, die wegen eines weggefallenen VPN pausiert sind, verzögern das Herunterfahren.
+- Hat ein Magnet-Link nur eine Quelle, verbindet sich die App nach 10 Sekunden erneut mit ihr statt nach einer Minute.
+
 ## 0.5.2
 
 Torrents stören weniger: ein Ruhemodus für Zeiten, in denen Sie das Internet brauchen, Teilen so lange, wie Sie es festlegen, und einen Film können Sie ansehen, ohne das Ende des Downloads abzuwarten.

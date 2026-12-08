@@ -47,6 +47,10 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 **File priority.** On the “Files” tab every file has “High”, “Normal”, “Low” or “Don't download”. An unchecked box means “Don't download”.
 
+**Share with friends.** “Share…” on the toolbar: choose a file or a folder and copy the link for a friend. The torrent is never announced anywhere, so only someone with the link can get the files (open it in Sparrow Torrent). Your computer must be reachable: the router port is opened by UPnP. If your address changes, copy the link again from the torrent menu. Removing your own share doesn't delete the files.
+
+**Sleep and shutdown.** While something is downloading, the computer doesn't fall asleep (you can turn this off in “General”). “Shut down the computer when everything is downloaded” is in the gear menu and the tray, with a 60-second countdown and “Cancel”.
+
 **Quiet mode.** The turtle at the bottom of the window turns on quiet speed limits (by default 1 MB/s download, 205 KB/s upload) so torrents don't get in the way when you need the internet. In “Settings → Speed” you can set your own limits and a schedule by time and days of the week.
 
 **Share until.** “Settings → General”: no limit, until I've shared as much, 24 hours or 7 days, and then pause (“Sharing finished”) or remove from the list (the files stay). A torrent can have its own value in its menu.

@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.6.0
+
+Vous pouvez partager vos fichiers avec des amis de façon que seule la personne qui a le lien puisse les récupérer. Et l’ordinateur ne se met plus en veille en plein téléchargement, et il peut s’éteindre tout seul quand tout est téléchargé.
+
+- « Partager… » dans la barre d’outils et dans le menu de l’engrenage : choisissez un fichier ou un dossier, l’application en fait un torrent, commence à le partager et vous donne un lien pour un ami. Un tel torrent n’est annoncé nulle part : ni dans la recherche de pairs, ni aux trackers, ni sur le réseau local. Seule la personne à qui vous avez donné le lien peut donc trouver et télécharger les fichiers. Votre ami l’ouvre dans Sparrow Torrent et se connecte directement à vous.
+- Pour que votre ami puisse se connecter, votre ordinateur doit être joignable depuis internet : il s’agit en général de la redirection de port sur le routeur (UPnP), activée par défaut. La fenêtre « Partager avec des amis » indique si le port a pu être ouvert. Si votre fournisseur change votre adresse, il faut copier de nouveau le lien : « Copier le lien pour un ami » dans le menu du torrent. En mode « Via un proxy », le partage est impossible.
+- Supprimer votre propre partage ne supprime pas vos fichiers : ce sont les originaux.
+- « Empêcher la mise en veille de l’ordinateur pendant les téléchargements » dans « Paramètres → Général », activé par défaut. Le partage et les torrents en pause n’empêchent pas la mise en veille.
+- « Éteindre l’ordinateur quand tout est téléchargé » dans le menu de l’engrenage et dans la zone de notification. Quand tout est terminé, une fenêtre lance un compte à rebours de 60 secondes avec un bouton « Annuler ». Les torrents mis en pause parce que le VPN a disparu retardent l’extinction.
+- Quand un lien magnet n’a qu’une seule source, l’application s’y reconnecte au bout de 10 secondes au lieu d’une minute.
+
 ## 0.5.2
 
 Les torrents gênent moins : un mode discret pour quand vous avez besoin d’internet, un partage aussi longtemps que vous le décidez, et un film que l’on peut regarder sans attendre la fin du téléchargement.

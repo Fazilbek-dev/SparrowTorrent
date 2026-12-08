@@ -1,5 +1,16 @@
 # Registro de alterações
 
+## 0.6.0
+
+Você pode compartilhar seus arquivos com amigos de forma que só quem tem o link consiga pegá-los. E o computador não entra mais em suspensão no meio de um download e pode se desligar sozinho quando tudo for baixado.
+
+- “Compartilhar…” na barra de ferramentas e no menu da engrenagem: escolha um arquivo ou uma pasta, o aplicativo cria um torrent com eles, começa a compartilhar e dá um link para um amigo. Esse torrent não é anunciado em lugar nenhum: nem na busca de pares, nem para os trackers, nem na rede doméstica. Por isso só quem recebeu o link consegue encontrar e baixar os arquivos. O amigo abre o link no Sparrow Torrent e se conecta diretamente a você.
+- Para o amigo se conectar, o seu computador precisa estar acessível pela internet: em geral isso é o redirecionamento de porta no roteador (UPnP), que vem ligado por padrão. A janela “Compartilhar com amigos” mostra se foi possível abrir a porta. Se o provedor mudar o seu endereço, copie o link de novo: “Copiar link para um amigo” no menu do torrent. No modo “Por um proxy” não é possível compartilhar.
+- Remover o seu próprio compartilhamento não apaga os seus arquivos: eles são os originais.
+- “Não deixar o computador entrar em suspensão durante os downloads” em “Configurações → Geral”, ligado por padrão. Compartilhamento e torrents pausados não impedem a suspensão.
+- “Desligar o computador quando tudo for baixado” no menu da engrenagem e na bandeja. Quando tudo termina, aparece uma janela com contagem regressiva de 60 segundos e o botão “Cancelar”. Torrents pausados porque a VPN caiu atrasam o desligamento.
+- Quando um link magnet tem só uma fonte, o aplicativo se reconecta a ela após 10 segundos, e não após um minuto.
+
 ## 0.5.2
 
 Os torrents atrapalham menos: um modo silencioso para quando você precisa da internet, compartilhamento pelo tempo que você decidir, e dá para assistir a um filme sem esperar o fim do download.

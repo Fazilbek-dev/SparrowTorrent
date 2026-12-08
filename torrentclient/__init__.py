@@ -1,4 +1,4 @@
-__version__ = "0.5.2"
+__version__ = "0.6.0"
 AUTHOR = "Fazilbek (Fazilbek-dev)"  # имя автора — везде одинаково, не переводится
 APP_NAME = "Sparrow Torrent"  # имя в интерфейсе
 INTERNAL_NAME = "TorrentClient"  # имя приложения в Qt, мьютекс, канал, ключи реестра
