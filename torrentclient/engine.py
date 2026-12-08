@@ -326,10 +326,7 @@ def _settings_pack(s: Settings, bind: list[str] | None = None, proxy_password: s
         "rate_limit_ip_overhead": False,
         # Сколько при выходе ждать ответа трекеров на «остановлен», секунды.
         "stop_tracker_timeout": 2,
-        # Повторное подключение к участнику — через 10 с, а не 60 (по умолчанию libtorrent).
-        # Пока правило «программа» держит файлы magnet-ссылки на «пропустить», торрент «готов», и
-        # libtorrent отключается от раздающего; у ссылки от друга он единственный (0.6.0).
-        "min_reconnect_time": 10,
+        "min_reconnect_time": 60,  # см. Engine._fast_reconnect
         # TorrentFinished ждёт два alert'а подряд, а категория peer даёт их много: без запаса
         # переполненная очередь молча теряет события.
         "alert_queue_size": 10000,
@@ -588,6 +585,10 @@ class Engine:
         self.external_address = ""
         self.port_mapped: bool | None = None
         self._share_retry: dict[str, float] = {}  # когда последний раз звали адреса из ссылки
+        # Повторное подключение через 10 с, а не 60, — только пока качается торрент «только по
+        # ссылке»: пока правило «программа» держит файлы на «пропустить», торрент «готов», и
+        # libtorrent отключается от раздающего, а у ссылки от друга он единственный.
+        self._fast_reconnect = False
         self._ensure_port(settings)
         self._ses = lt.session(self._session_params(settings))
         self._handles: dict[str, lt.torrent_handle] = {}
@@ -647,7 +648,10 @@ class Engine:
         return params
 
     def _pack(self, s: Settings) -> dict:
-        return _settings_pack(s, self._bind, self._proxy_password(s), self.quiet) | self._overrides
+        pack = _settings_pack(s, self._bind, self._proxy_password(s), self.quiet)
+        if self._fast_reconnect:
+            pack["min_reconnect_time"] = 10
+        return pack | self._overrides
 
     def set_quiet(self, on: bool) -> None:
         """Тихий режим: тихие ограничения скорости вместо обычных (или обратно)."""
@@ -774,6 +778,9 @@ class Engine:
         if self._settings.hide_mode != "vpn":
             return
         self._bind = list(addresses) if addresses else None
+        # Адрес, узнанный до смены привязки (например, настоящий без VPN), больше не годится.
+        self.external_address = ""
+        self.port_mapped = None
         self._ses.apply_settings(self._pack(self._settings))
         if addresses:
             self.resume(self.vpn_paused())
@@ -836,7 +843,9 @@ class Engine:
         """Свой торрент «только по ссылке»: файлы уже лежат в `save_path`. Раздаётся всегда
         (вне очереди) и не подчиняется «Раздавать до…»."""
         atp = lt.load_torrent_buffer(torrent)
-        atp.flags = int(atp.flags) | _HIDDEN
+        # seed_mode: файлы только что посчитаны — без второй полной проверки (libtorrent сверяет
+        # каждую часть, когда отдаёт её впервые).
+        atp.flags = int(atp.flags) | _HIDDEN | int(lt.torrent_flags.seed_mode)
         tid = self._add(atp, atp.ti.info_hashes(), save_path, True, "normal",
                         {"private_share": True, "own_share": True})
         h = self._handles[tid]
@@ -890,7 +899,11 @@ class Engine:
             self.external_address = address
 
     def _port_mapping(self, ok: bool) -> None:
-        self.port_mapped = ok
+        """Удача одного способа (UPnP или NAT-PMP) важнее отказа другого."""
+        if ok:
+            self.port_mapped = True
+        elif self.port_mapped is None:
+            self.port_mapped = False
 
     def _add(self, atp, ih, save_path: str, start: bool, priority: Priority,
              meta: dict | None = None) -> str:
@@ -999,7 +1012,15 @@ class Engine:
                     events += self._torrent_alert(tid, a)
         self._apply_seed_limits()
         self._retry_share_peers()
+        self._update_fast_reconnect()
         return events
+
+    def _update_fast_reconnect(self) -> None:
+        want = any(v.private_share and not v.own_share and v.progress < 1
+                   and v.state in ("downloading", "metadata") for v in self._views.values())
+        if want != self._fast_reconnect:
+            self._fast_reconnect = want
+            self._ses.apply_settings({"min_reconnect_time": 10 if want else 60})
 
     def _retry_share_peers(self) -> None:
         """Торрент «только по ссылке» качается, а соединения нет: других источников у него нет —
@@ -1539,10 +1560,15 @@ class Engine:
             self._save_meta()
         for tid in tids:
             self._errored.discard(tid)
-        for h in self._each(tids):
+        for tid in tids:
+            h = self._handles.get(tid)
+            if h is None:
+                continue
             # После ошибки (например, диска) libtorrent держит торрент на паузе, пока её не снять.
             h.clear_error()
-            h.set_flags(lt.torrent_flags.auto_managed)
+            # Своя раздача «Поделиться» — всегда вне очереди: иначе друг мог бы не подключиться.
+            if not self.is_own_share(tid):
+                h.set_flags(lt.torrent_flags.auto_managed)
             h.resume()
 
     def pause_all(self) -> None:
@@ -1650,7 +1676,8 @@ class Engine:
         h.move_storage(save_path, lt.move_flags_t.reset_save_path)
         h.clear_error()
         h.force_recheck()
-        h.set_flags(lt.torrent_flags.auto_managed)
+        if not self.is_own_share(tid):
+            h.set_flags(lt.torrent_flags.auto_managed)
         h.resume()
         self._errored.discard(tid)
 

@@ -802,11 +802,13 @@ class MainWindow(QMainWindow):
 
     def share_addresses(self) -> list[str]:
         """Адреса для ссылки «Поделиться»: внешний (от libtorrent) и в домашней сети; в режиме
-        «Через VPN» — только адреса VPN-подключения."""
-        if self._settings.hide_mode == "vpn":
-            return self._engine.vpn_addresses()
+        «Через VPN» — внешний, узнанный через VPN, и адреса самого VPN-подключения."""
         external, _mapped = self._engine.network_reach()
         found = [external] if external else []
+        if self._settings.hide_mode == "vpn":
+            # Адрес, узнанный через VPN (движок забывает прежний при смене привязки), и адрес
+            # самого VPN-подключения (для VPN-сетей вроде Tailscale).
+            return found + [a for a in self._engine.vpn_addresses() if a not in found]
         for adapter in self._list_adapters():
             if not netif.usable(adapter):
                 continue
@@ -885,7 +887,10 @@ class MainWindow(QMainWindow):
 
     def _arm_shutdown(self, checked: bool) -> None:
         self._finished_since_armed = False
-        if checked and not self._unfinished():
+        if not checked:
+            self._close_countdown()
+            return
+        if not self._unfinished():
             self.act_shutdown_when_done.setChecked(False)
             self._show_info(t("shutdown.nothing"))
 
@@ -897,16 +902,33 @@ class MainWindow(QMainWindow):
         self.shutdown_dialog = dialog
         dialog.expired.connect(self._shutdown_now)
         dialog.rejected.connect(self._shutdown_cancelled)
+        dialog.tick.connect(self._recheck_countdown)
         dialog.show()
         dialog.raise_()
 
+    def _close_countdown(self) -> None:
+        dialog, self.shutdown_dialog = self.shutdown_dialog, None
+        if dialog is not None:
+            dialog.close_quietly()
+
+    def _recheck_countdown(self) -> None:
+        """Во время отсчёта снова что-то качается (например, добавили ссылку) — отсчёт прочь,
+        отметка остаётся: выключение после новой загрузки."""
+        if self._unfinished():
+            self._finished_since_armed = False
+            self._close_countdown()
+
     def _shutdown_cancelled(self) -> None:
+        if self.shutdown_dialog is None:
+            return  # закрыто программой, а не «Отмена»
         self.act_shutdown_when_done.setChecked(False)
         self._finished_since_armed = False
         self.shutdown_dialog = None
 
     def _shutdown_now(self) -> None:
         self.shutdown_dialog = None
+        if not self.act_shutdown_when_done.isChecked() or self._unfinished():
+            return  # сняли отметку или снова что-то качается
         self.act_shutdown_when_done.setChecked(False)
         self._engine.save_dirty()
         self.save_window_geometry()

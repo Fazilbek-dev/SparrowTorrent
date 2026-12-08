@@ -1785,3 +1785,34 @@ def test_tray_has_shutdown_item(qtbot, engine, tmp_path):
     assert w.act_shutdown_when_done in w.tray.menu.actions()
     assert w.act_shutdown_when_done in w.gear_menu.actions()
     w.timer.stop()
+
+
+def test_unticking_cancels_countdown_and_rechecks(qtbot, engine, payload, tmp_path, monkeypatch):
+    from torrentclient.engine import TorrentFinished
+    from PySide6.QtCore import Qt
+    w, _, shut = _power_window(qtbot, engine, tmp_path)
+    tid = engine.add_torrent_file(payload.torrent, str(tmp_path / "dl"))
+    w._tick()
+    qtbot.waitUntil(lambda: w.model.rowCount() and w.model.view_at(0).state != "checking",
+                    timeout=5000)
+    w.act_shutdown_when_done.trigger()
+    w._on_events([TorrentFinished(tid, "x")])
+    busy = {"v": False}
+    monkeypatch.setattr("torrentclient.power.unfinished", lambda *a: busy["v"])
+    w._check_shutdown()
+    dialog = w.shutdown_dialog
+    assert dialog.windowModality() == Qt.WindowModality.ApplicationModal
+    w.act_shutdown_when_done.trigger()  # сняли галочку во время отсчёта
+    assert w.shutdown_dialog is None and not dialog.isVisible()
+    # Снова отметили; во время отсчёта началась новая загрузка — отсчёт закрывается.
+    w.act_shutdown_when_done.setChecked(True)
+    w._finished_since_armed = True
+    w._check_shutdown()
+    dialog = w.shutdown_dialog
+    busy["v"] = True
+    for _ in range(60):
+        if w.shutdown_dialog is None:
+            break
+        dialog._step()
+    assert shut == []
+    w.timer.stop()

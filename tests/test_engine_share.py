@@ -127,7 +127,56 @@ def test_network_alerts(make_engine):
 
     e._network_alert(Ext())
     assert e.external_address == "203.0.113.7"
-    e._port_mapping(True)
-    assert e.port_mapped is True
     e._port_mapping(False)
     assert e.port_mapped is False
+    e._port_mapping(True)
+    assert e.port_mapped is True
+
+
+# --- итоговая проверка 0.6.0 ---
+
+def test_own_share_stays_out_of_queue_after_resume(make_engine, tmp_path):
+    sender, tid, _ = _share(make_engine, tmp_path)
+    sender.pause([tid])
+    sender.resume([tid])
+    assert not int(sender._handles[tid].flags()) & int(lt.torrent_flags.auto_managed)
+    sender.resume_all()
+    assert not int(sender._handles[tid].flags()) & int(lt.torrent_flags.auto_managed)
+
+
+def test_own_share_is_not_rechecked(make_engine, tmp_path):
+    folder = _folder(tmp_path / "mine")
+    sender = make_engine("sender")
+    tid = sender.add_share(make_share_torrent(str(folder)), str(folder.parent))
+    assert int(sender._handles[tid].flags()) & int(lt.torrent_flags.seed_mode)
+
+
+def test_port_status_success_wins_over_other_transport_error(make_engine):
+    e = make_engine()
+    e._port_mapping(True)
+    e._port_mapping(False)  # например, NAT-PMP не ответил, а UPnP открыл порт
+    assert e.port_mapped is True
+    other = make_engine("other")
+    other._port_mapping(False)
+    assert other.port_mapped is False
+
+
+def test_vpn_change_forgets_external_address(make_engine):
+    e = make_engine("data", Settings(hide_mode="vpn", vpn_adapter="{g}"))
+
+    class Ext:
+        external_address = "198.51.100.9"
+
+    e._network_alert(Ext())
+    e.set_vpn_addresses(["10.8.0.2"])
+    assert e.external_address == ""
+
+
+def test_fast_reconnect_only_while_link_download(make_engine, tmp_path):
+    e = make_engine()
+    assert e._ses.get_settings()["min_reconnect_time"] == 60
+    link = "magnet:?xt=urn:btih:" + "ef" * 20 + "&dn=x&x.pe=127.0.0.1:1&x.sparrow=private"
+    tid = e.add_magnet(link, str(tmp_path / "dl"))
+    wait_until(lambda: e._ses.get_settings()["min_reconnect_time"] == 10, e)
+    e.remove([tid])
+    wait_until(lambda: e._ses.get_settings()["min_reconnect_time"] == 60, e)

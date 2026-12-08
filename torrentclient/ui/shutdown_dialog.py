@@ -13,11 +13,14 @@ COUNTDOWN = 60  # секунд
 
 class ShutdownDialog(QDialog):
     expired = Signal()  # отсчёт закончился — выключать
+    tick = Signal()  # каждую секунду (окно проверяет, не началось ли что-то новое)
 
     def __init__(self, parent: QWidget | None = None, seconds: int = COUNTDOWN) -> None:
         super().__init__(parent)
         self.setWindowTitle(t("shutdown.title"))
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        # Поверх и других открытых окон программы: иначе «Отмена» была бы недоступна.
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.seconds_left = seconds
         col = QVBoxLayout(self)
         col.setContentsMargins(20, 18, 20, 18)
@@ -34,12 +37,23 @@ class ShutdownDialog(QDialog):
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._step)
         self._timer.start()
+        self._closed = False
         self._show()
+
+    def close_quietly(self) -> None:
+        """Закрыть без «Отмена» (сняли галочку, началась загрузка): отсчёт остановлен."""
+        self._closed = True
+        self._timer.stop()
+        self.hide()
+        self.deleteLater()
 
     def _show(self) -> None:
         self.label.setText(t("shutdown.countdown", seconds=self.seconds_left))
 
     def _step(self) -> None:
+        self.tick.emit()
+        if self._closed:
+            return  # окно закрыли из-за новой загрузки или снятой галочки
         self.seconds_left -= 1
         if self.seconds_left <= 0:
             self._timer.stop()
