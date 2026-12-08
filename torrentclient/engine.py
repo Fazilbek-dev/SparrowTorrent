@@ -237,9 +237,11 @@ def _privacy_pack(s: Settings, bind: list[str] | None, proxy_password: str) -> d
     return out
 
 
-def _settings_pack(s: Settings, bind: list[str] | None = None, proxy_password: str = "") -> dict:
+def _settings_pack(s: Settings, bind: list[str] | None = None, proxy_password: str = "",
+                   quiet: bool = False) -> dict:
     """Настройки сессии из Settings. Лимиты и размеры очередей приводятся к допустимым границам.
-    `bind` — адреса VPN-подключения (режим «Через VPN»), `proxy_password` — расшифрованный пароль.
+    `bind` — адреса VPN-подключения (режим «Через VPN»), `proxy_password` — расшифрованный пароль,
+    `quiet` — тихий режим: ограничения скорости — тихие (`quiet_down_kib`/`quiet_up_kib`).
 
     Порт не проверяется: его заранее приводит `Engine._ensure_port`.
     """
@@ -255,8 +257,8 @@ def _settings_pack(s: Settings, bind: list[str] | None = None, proxy_password: s
         "out_enc_policy": int(enc),
         "in_enc_policy": int(enc),
         "allowed_enc_level": int(lt.enc_level.both),
-        "download_rate_limit": max(0, s.download_limit_kib) * 1024,
-        "upload_rate_limit": max(0, s.upload_limit_kib) * 1024,
+        "download_rate_limit": max(0, s.quiet_down_kib if quiet else s.download_limit_kib) * 1024,
+        "upload_rate_limit": max(0, s.quiet_up_kib if quiet else s.upload_limit_kib) * 1024,
         "active_downloads": max(1, s.max_active_downloads),
         "active_seeds": max(1, s.max_active_seeds),
         "active_limit": max(1, s.max_active_total),
@@ -511,6 +513,7 @@ class Engine:
         # Адреса VPN-подключения в режиме «Через VPN»; None — подключения нет (или ещё не
         # опрошено): привязка к 127.0.0.1, наружу ничего не уходит.
         self._bind: list[str] | None = None
+        self.quiet = False  # тихий режим (решает главное окно по расписанию и щелчку)
         self._ensure_port(settings)
         self._ses = lt.session(self._session_params(settings))
         self._handles: dict[str, lt.torrent_handle] = {}
@@ -570,7 +573,13 @@ class Engine:
         return params
 
     def _pack(self, s: Settings) -> dict:
-        return _settings_pack(s, self._bind, self._proxy_password(s)) | self._overrides
+        return _settings_pack(s, self._bind, self._proxy_password(s), self.quiet) | self._overrides
+
+    def set_quiet(self, on: bool) -> None:
+        """Тихий режим: тихие ограничения скорости вместо обычных (или обратно)."""
+        if on != self.quiet:
+            self.quiet = on
+            self._ses.apply_settings(self._pack(self._settings))
 
     @staticmethod
     def _proxy_password(s: Settings) -> str:
