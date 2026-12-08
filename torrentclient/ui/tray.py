@@ -79,6 +79,12 @@ class Tray(QObject):
             self._click_target = None
             self.icon.showMessage(APP_NAME, t("tray.finished", name=name))
 
+    def notify_finished_with_programs(self, tid: str, name: str) -> None:
+        """Скачано всё выбранное, а программы, снятые правилом, — нет: клик открывает файлы."""
+        if self.available:
+            self._click_target = ("files", tid)
+            self.icon.showMessage(APP_NAME, t("tray.finished_programs", name=name))
+
     def notify_programs(self, tid: str, name: str) -> None:
         """Правило сняло программы у magnet-ссылки: клик открывает её файлы."""
         if self.available:

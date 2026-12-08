@@ -632,12 +632,15 @@ class Engine:
                    subfolder: bool = True, priority: Priority = "normal") -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
+        # Выбор файлов из самой ссылки («&so=», BEP 53) — номера файлов торрента с pad-файлами.
+        chosen = [int(p) for p in atp.file_priorities]
         # Ничего не качать, пока правило «программа» не посмотрит на файлы (_apply_skip_programs).
         atp.file_priorities = [0] * MAGNET_HOLD_FILES
         before = _dir_names(save_path)
         tid = self._add(atp, atp.info_hashes, save_path, start, priority,
                         {"subfolder": subfolder, "subfolder_applied": False,
-                         "skip_programs": True})
+                         "skip_programs": True}
+                        | ({"magnet_files": chosen} if chosen else {}))
         if not subfolder:
             self._names_before[tid] = (save_path, before)
         return tid
@@ -846,9 +849,16 @@ class Engine:
         programs, disguised = safety.classify([p for _, p in _real_paths(h, ti.layout())])
         values: dict = {"skip_programs_applied": True}
         events: list[Event] = []
-        # До этого все файлы стояли на «пропустить» (MAGNET_HOLD_FILES): теперь — все, кроме программ.
+        # До этого все файлы стояли на «пропустить» (MAGNET_HOLD_FILES): теперь — все, кроме
+        # программ, а если ссылка сама выбирала файлы («&so=»), — выбранные, кроме программ.
         skipped = set(programs)
-        prios = [0 if i in skipped else 4 for i in range(len(self.files(tid)))]
+        chosen = m.get("magnet_files")
+        regular = _regular_files(ti.layout())
+        if chosen:
+            base = [chosen[r] if r < len(chosen) else 0 for r in regular]
+        else:
+            base = [4] * len(regular)
+        prios = [0 if i in skipped else p for i, p in enumerate(base)]
         self.set_file_priorities(tid, prios)
         if programs:
             values["skipped_programs"] = programs
@@ -881,18 +891,22 @@ class Engine:
         for i in self.skipped_programs(tid):
             if i not in locked:
                 prios[i] = 4
+        # set_file_priorities снимает признак паузы правилом, когда что-то выбрано.
+        paused_by_rule = bool(self._meta.get(tid, {}).get("programs_paused"))
         self.set_file_priorities(tid, prios)
-        m = self._meta.get(tid, {})
-        if m.pop("programs_paused", None) is not None:
-            self._save_meta()
-            if any(prios):
-                # Состояние «загрузка» было ещё до паузы, и state_changed больше не придёт.
-                self._downloading.add(tid)
-                self.resume([tid])
+        if paused_by_rule and any(prios):
+            self.resume([tid])
 
     def _forget_ticked_programs(self, tid: str, priorities: list[int]) -> None:
-        """Программы, на которые поставили галочку, правилу больше не принадлежат."""
+        """Программы, на которые поставили галочку, правилу больше не принадлежат. Торрент из
+        одних программ, где что-то выбрали вручную, больше не «поставлен на паузу правилом»:
+        иначе докачанный файл остался бы без пометки «из интернета» и без «Скачано»."""
         m = self._meta.get(tid)
+        if m is not None and m.get("programs_paused") and any(priorities):
+            del m["programs_paused"]
+            self._save_meta()
+            # Состояние «загрузка» могло быть ещё до паузы, и state_changed не придёт.
+            self._downloading.add(tid)
         listed = m.get("skipped_programs") if m is not None else None
         if not listed:
             return

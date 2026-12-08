@@ -318,3 +318,19 @@ def test_show_files_selects_torrent_and_files_tab(qtbot, make_window, engine, pa
     w.show_files(tid)
     assert w.selected_tids() == [tid]
     assert w.details.currentWidget() is w.details.files_page
+
+
+def test_finished_with_skipped_programs_points_to_files(qtbot, make_window, engine, monkeypatch):
+    w = make_window()
+    w.tray.available = True
+    shown, opened = [], []
+    monkeypatch.setattr(w.tray.icon, "showMessage", lambda *a: shown.append(a[:2]))
+    monkeypatch.setattr(w, "show_files", opened.append)
+    monkeypatch.setattr(engine, "skipped_programs", lambda tid: [1] if tid == "t1" else [])
+    w._on_events([TorrentFinished("t1", "Игра")])
+    assert shown == [("Sparrow Torrent", "Скачано: Игра. Программы из него не скачивались — "
+                                         "нажмите, чтобы посмотреть.")]
+    w.tray.icon.messageClicked.emit()
+    assert opened == ["t1"]
+    w._on_events([TorrentFinished("t2", "Фильм")])
+    assert shown[-1] == ("Sparrow Torrent", "Скачано: Фильм")

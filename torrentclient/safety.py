@@ -35,7 +35,9 @@ BIDI_CONTROLS = frozenset("‪‫‬‭‮⁦⁧⁨⁩‎‏")
 
 ZONE_IDENTIFIER = "[ZoneTransfer]\r\nZoneId=3\r\n"
 
-_SPACES_BEFORE_EXT = re.compile(r" {3,}$")
+# Пробелы любого вида (в том числе неразрывные и широкие), три и больше перед расширением.
+_SPACES_BEFORE_EXT = re.compile(r"\s{3,}$")
+_TRAILING_FILLER = re.compile(r"[\s._]+$")
 
 
 def _base_name(path: str) -> str:
@@ -46,9 +48,10 @@ def _base_name(path: str) -> str:
 
 
 def _split(name: str) -> tuple[str, str]:
-    """(имя без расширения, расширение в нижнем регистре); без точки — расширения нет."""
+    """(имя без расширения, расширение в нижнем регистре); без точки — расширения нет.
+    `.exe` — пустое имя и расширение `exe`: Windows запускает и такой файл."""
     stem, dot, ext = name.rpartition(".")
-    if not dot or not stem:
+    if not dot:
         return name, ""
     return stem, ext.lower()
 
@@ -67,7 +70,7 @@ def is_disguised(path: str) -> bool:
         return True
     if _SPACES_BEFORE_EXT.search(stem):
         return True
-    inner = _split(stem.rstrip(" ._"))[1]
+    inner = _split(_TRAILING_FILLER.sub("", stem))[1]
     return inner in CONTENT_EXTENSIONS
 
 

@@ -330,6 +330,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Hammasini pauza qilish",
     "tray.resume_all": "Hammasini davom ettirish",
     "tray.finished": "Yuklab olindi: {name}",
+    "tray.finished_programs": "Yuklab olindi: {name}. Undagi dasturlar yuklab olinmadi — ko‘rish uchun bosing.",
     "tray.programs": "“{name}” ichida dasturlar bor — ular yuklab olinmayapti. Ko‘rish uchun bosing.",
     "tray.update": "{app} {version}. Yangilash uchun bosing.",
 }

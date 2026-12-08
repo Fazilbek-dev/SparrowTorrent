@@ -71,3 +71,15 @@ def test_mark_write_error_is_logged(tmp_path, monkeypatch, caplog):
     with caplog.at_level(logging.INFO, logger="torrentclient"):
         assert not mark_from_internet(str(f))
     assert any("no streams" in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("name", [".exe", ".LNK", "a/.bat"])
+def test_bare_extension_is_program(name):
+    # Windows запускает и файл, у которого есть только расширение.
+    assert is_program(name)
+
+
+@pytest.mark.parametrize("name", ["film.mp4   .exe", "film.mp4　.exe",
+                                  "film.mkv .exe", "clip   .scr"])
+def test_disguise_with_non_ascii_spaces(name):
+    assert is_disguised(name)

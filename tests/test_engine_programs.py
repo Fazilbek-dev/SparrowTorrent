@@ -227,3 +227,38 @@ def test_hold_survives_restart_before_metadata(make_engine, tmp_path):
     _idle(2, seed, leech, events=events)
     assert all(not Path(p).exists() or Path(p).stat().st_size == 0
                for p in leech.file_paths(tid))
+
+
+def test_hand_ticked_program_in_paused_torrent_finishes_with_mark(make_engine, tmp_path):
+    payload = make_payload(tmp_path / "p", file_names=("data.exe", "фильм.mp4.exe"))
+    seed = _seed(make_engine, payload)
+    leech = make_engine("leech")
+    tid = leech.add_magnet(_magnet(payload.torrent), str(tmp_path / "dl"))
+    events = []
+    _skipped_event(seed, leech, tid, events)
+    _idle(1, seed, leech, events=events)
+    assert _view(leech, tid).state == "paused"
+    fake = _index(leech, tid, "фильм.mp4.exe")
+    leech.set_file_priorities(tid, [4 if i == fake else 0 for i in range(2)])
+    assert "programs_paused" not in leech._meta[tid]
+    leech.resume([tid])
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    wait_until(lambda: any(isinstance(e, TorrentFinished) for e in events),
+               seed, leech, events=events)
+    assert Path(leech.file_paths(tid)[fake] + ":Zone.Identifier").read_bytes() == ZONE
+
+
+def test_magnet_select_only_is_kept(make_engine, tmp_path):
+    # BEP 53: «&so=» выбирает файлы; правило «программа» этот выбор не расширяет.
+    payload = make_payload(tmp_path / "p", file_names=("a.mkv", "b.txt"))
+    seed = _seed(make_engine, payload)
+    leech = make_engine("leech")
+    first = [Path(p).name for p, _ in read_torrent(payload.torrent).files][0]
+    tid = leech.add_magnet(_magnet(payload.torrent) + "&so=0", str(tmp_path / "dl"))
+    events = []
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    wait_until(lambda: any(isinstance(e, TorrentFinished) for e in events),
+               seed, leech, events=events)
+    prios = {Path(f.path).name: f.priority for f in leech.files(tid)}
+    assert prios[first] == 4
+    assert [p for name, p in prios.items() if name != first] == [0]

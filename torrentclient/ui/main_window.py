@@ -550,7 +550,10 @@ class MainWindow(QMainWindow):
             log.debug("Событие движка: %s", ev)
             self.remove_flow.on_event(ev)
             if isinstance(ev, TorrentFinished):
-                self.tray.notify_finished(ev.name)
+                if self._engine.skipped_programs(ev.tid):
+                    self.tray.notify_finished_with_programs(ev.tid, ev.name)
+                else:
+                    self.tray.notify_finished(ev.name)
             elif isinstance(ev, ProgramsSkipped):
                 self.tray.notify_programs(ev.tid, ev.name)
 

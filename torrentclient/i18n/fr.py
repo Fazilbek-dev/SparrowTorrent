@@ -336,6 +336,7 @@ TEXTS: dict[str, str] = {
     "tray.pause_all": "Tout mettre en pause",
     "tray.resume_all": "Tout reprendre",
     "tray.finished": "Téléchargé : {name}",
+    "tray.finished_programs": "Téléchargé : {name}. Ses programmes n’ont pas été téléchargés. Cliquez pour les voir.",
     "tray.programs": "« {name} » contient des programmes, qui ne sont pas téléchargés. Cliquez pour les voir.",
     "tray.update": "{app} {version}. Cliquez pour mettre à jour.",
 }
