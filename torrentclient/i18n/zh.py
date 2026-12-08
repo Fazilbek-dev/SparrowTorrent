@@ -92,6 +92,8 @@ TEXTS: dict[str, str] = {
     "priority.skip": "不下载",
     # Приоритет папки, у файлов которой приоритеты разные.
     "priority.mixed": "混合",
+    "programs.program_tip": "程序：双击即会运行",
+    "programs.disguised_tip": "此文件伪装成其他文件，实际上是程序",
     "priority.hint.high": "高：立即开始，其他种子等待",
     "priority.hint.normal": "普通：按顺序等待",
     "priority.hint.low": "低：等其他种子完成后开始",

@@ -94,6 +94,8 @@ TEXTS: dict[str, str] = {
     "priority.skip": "İndirilmesin",
     # Приоритет папки, у файлов которой приоритеты разные.
     "priority.mixed": "Karışık",
+    "programs.program_tip": "Program: çift tıklayınca çalışır",
+    "programs.disguised_tip": "Bu dosya başka bir şeymiş gibi görünüyor ama aslında bir program",
     "priority.hint.high": "Yüksek — hemen başlar, diğerleri bekler",
     "priority.hint.normal": "Normal — sırası gelince başlar",
     "priority.hint.low": "Düşük — başka biri bitince başlar",

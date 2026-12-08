@@ -98,6 +98,8 @@ TEXTS: dict[str, str] = {
     "priority.skip": "Yuklab olinmasin",
     # Приоритет папки, у файлов которой приоритеты разные.
     "priority.mixed": "Aralash",
+    "programs.program_tip": "Dastur: ikki marta bosilganda ishga tushadi",
+    "programs.disguised_tip": "Bu fayl o‘zini boshqa fayl qilib ko‘rsatmoqda, aslida esa dastur",
     "priority.hint.high": "Yuqori — darhol boshlanadi, qolganlari kutadi",
     "priority.hint.normal": "Oddiy — navbatini kutadi",
     "priority.hint.low": "Past — boshqasi tugagach boshlanadi",

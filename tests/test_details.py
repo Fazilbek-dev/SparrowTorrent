@@ -291,3 +291,71 @@ def test_nothing_selected_clears_details(panel, engine, tid):
     assert panel.hash_label.text() == ""
     assert not panel.open_folder_button.isEnabled()
 
+
+
+# --- программы в торренте: значки и «запертые» (маскирующиеся) файлы ---
+
+def _program_tree(qtbot):
+    from torrentclient.engine import FileView
+    from torrentclient.ui.details import FileTree
+    tree = FileTree()
+    qtbot.addWidget(tree)
+    tree.set_files([FileView(0, "d/a.mkv", 10, 0.0, 0),
+                    FileView(1, "d/фильм.mp4.exe", 10, 0.0, 0),
+                    FileView(2, "d/setup.exe", 10, 0.0, 0)])
+    tree.set_marks([1, 2], [1])
+    return tree, tree.topLevelItem(0)
+
+
+def test_folder_check_skips_locked(qtbot):
+    tree, folder = _program_tree(qtbot)
+    assert tree.locked() == {1}
+    folder.setCheckState(0, Qt.CheckState.Checked)
+    assert tree.priorities() == [4, 0, 4]
+    assert folder.checkState(0) == Qt.CheckState.PartiallyChecked
+    folder.setCheckState(0, Qt.CheckState.Unchecked)
+    assert tree.priorities() == [0, 0, 0]
+
+
+def test_folder_priority_menu_skips_locked(qtbot):
+    tree, folder = _program_tree(qtbot)
+    tree.set_folder_priority(folder, 7)
+    assert tree.priorities() == [7, 0, 7]
+    tree.set_folder_priority(folder, 0)
+    assert tree.priorities() == [0, 0, 0]
+
+
+def test_locked_file_can_be_ticked_by_hand(qtbot):
+    tree, folder = _program_tree(qtbot)
+    tree.file_items()[1].setCheckState(0, Qt.CheckState.Checked)
+    assert tree.priorities() == [0, 4, 0]
+    tree.set_file_priority(1, 7)
+    assert tree.priorities() == [0, 7, 0]
+
+
+def test_folder_check_all_files_when_nothing_locked(qtbot):
+    from torrentclient.engine import FileView
+    from torrentclient.ui.details import FileTree
+    tree = FileTree()
+    qtbot.addWidget(tree)
+    tree.set_files([FileView(0, "d/a.mkv", 10, 0.0, 0), FileView(1, "d/b.mkv", 10, 0.0, 0)])
+    folder = tree.topLevelItem(0)
+    folder.setCheckState(0, Qt.CheckState.Checked)
+    assert tree.priorities() == [4, 4]
+    assert folder.checkState(0) == Qt.CheckState.Checked
+    tree.file_items()[0].setCheckState(0, Qt.CheckState.Unchecked)
+    assert folder.checkState(0) == Qt.CheckState.PartiallyChecked
+
+
+def test_marks_set_tooltip_and_icon(qtbot):
+    tree, _folder_item = _program_tree(qtbot)
+    plain, fake, program = tree.file_items()
+    assert plain.icon(0).isNull() and not plain.toolTip(0)
+    assert not program.icon(0).isNull() and program.toolTip(0)
+    assert not fake.icon(0).isNull() and fake.toolTip(0) != program.toolTip(0)
+
+
+def test_marks_cleared_with_files(qtbot):
+    tree, _folder_item = _program_tree(qtbot)
+    tree.clear_files()
+    assert tree.locked() == set()

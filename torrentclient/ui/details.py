@@ -7,10 +7,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from PySide6.QtCore import QModelIndex, QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QActionGroup, QColor, QGuiApplication, QPainter, QPen, QTransform
+from PySide6.QtGui import (
+    QActionGroup,
+    QColor,
+    QGuiApplication,
+    QIcon,
+    QPainter,
+    QPen,
+    QTransform,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -58,6 +66,7 @@ COL_NAME, COL_SIZE, COL_DONE, COL_PRIORITY = range(4)
 INDEX_ROLE = Qt.ItemDataRole.UserRole  # у файла — FileView.index (колонка имени)
 PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 1  # 0..1 (колонка «Готово»)
 PRIORITY_ROLE = Qt.ItemDataRole.UserRole + 2  # priority_level(); у папки «Разный» — None
+DANGER_ROLE = Qt.ItemDataRole.UserRole + 3  # маскирующаяся программа: имя красным (колонка имени)
 NORMAL = 4  # «Обычный»: его получает файл, на котором снова поставили галочку
 
 # Размеры по макету (`.file-row`, `.mini-progress`, `select`), px при обычном тексте.
@@ -102,6 +111,9 @@ class _FileDelegate(QStyledItemDelegate):
         super().initStyleOption(option, index)
         if index.column() in (COL_DONE, COL_PRIORITY):
             option.text = ""  # их рисует paint()
+        elif index.data(DANGER_ROLE):
+            option.palette.setColor(option.palette.ColorRole.Text,
+                                    _qcolor(theme_manager().palette().bad))
         elif index.siblingAtColumn(COL_PRIORITY).data(PRIORITY_ROLE) == 0:
             option.palette.setColor(option.palette.ColorRole.Text,
                                     _qcolor(faint_text(theme_manager().palette())))
@@ -174,6 +186,9 @@ class FileTree(QTreeWidget):
 
     Приоритеты хранятся здесь (`priorities()`, по FileView.index); любое изменение их
     пользователем — сигнал `edited`. Приоритет папки — у всех файлов внутри.
+
+    `set_marks` отмечает программы (значок) и маскирующиеся программы (красным): маскирующиеся
+    «заперты» — галочка и приоритет папки их не включают, только действие на самом файле.
     `show_progress=False` прячет колонку «Готово» (в окне добавления ещё нечего показывать)."""
 
     edited = Signal()
@@ -212,7 +227,10 @@ class FileTree(QTreeWidget):
         self._hover = QModelIndex()
         # (готовность, приоритеты) из движка при последнем показе; None — сверить заново.
         self._shown: tuple | None = None
+        self._programs: set[int] = set()
+        self._locked: set[int] = set()
         self.retranslate()
+        theme_manager().changed.connect(self._show_marks)
 
     def retranslate(self) -> None:
         """Язык сменился: заголовки колонок, размеры, проценты и приоритеты — заново."""
@@ -230,6 +248,7 @@ class FileTree(QTreeWidget):
             self._show_folders()
         finally:
             self._filling = False
+        self._show_marks()
 
     # --- данные ---
 
@@ -248,6 +267,17 @@ class FileTree(QTreeWidget):
         self._items, self._paths, self._sizes, self._prios, self._progress = [], [], [], [], []
         self._folders = []
         self._shown: tuple | None = None
+        self._programs, self._locked = set(), set()
+
+    def set_marks(self, programs: Iterable[int], disguised: Iterable[int]) -> None:
+        """Программы и маскирующиеся программы (номера FileView.index) для текущих файлов."""
+        self._programs = set(programs)
+        self._locked = set(disguised)
+        self._show_marks()
+
+    def locked(self) -> set[int]:
+        """Маскирующиеся программы: папкой их не включить."""
+        return set(self._locked)
 
     def set_files(self, files: list[FileView], keep_priorities: bool = False) -> None:
         """Показывает файлы. Если список путей тот же, дерево не перестраивается (прокрутка и
@@ -277,7 +307,11 @@ class FileTree(QTreeWidget):
         self._set_priorities([index], priority)
 
     def set_folder_priority(self, item: QTreeWidgetItem, priority: int) -> None:
-        self._set_priorities(self._indexes_under(item), priority)
+        """Приоритет файлу или всем файлам папки. Включение папки пропускает запертые файлы."""
+        indexes = self._indexes_under(item)
+        if priority > 0 and item.data(COL_NAME, INDEX_ROLE) is None:
+            indexes = [i for i in indexes if i not in self._locked]
+        self._set_priorities(indexes, priority)
 
     def set_priorities(self, indexes: list[int], priority: int) -> None:
         """Приоритет сразу нескольким файлам — одним сигналом `edited`."""
@@ -318,9 +352,11 @@ class FileTree(QTreeWidget):
                     key = parts[:depth]
                     if key not in folders:
                         folder = QTreeWidgetItem(parent, [parts[depth - 1]])
+                        # Без ItemIsAutoTristate: галочку папки разбирает _on_item_changed
+                        # (запертые файлы она не включает), состояние — _show_folders.
                         folder.setFlags(Qt.ItemFlag.ItemIsEnabled
-                                        | Qt.ItemFlag.ItemIsUserCheckable
-                                        | Qt.ItemFlag.ItemIsAutoTristate)
+                                        | Qt.ItemFlag.ItemIsUserCheckable)
+                        folder.setCheckState(COL_NAME, _UNCHECKED)
                         folder.setTextAlignment(COL_SIZE, right)
                         font = folder.font(COL_NAME)
                         font.setWeight(font.Weight.DemiBold)
@@ -358,6 +394,11 @@ class FileTree(QTreeWidget):
 
     def _show_folders(self) -> None:
         for folder, indexes in self._folders:
+            wanted_count = sum(1 for i in indexes if self._prios[i] > 0)
+            state = (_CHECKED if wanted_count == len(indexes)
+                     else _UNCHECKED if wanted_count == 0 else Qt.CheckState.PartiallyChecked)
+            if folder.checkState(COL_NAME) != state:
+                folder.setCheckState(COL_NAME, state)
             prios = {priority_level(self._prios[i]) for i in indexes}
             wanted = [i for i in indexes if self._prios[i] > 0] or indexes
             total = sum(self._sizes[i] for i in wanted)
@@ -384,12 +425,50 @@ class FileTree(QTreeWidget):
             return
         index = item.data(COL_NAME, INDEX_ROLE)
         if index is None:
-            return  # папка: на каждый её файл приходит свой itemChanged
+            self._on_folder_toggled(item)
+            return
         checked = item.checkState(COL_NAME) == _CHECKED
         current = self._prios[index]
         new = (current or NORMAL) if checked else 0
         if new != current:
             self._set_priorities([index], new)
+
+    def _on_folder_toggled(self, folder: QTreeWidgetItem) -> None:
+        """Галочка папки. Снята — все файлы «Не скачивать». Поставлена — невыбранные файлы,
+        кроме запертых, «Обычный»; если они и так все выбраны (щелчок по частично выбранной
+        папке, где не выбраны только запертые), — снимаются все."""
+        under = self._indexes_under(folder)
+        free = [i for i in under if i not in self._locked]
+        if folder.checkState(COL_NAME) == _UNCHECKED or all(self._prios[i] > 0 for i in free):
+            self._set_priorities(under, 0)
+        else:
+            self._set_priorities([i for i in free if self._prios[i] == 0], NORMAL)
+        if not under:
+            return
+        # Состояние папки могло не измениться (все файлы уже такие): показать настоящее.
+        self._filling = True
+        try:
+            self._show_folders()
+        finally:
+            self._filling = False
+
+    def _show_marks(self) -> None:
+        """Значок и подсказка у программ, красное имя у маскирующихся."""
+        p = theme_manager().palette()
+        size = _px(self, 14)
+        for index, item in enumerate(self._items):
+            if index in self._locked:
+                item.setIcon(COL_NAME, icons.icon("error", p.bad, size))
+                item.setToolTip(COL_NAME, t("programs.disguised_tip"))
+                item.setData(COL_NAME, DANGER_ROLE, True)
+            elif index in self._programs:
+                item.setIcon(COL_NAME, icons.icon("program", p.warn, size))
+                item.setToolTip(COL_NAME, t("programs.program_tip"))
+                item.setData(COL_NAME, DANGER_ROLE, None)
+            elif item.data(COL_NAME, DANGER_ROLE) is not None or not item.icon(COL_NAME).isNull():
+                item.setIcon(COL_NAME, QIcon())
+                item.setToolTip(COL_NAME, "")
+                item.setData(COL_NAME, DANGER_ROLE, None)
 
     def priority_menu(self, item: QTreeWidgetItem) -> QMenu:
         """Меню «Высокий / Обычный / Низкий / Не скачивать» для файла или папки; отмечен

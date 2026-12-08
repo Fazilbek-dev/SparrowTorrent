@@ -91,6 +91,8 @@ TEXTS: dict[str, str] = {
     "priority.skip": "Não baixar",
     # Приоритет папки, у файлов которой приоритеты разные.
     "priority.mixed": "Mista",
+    "programs.program_tip": "Programa: é executado com um clique duplo",
+    "programs.disguised_tip": "Este arquivo finge ser outro, mas na verdade é um programa",
     "priority.hint.high": "Alta — começa na hora; os outros esperam",
     "priority.hint.normal": "Normal — espera a sua vez",
     "priority.hint.low": "Baixa — começa quando outro terminar",
