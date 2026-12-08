@@ -148,6 +148,11 @@ def make_share_torrent(path: str, progress=None, cancelled=None) -> bytes:
     return lt.bencode(ct.generate())
 
 
+def _absolute(path: str) -> bool:
+    """Полный путь с диском (или UNC): только в такую папку можно переносить файлы."""
+    return bool(path) and Path(path).is_absolute()
+
+
 def _order_meta(category: str | None, target_dir: str | None, incomplete: bool) -> dict:
     """Ключи meta.json порядка в файлах: категория ("auto" — по приходе сведений), папка
     назначения и «качается во временной папке»."""
@@ -1087,11 +1092,14 @@ class Engine:
     def category(self, tid: str) -> str | None:
         """id категории торрента (None — без категории или ещё не определилась)."""
         cid = self._meta.get(tid, {}).get("category")
-        return None if cid in (None, "auto") else cid
+        if cid in (None, "auto"):
+            return None
+        # Категорию удалили в настройках — торрент «без категории» (файлы на месте).
+        return cid if categories.by_id(categories.of(self._settings), cid) else None
 
     def _category_dir(self, cid: str | None) -> str | None:
         found = categories.by_id(categories.of(self._settings), cid)
-        return found.path if found is not None else None
+        return found.path if found is not None and _absolute(found.path) else None
 
     def set_category(self, tids: list[str], cid: str | None, move: bool = True) -> None:
         """Категория торрентов. Докачанный (или качающийся не во временной папке) торрент
@@ -1121,6 +1129,10 @@ class Engine:
         h = self._handles.get(tid)
         if h is None or self.is_own_share(tid):
             return
+        if not _absolute(path):
+            # Пустая или относительная папка увела бы файлы в рабочую папку программы.
+            log.warning("Не переношу %s: папка %r не полная", tid, path)
+            return
         if _same_folder(h.status().save_path, path):
             return
         self._moving.add(tid)
@@ -1138,6 +1150,20 @@ class Engine:
         message = a.error.message() if hasattr(a, "error") else a.message()
         log.warning("Не удалось перенести %s: %s", tid, a.message())
         return [StorageMoveFailed(tid, message)]
+
+    def _wait_moves(self, timeout: float) -> None:
+        deadline = time.monotonic() + timeout
+        while self._moving:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                log.warning("Не дождались переноса файлов: %s", ", ".join(self._moving))
+                return
+            self._ses.wait_for_alert(int(min(left, 0.5) * 1000) + 1)
+            for a in self._ses.pop_alerts():
+                if isinstance(a, (lt.storage_moved_alert, lt.storage_moved_failed_alert)):
+                    tid = self._tid_of(a.handle)
+                    if tid is not None:
+                        self._moved(tid, a)
 
     def _move_finished(self, tid: str) -> None:
         """Докачан: из временной папки — в папку назначения."""
@@ -1303,6 +1329,8 @@ class Engine:
                 self._downloading.discard(tid)
                 self._flushing.add(tid)
                 a.handle.flush_cache()
+            elif tid not in self._flushing and tid not in self._moving:
+                self._move_finished(tid)
         elif isinstance(a, lt.cache_flushed_alert):
             if tid in self._flushing:
                 self._flushing.discard(tid)
@@ -1865,13 +1893,16 @@ class Engine:
     def dht_nodes(self) -> int:
         return self._dht_nodes
 
-    def shutdown(self, timeout: float = 10.0) -> None:
+    def shutdown(self, timeout: float = 10.0, move_timeout: float = 1800.0) -> None:
         """Сохраняет данные возобновления всех торрентов и состояние сессии, затем закрывает её.
 
-        Ответов libtorrent ждёт не дольше `timeout` секунд. Повторный вызов ничего не делает.
+        Сначала ждёт идущие переносы файлов (не дольше `move_timeout` секунд): данные
+        возобновления должны запомнить новую папку. Ответов libtorrent ждёт не дольше `timeout`
+        секунд. Повторный вызов ничего не делает.
         """
         if self._ses is None:
             return
+        self._wait_moves(move_timeout)
         for tid in self._handles:
             self._save(tid)
         deadline = time.monotonic() + timeout

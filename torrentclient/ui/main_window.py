@@ -10,6 +10,7 @@ from collections import deque
 from collections.abc import Callable
 from datetime import datetime
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QPoint, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QGuiApplication
@@ -691,7 +692,7 @@ class MainWindow(QMainWindow):
         prios = [0 if i in skipped else 4 for i in range(len(paths))]
         cid = categories.suggest(meta.files, categories.of(s))
         cat = categories.by_id(categories.of(s), cid)
-        dest = cat.path if cat is not None else s.download_dir
+        dest = cat.path if cat is not None and Path(cat.path).is_absolute() else s.download_dir
         incomplete = bool(s.incomplete_dir)
         only_programs = bool(paths) and not any(prios)
         tid = self._engine.add_torrent_file(

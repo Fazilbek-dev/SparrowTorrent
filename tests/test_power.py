@@ -57,3 +57,10 @@ def test_unfinished():
 
 def test_keep_awake_setting_default():
     assert Settings().keep_awake is True
+
+
+def test_moving_counts_as_busy_and_unfinished():
+    from dataclasses import replace
+    moving = replace(_v("a", "seeding", 1.0), moving=True)
+    assert power.busy([moving])
+    assert power.unfinished([moving], set(), set())

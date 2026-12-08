@@ -14,8 +14,11 @@
 
 from __future__ import annotations
 
+import os
+import uuid
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 
 from PySide6.QtCore import QLocale, QRectF, QSize, Qt, QTime
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
@@ -44,9 +47,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-import os
-import uuid
 
 from torrentclient import APP_NAME, categories, i18n, netif, proxy_check, secret, winshell
 from torrentclient.i18n import numbers, t
@@ -81,6 +81,17 @@ KIB_PER_MB = 1024
 # Мини-превью тем (`.preview` макета): фон, боковая панель, основная часть.
 PREVIEW_DARK = ("#12191c", "#29383b", "#202d30")
 PREVIEW_LIGHT = ("#edf2f3", "#d9e2e3", "#ffffff")
+
+
+def _absolute(path: str) -> bool:
+    return bool(path) and Path(path).is_absolute()
+
+
+def _folder_value(check: QCheckBox, edit: QLineEdit) -> str:
+    """Папка включённой галочки; пустая или неполная — выключено (иначе файлы уехали бы в
+    рабочую папку программы)."""
+    path = edit.text().strip()
+    return path if check.isChecked() and _absolute(path) else ""
 
 
 def _label(text: str, role: str = "") -> QLabel:
@@ -582,11 +593,15 @@ class SettingsDialog(QDialog):
         if not self._categories_touched and self._s.categories is None:
             return None  # не трогали — набор по умолчанию на языке интерфейса
         out = []
+        base = self.dir_edit.text().strip() or self._s.download_dir
         for row in self.category_rows:
             name = row.name_edit.text().strip()
             if name:
-                out.append({"id": row.cid, "name": name, "path": row.path_edit.text().strip(),
-                            "kind": row.kind})
+                path = row.path_edit.text().strip()
+                if not _absolute(path):
+                    # Пустая или неполная папка — подпапка загрузок с именем категории.
+                    path = str(Path(base) / name)
+                out.append({"id": row.cid, "name": name, "path": path, "kind": row.kind})
         return out
 
     def _build_speed(self) -> QWidget:
@@ -1261,9 +1276,8 @@ class SettingsDialog(QDialog):
             **self._hide_values(),
             **self._quiet_values(),
             keep_awake=self.keep_awake_check.isChecked(),
-            incomplete_dir=(self.incomplete_edit.text().strip()
-                            if self.incomplete_check.isChecked() else ""),
-            watch_dir=self.watch_edit.text().strip() if self.watch_check.isChecked() else "",
+            incomplete_dir=_folder_value(self.incomplete_check, self.incomplete_edit),
+            watch_dir=_folder_value(self.watch_check, self.watch_edit),
             categories=self._category_values(),
             seed_limit=self.seed_limit_combo.currentData(),
             seed_after="remove" if self.seed_after_remove.isChecked() else "pause",

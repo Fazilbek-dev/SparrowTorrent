@@ -38,7 +38,7 @@ def shutdown_now(run: Callable[..., object] = subprocess.Popen) -> None:
 
 def busy(views: Iterable) -> bool:
     """Идёт ли настоящая работа: скачивание, получение сведений, проверка."""
-    return any(v.state in ("downloading", "metadata", "checking") for v in views)
+    return any(v.state in ("downloading", "metadata", "checking") or v.moving for v in views)
 
 
 def unfinished(views: Iterable, vpn_paused: set[str], programs_paused: set[str]) -> bool:
@@ -46,6 +46,8 @@ def unfinished(views: Iterable, vpn_paused: set[str], programs_paused: set[str])
     пауза из-за пропажи VPN и из-за «только программы» — иначе компьютер выключился бы с
     недокачанным."""
     for v in views:
+        if v.moving:
+            return True  # файлы ещё переносятся в папку назначения
         if v.progress >= 1 or v.state == "error":
             continue
         if v.state == "paused" and v.tid not in vpn_paused and v.tid not in programs_paused:

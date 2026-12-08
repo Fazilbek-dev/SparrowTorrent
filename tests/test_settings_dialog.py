@@ -715,11 +715,32 @@ def test_categories_section(qtbot):
 
 
 def test_incomplete_and_watch_folders(qtbot):
-    d = _dialog(qtbot, Settings(incomplete_dir="D:\tmp", watch_dir=""))
-    assert d.incomplete_check.isChecked() and d.incomplete_edit.text() == "D:\tmp"
+    d = _dialog(qtbot, Settings(incomplete_dir=r"D:\tmp", watch_dir=""))
+    assert d.incomplete_check.isChecked() and d.incomplete_edit.text() == r"D:\tmp"
     assert not d.watch_check.isChecked()
     d.watch_check.setChecked(True)
-    d.watch_edit.setText("D:\watch")
+    d.watch_edit.setText(r"D:\watch")
     d.incomplete_check.setChecked(False)
     v = d.value()
-    assert (v.incomplete_dir, v.watch_dir) == ("", "D:\watch")
+    assert (v.incomplete_dir, v.watch_dir) == ("", r"D:\watch")
+
+
+def test_folders_must_be_absolute(qtbot):
+    """Пустая или относительная папка категории — подпапка папки загрузок с её именем;
+    относительная временная папка и папка-наблюдатель — выключены (иначе файлы уехали бы в
+    папку программы)."""
+    d = _dialog(qtbot, Settings(download_dir=r"D:\Загрузки"))
+    d.add_category_button.click()
+    d.category_rows[-1].name_edit.setText("Сериалы")
+    d.add_category_button.click()
+    d.category_rows[-1].name_edit.setText("Игры")
+    d.category_rows[-1].path_edit.setText("игры")
+    d.incomplete_check.setChecked(True)
+    d.incomplete_edit.setText("tmp")
+    d.watch_check.setChecked(True)
+    d.watch_edit.setText("")
+    v = d.value()
+    paths = {c["name"]: c["path"] for c in v.categories}
+    assert paths["Сериалы"] == r"D:\Загрузки\Сериалы"
+    assert paths["Игры"] == r"D:\Загрузки\Игры"
+    assert (v.incomplete_dir, v.watch_dir) == ("", "")

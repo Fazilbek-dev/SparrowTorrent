@@ -2,6 +2,7 @@
 папка с переносом готовых."""
 
 import os
+import time
 from pathlib import Path
 
 import libtorrent as lt
@@ -136,3 +137,52 @@ def test_own_share_never_moves(make_engine, tmp_path):
     e.move(tid, str(tmp_path / "elsewhere"))
     assert e.category(tid) == "other"
     assert (folder / "a.jpg").exists() and not (tmp_path / "Разное").exists()
+
+
+# --- итоговая проверка 0.6.1 ---
+
+def test_finished_in_incomplete_folder_moves_even_if_not_downloaded_now(make_engine, tmp_path,
+                                                                         payload):
+    """Докачанный во временной папке, но «Готово» не застали (программу закрыли до сброса
+    буфера; файлы уже были на месте): перенос в папку назначения всё равно случается."""
+    e = make_engine()
+    target = tmp_path / "Фильмы"
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent), target_dir=str(target),
+                             incomplete=True)
+    events = []
+    wait_until(lambda: any(isinstance(ev, StorageMoved) for ev in events), e, events=events)
+    assert (target / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+def test_shutdown_waits_for_move(make_engine, tmp_path, payload):
+    e = make_engine()
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent))
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    dest = tmp_path / "moved"
+    e.move(tid, str(dest))
+    e.shutdown()
+    assert (dest / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+    again = make_engine()
+    wait_until(lambda: [v.save_path for v in again.torrents()] == [str(dest)]
+               and _view(again, tid).state == "seeding", again)
+
+
+def test_move_refuses_relative_path(make_engine, tmp_path, payload):
+    e = make_engine()
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent))
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    for bad in ("", "Сериалы"):
+        e.move(tid, bad)
+    events = []
+    deadline = time.monotonic() + 2
+    wait_until(lambda: time.monotonic() > deadline, e, events=events)
+    assert not [ev for ev in events if isinstance(ev, (StorageMoved, StorageMoveFailed))]
+    assert _view(e, tid).save_path == str(payload.parent) and not _view(e, tid).moving
+
+
+def test_deleted_category_means_no_category(make_engine, tmp_path, payload):
+    e = make_engine("data", Settings(categories=_cats(tmp_path)))
+    tid = e.add_torrent_file(payload.torrent, str(tmp_path / "dl"), start=False, category="video")
+    e.apply_settings(Settings(categories=_cats(tmp_path)[1:]))
+    assert e.category(tid) is None
+    wait_until(lambda: _view(e, tid).category is None, e)
