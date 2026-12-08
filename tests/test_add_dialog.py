@@ -240,3 +240,57 @@ def test_dialog_texts_have_no_forbidden_words(qtbot, tmp_path, free):
                     except TypeError:
                         pass
     assert texts and not forbidden_words(" ".join(texts))
+
+
+# --- программы в торренте ---
+
+PROGRAMS = TorrentMeta("Фильм", [("Фильм/фильм.mkv", 300 * KB), ("Фильм/codec.exe", 200 * KB)])
+DISGUISED = TorrentMeta("Фильм", [("Фильм/фильм.mp4.exe", 300 * KB), ("Фильм/a.exe", 200 * KB)])
+ONLY_PROGRAM = TorrentMeta("setup.exe", [("setup.exe", 100 * KB)])
+
+
+def test_programs_unchecked_on_open(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path, PROGRAMS)
+    choice = dlg.choice()
+    assert choice.file_priorities == [4, 0]
+    assert choice.skipped_programs == [1]
+    assert not dlg.programs_bar.isHidden()
+    assert "codec.exe" in dlg.programs_bar.programs_label.text()
+
+
+def test_download_them_button(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path, PROGRAMS)
+    dlg.programs_bar.download_button.click()
+    assert dlg.choice().file_priorities == [4, 4]
+    assert dlg.choice().skipped_programs == []
+    assert dlg.programs_bar.download_button.isHidden()
+    assert not dlg.programs_bar.isHidden()  # «Программы будут скачаны»
+
+
+def test_disguised_needs_manual_tick(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path, DISGUISED)
+    assert dlg.programs_bar.property("role") == "notice-bad"
+    dlg.programs_bar.download_button.click()
+    assert dlg.choice().file_priorities == [0, 4]
+    dlg.select_all_button.click()
+    assert dlg.choice().file_priorities == [0, 4]
+    dlg.file_items()[0].setCheckState(0, Qt.CheckState.Checked)
+    assert dlg.choice().file_priorities == [4, 4]
+
+
+def test_all_programs_disables_add_until_button(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path, ONLY_PROGRAM)
+    assert not dlg.add_button.isEnabled()
+    dlg.programs_bar.download_button.click()
+    assert dlg.add_button.isEnabled()
+
+
+def test_no_programs_no_bar(qtbot, tmp_path, free):
+    dlg = _file_dialog(qtbot, tmp_path)
+    assert dlg.programs_bar.isHidden()
+    assert dlg.choice().skipped_programs == []
+
+
+def test_magnet_choice_has_no_skipped_programs(qtbot, tmp_path, free):
+    dlg = _magnet_dialog(qtbot, tmp_path)
+    assert dlg.choice().skipped_programs == []

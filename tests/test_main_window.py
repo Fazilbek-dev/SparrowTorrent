@@ -1451,3 +1451,12 @@ def test_gear_icon_is_centred(qtbot, clean_app, engine, tmp_path, large):
     assert b.width() == b.height()
     assert r.left() == b.width() - 1 - r.right()
     assert r.top() == b.height() - 1 - r.bottom()
+
+
+def test_add_file_passes_programs_skipped_by_dialog(window, engine, tmp_path, dialogs, messages):
+    from conftest import make_payload
+    payload = make_payload(tmp_path / "p", file_names=("фильм.mkv", "codec.exe"))
+    window.handle_requests([AddRequest("file", payload.torrent)])
+    [view] = engine.torrents()
+    exe = next(f.index for f in engine.files(view.tid) if f.path.endswith("codec.exe"))
+    assert engine.skipped_programs(view.tid) == [exe]

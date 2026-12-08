@@ -3,13 +3,17 @@
 
 Для magnet-ссылки файлов ещё нет: вместо списка — пояснение, а выбор «отдельная папка»
 движок применит, когда придут сведения о торренте.
+
+Программы в торренте (`safety`) при открытии сняты; полоса над списком возвращает их одним
+нажатием, кроме маскирующихся — их отмечают только вручную.
 """
 
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
 from PySide6.QtCore import Qt, QTimer, QUrl, QUrlQuery
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -26,12 +30,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import disk
+from torrentclient import disk, safety
 from torrentclient.args import AddRequest
 from torrentclient.engine import FileView, TorrentMeta, single_file_folder
 from torrentclient.i18n import t
 from torrentclient.ui import icons
 from torrentclient.ui.details import COL_PRIORITY, COL_SIZE, NORMAL, ROW_HEIGHT, FileTree
+from torrentclient.ui.programs_bar import ProgramsBar
 from torrentclient.ui.theme import theme_manager
 from torrentclient.ui.widgets import text_scale
 from torrentclient.ui.wording import (
@@ -52,12 +57,14 @@ SPACE_DELAY_MS = 300
 
 @dataclass(frozen=True)
 class AddChoice:
-    """Что выбрал пользователь. `file_priorities` — None для magnet-ссылки."""
+    """Что выбрал пользователь. `file_priorities` — None для magnet-ссылки.
+    `skipped_programs` — программы, снятые правилом и так и не выбранные."""
     save_dir: str
     start: bool
     subfolder: bool
     first: bool
     file_priorities: list[int] | None
+    skipped_programs: list[int] = field(default_factory=list)
 
 
 def dialog_files(meta: TorrentMeta) -> tuple[str, list[FileView]]:
@@ -111,6 +118,14 @@ class AddTorrentDialog(QDialog):
         self.setWindowTitle(t("add.title"))
         folder, files = dialog_files(meta) if meta is not None else ("", [])
         self._sizes = [f.size for f in files]
+        self._names = [Path(f.path).name for f in files]
+        # Программы сняты с самого начала; маскирующиеся — среди них.
+        programs, disguised = safety.classify([f.path for f in files])
+        self._skipped = programs
+        self._disguised = disguised
+        skipped = set(programs)
+        files = [FileView(f.index, f.path, f.size, f.progress, 0) if f.index in skipped else f
+                 for f in files]
         self._list_grows = False  # список длиннее MAX_ROWS строк растёт вместе с окном
 
         layout = QVBoxLayout(self)
@@ -193,8 +208,12 @@ class AddTorrentDialog(QDialog):
         self.selected_label: QLabel | None = None
         self.select_all_button: QPushButton | None = None
         self.clear_all_button: QPushButton | None = None
+        self.programs_bar = ProgramsBar(self)  # у magnet-ссылки не показывается
+        self.programs_bar.download_requested.connect(self._download_programs)
         if meta is not None:
             self.files_tree = self._build_tree(files)
+            self.files_tree.set_marks(self._skipped, self._disguised)
+            box_col.addWidget(self.programs_bar)
             box_col.addWidget(self.files_tree, 1)
             box_col.addLayout(self._build_totals())
             col.addWidget(box, 1 if self._list_grows else 0)
@@ -334,10 +353,31 @@ class AddTorrentDialog(QDialog):
             self.files_tree.set_file_priority(index, priority)
 
     def _select_all(self) -> None:
-        """Невыбранные файлы — «Обычный»; у выбранных приоритет остаётся."""
+        """Невыбранные файлы — «Обычный»; у выбранных приоритет остаётся. Маскирующиеся
+        программы — только вручную."""
         if self.files_tree is not None:
-            off = [i for i, p in enumerate(self.files_tree.priorities()) if p == 0]
+            locked = self.files_tree.locked()
+            off = [i for i, p in enumerate(self.files_tree.priorities())
+                   if p == 0 and i not in locked]
             self.files_tree.set_priorities(off, NORMAL)
+
+    def _download_programs(self) -> None:
+        """«Скачать и их»: снятые правилом программы, кроме маскирующихся, — «Обычный»."""
+        if self.files_tree is not None:
+            prios = self.files_tree.priorities()
+            locked = set(self._disguised)
+            self.files_tree.set_priorities(
+                [i for i in self._skipped if i not in locked and prios[i] == 0], NORMAL)
+
+    def _show_programs(self) -> None:
+        if self.files_tree is None:
+            return
+        prios = self.files_tree.priorities()
+        locked = set(self._disguised)
+        plain = [i for i in self._skipped if i not in locked]
+        pending = any(prios[i] == 0 for i in plain)
+        self.programs_bar.set_state([self._names[i] for i in plain],
+                                    [self._names[i] for i in self._disguised], pending, pending)
 
     def _clear_all(self) -> None:
         if self.files_tree is not None:
@@ -371,6 +411,7 @@ class AddTorrentDialog(QDialog):
     def _update(self) -> None:
         """Подсказка о месте, «Выбрано …» и доступность «Добавить». К диску не обращается:
         место — последнее известное (`_check_space`)."""
+        self._show_programs()
         folder = self._folder()
         selected = self._selected_size()
         if self.files_tree is not None:
@@ -410,5 +451,7 @@ class AddTorrentDialog(QDialog):
 
     def choice(self) -> AddChoice:
         prios = self.files_tree.priorities() if self.files_tree is not None else None
+        skipped = [i for i in self._skipped if prios is not None and prios[i] == 0]
         return AddChoice(self._folder(), self.start_check.isChecked(),
-                         self.subfolder_check.isChecked(), self.first_check.isChecked(), prios)
+                         self.subfolder_check.isChecked(), self.first_check.isChecked(), prios,
+                         skipped)

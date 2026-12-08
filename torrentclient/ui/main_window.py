@@ -854,7 +854,8 @@ class MainWindow(QMainWindow):
         try:
             if req.kind == "file":
                 tid = self._engine.add_torrent_file(req.value, choice.save_dir, choice.start,
-                                                    choice.file_priorities, choice.subfolder)
+                                                    choice.file_priorities, choice.subfolder,
+                                                    skipped_programs=choice.skipped_programs)
             else:
                 tid = self._engine.add_magnet(req.value, choice.save_dir, choice.start,
                                               choice.subfolder)
