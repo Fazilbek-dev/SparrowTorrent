@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1
+
+The app file is now called `SparrowTorrent.exe`, and the app folder is “Sparrow Torrent”. The update moves everything by itself: your downloads and settings are kept.
+
+- The app is installed into the “Sparrow Torrent” folder next to the old “TorrentClient” folder, and the files of the old version are removed from there. If you chose a folder with a different name yourself, the app stays in it.
+- On first launch, your downloads and settings move from `%APPDATA%\TorrentClient` to `%APPDATA%\SparrowTorrent`.
+- Opening .torrent files and magnet links and the icon pinned to the taskbar are switched to the new file.
+- Windows may ask once whether to allow `SparrowTorrent.exe` network access (firewall). Allow it: that way other peers can connect to you.
+- The project on GitHub is now called [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent). Old links still work.
+- The gear icon is now exactly in the center of its button.
+
 ## 0.4.0
 
 The app is now called Sparrow Torrent (formerly “Vorobey”). Files, folders, `TorrentClient.exe` and the installer are still named `TorrentClient`, so updating works as usual and your downloads and settings are kept.

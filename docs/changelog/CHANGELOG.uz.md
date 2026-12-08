@@ -1,5 +1,16 @@
 # O‘zgarishlar jurnali
 
+## 0.4.1
+
+Dastur fayli endi `SparrowTorrent.exe`, dastur jildi esa “Sparrow Torrent” deb ataladi. Yangilanish hamma narsani o‘zi ko‘chiradi: yuklab olishlar va sozlamalar saqlanadi.
+
+- Dastur eski “TorrentClient” jildi yonidagi “Sparrow Torrent” jildiga o‘rnatiladi, eski versiya fayllari esa u yerdan o‘chiriladi. Agar boshqa nomli jildni o‘zingiz tanlagan bo‘lsangiz, dastur o‘sha jildda qoladi.
+- Yuklab olishlar va sozlamalar birinchi ishga tushirishda `%APPDATA%\TorrentClient` dan `%APPDATA%\SparrowTorrent` ga ko‘chadi.
+- .torrent fayllar va magnet havolalarni ochish hamda vazifalar panelida mahkamlangan belgi yangi faylga o‘tkaziladi.
+- Windows bir marta `SparrowTorrent.exe` ga tarmoqdan foydalanishga ruxsat berasizmi, deb so‘rashi mumkin (xavfsizlik devori). Ruxsat bering: shunda boshqa ishtirokchilar sizga ulana oladi.
+- GitHub’dagi loyiha endi [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent) deb ataladi. Eski havolalar hamon ishlaydi.
+- Tishli g‘ildirak belgisi tugmaning aynan o‘rtasida turadi.
+
 ## 0.4.0
 
 Dastur endi Sparrow Torrent deb ataladi (avval — “Vorobey”). Fayllar, jildlar, `TorrentClient.exe` va o‘rnatuvchi hamon `TorrentClient` deb ataladi, shuning uchun yangilash odatdagidek ishlaydi: yuklab olishlar va sozlamalar saqlanadi.

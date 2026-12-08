@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Windows 10/11（x64）向けのシンプルな BitTorrent クライアントです。Python、libtorrent、PySide6 で作られています。アプリは 11 の言語で使えます。管理者権限は不要で、書き込むのは `%APPDATA%\TorrentClient\` と `HKCU` だけです。
+Windows 10/11（x64）向けのシンプルな BitTorrent クライアントです。Python、libtorrent、PySide6 で作られています。アプリは 11 の言語で使えます。管理者権限は不要で、書き込むのは `%APPDATA%\SparrowTorrent\` と `HKCU` だけです。
 
-**名前について。** バージョン 0.4.0 より前、このアプリは「Vorobey」（ロシア語で「スズメ」）という名前でした。ファイル、フォルダー、`TorrentClient.exe`、インストーラーは今も `TorrentClient` という名前です。そのため、古いバージョンからの更新は古いものの上にインストールされ、ダウンロードと設定はそのまま残ります。
+**名前について。** バージョン 0.4.0 より前、このアプリは「Vorobey」（ロシア語で「スズメ」）という名前でした。0.4.1 より前は、ファイルが `TorrentClient.exe`、フォルダーが `TorrentClient` でした。更新するとアプリは自動で新しいフォルダーに移り、ダウンロードと設定はそのまま残ります。インストーラーだけは今も `TorrentClient-Setup-<バージョン>.exe` という名前です。古いバージョンは、この名前で更新を見つけるためです。
 
 各バージョンの変更点：[変更履歴](docs/changelog/CHANGELOG.ja.md)。
 
@@ -12,7 +12,7 @@ Windows 10/11（x64）向けのシンプルな BitTorrent クライアントで�
 
 1. [リリース](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest)ページから `TorrentClient-Setup-<バージョン>.exe` をダウンロードして実行します。
 2. 「Windows によって PC が保護されました」と表示されたら、「詳細情報」をクリックし、次に「実行」をクリックします。インストーラーにデジタル署名がないため、この画面が出ます。
-3. アプリは `%LOCALAPPDATA%\Programs\TorrentClient` にインストールされます。ウィザードでは「.torrent ファイルとマグネットリンクをこのアプリで開く」のチェックを残したり、デスクトップにショートカットを作成したりできます。
+3. アプリは `%LOCALAPPDATA%\Programs\Sparrow Torrent` にインストールされます。ウィザードでは「.torrent ファイルとマグネットリンクをこのアプリで開く」のチェックを残したり、デスクトップにショートカットを作成したりできます。
 
 インストーラーは Windows の言語で表示されます：英語、ロシア語、スペイン語、ブラジル ポルトガル語、フランス語、ドイツ語、トルコ語、ウクライナ語、日本語。それ以外の言語の Windows では英語になります。
 
@@ -125,7 +125,7 @@ py -V:3.13 -m venv .venv
 powershell -File build.ps1
 ```
 
-スクリプトは PyInstaller（`--onedir` モード）でアプリのフォルダー `dist\TorrentClient` を作り、次に Inno Setup でインストーラー `dist\TorrentClient-Setup-<バージョン>.exe` を作ります。バージョンは `torrentclient/__init__.py` から取ります。
+スクリプトは PyInstaller（`--onedir` モード）でアプリのフォルダー `dist\SparrowTorrent` を作り、次に Inno Setup でインストーラー `dist\TorrentClient-Setup-<バージョン>.exe` を作ります。バージョンは `torrentclient/__init__.py` から取ります。
 
 インストーラーなしで、アプリのフォルダーだけ：
 
@@ -140,7 +140,7 @@ powershell -File build.ps1 -NoInstaller
 
 `build.ps1` は `ISCC.exe` を `PATH`、`%LOCALAPPDATA%\Programs\Inno Setup 6`、`C:\Program Files (x86)\Inno Setup 6`、`C:\Program Files\Inno Setup 6` の順に探します。
 
-アイコン `torrentclient/ui/icon.ico` は `docs/superpowers/specs/assets/vorobey/icon-source.png` から `.venv\Scripts\python.exe -m tools.make_icon` で作ります（サイズ 16、20、24、32、40、48、64、256）。`TorrentClient.exe` のプロパティ（説明と製品名「Sparrow Torrent」）は、`build.ps1` が `tools/version_info.py` から取ります。
+アイコン `torrentclient/ui/icon.ico` は `docs/superpowers/specs/assets/vorobey/icon-source.png` から `.venv\Scripts\python.exe -m tools.make_icon` で作ります（サイズ 16、20、24、32、40、48、64、256）。`SparrowTorrent.exe` のプロパティ（説明と製品名「Sparrow Torrent」）は、`build.ps1` が `tools/version_info.py` から取ります。
 
 ### 新しいバージョンのリリース
 

@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Простий BitTorrent-клієнт для Windows 10/11 (x64) на Python, libtorrent і PySide6. Програма розмовляє 11 мовами. Права адміністратора не потрібні. Програма пише тільки в `%APPDATA%\TorrentClient\` і в `HKCU`.
+Простий BitTorrent-клієнт для Windows 10/11 (x64) на Python, libtorrent і PySide6. Програма розмовляє 11 мовами. Права адміністратора не потрібні. Програма пише тільки в `%APPDATA%\SparrowTorrent\` і в `HKCU`.
 
-**Про назву.** До версії 0.4.0 програма називалася «Vorobey» («горобець» російською). Файли, папки, `TorrentClient.exe` та інсталятор і далі називаються `TorrentClient`: так оновлення з попередніх версій ставиться поверх старої, а завантаження й параметри зберігаються.
+**Про назву.** До версії 0.4.0 програма називалася «Vorobey» («горобець» російською), а до 0.4.1 її файл називався `TorrentClient.exe`, а папки — `TorrentClient`. Під час оновлення програма сама переїздить у нову папку, а завантаження й параметри зберігаються. Лише інсталятор і далі називається `TorrentClient-Setup-<версія>.exe`: за цією назвою попередні версії знаходять оновлення.
 
 Що змінювалося в кожній версії: [журнал змін](docs/changelog/CHANGELOG.uk.md).
 
@@ -12,7 +12,7 @@
 
 1. Завантажте `TorrentClient-Setup-<версія>.exe` зі сторінки [випусків](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) і запустіть його.
 2. Якщо з’явиться «Windows захистив ваш ПК», натисніть «Докладніше», потім «Усе одно запустити». Так буває, бо інсталятор не має цифрового підпису.
-3. Програма ставиться в `%LOCALAPPDATA%\Programs\TorrentClient`. У майстрі можна залишити позначку «Відкривати .torrent і magnet-посилання цією програмою» і додати ярлик на робочий стіл.
+3. Програма ставиться в `%LOCALAPPDATA%\Programs\Sparrow Torrent`. У майстрі можна залишити позначку «Відкривати .torrent і magnet-посилання цією програмою» і додати ярлик на робочий стіл.
 
 Інсталятор розмовляє мовою Windows: англійською, російською, іспанською, бразильською португальською, французькою, німецькою, турецькою, українською або японською. За іншої мови Windows — англійською.
 
@@ -125,7 +125,7 @@ py -V:3.13 -m venv .venv
 powershell -File build.ps1
 ```
 
-Скрипт збирає папку програми `dist\TorrentClient` через PyInstaller (режим `--onedir`), потім збирає інсталятор `dist\TorrentClient-Setup-<версія>.exe` через Inno Setup. Версія береться з `torrentclient/__init__.py`.
+Скрипт збирає папку програми `dist\SparrowTorrent` через PyInstaller (режим `--onedir`), потім збирає інсталятор `dist\TorrentClient-Setup-<версія>.exe` через Inno Setup. Версія береться з `torrentclient/__init__.py`.
 
 Тільки папка програми, без інсталятора:
 
@@ -140,7 +140,7 @@ powershell -File build.ps1 -NoInstaller
 
 `build.ps1` шукає `ISCC.exe` у `PATH`, у `%LOCALAPPDATA%\Programs\Inno Setup 6`, у `C:\Program Files (x86)\Inno Setup 6` і в `C:\Program Files\Inno Setup 6`.
 
-Значок `torrentclient/ui/icon.ico` збирається з `docs/superpowers/specs/assets/vorobey/icon-source.png` командою `.venv\Scripts\python.exe -m tools.make_icon` (розміри 16, 20, 24, 32, 40, 48, 64, 256). Властивості `TorrentClient.exe` (опис і продукт «Sparrow Torrent») `build.ps1` бере з `tools/version_info.py`.
+Значок `torrentclient/ui/icon.ico` збирається з `docs/superpowers/specs/assets/vorobey/icon-source.png` командою `.venv\Scripts\python.exe -m tools.make_icon` (розміри 16, 20, 24, 32, 40, 48, 64, 256). Властивості `SparrowTorrent.exe` (опис і продукт «Sparrow Torrent») `build.ps1` бере з `tools/version_info.py`.
 
 ### Випуск нової версії
 

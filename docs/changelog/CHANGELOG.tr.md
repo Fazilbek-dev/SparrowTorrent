@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.4.1
+
+Programın dosyası artık `SparrowTorrent.exe`, klasörü ise “Sparrow Torrent” adını taşıyor. Güncelleme her şeyi kendisi taşır: indirmeleriniz ve ayarlarınız korunur.
+
+- Uygulama, eski “TorrentClient” klasörünün yanında “Sparrow Torrent” klasörüne kurulur; eski sürümün dosyaları oradan silinir. Başka adlı bir klasörü kendiniz seçtiyseniz uygulama o klasörde kalır.
+- İlk açılışta indirmeleriniz ve ayarlarınız `%APPDATA%\TorrentClient` konumundan `%APPDATA%\SparrowTorrent` konumuna taşınır.
+- .torrent dosyalarını ve magnet bağlantılarını açma ile görev çubuğuna sabitlenmiş simge yeni dosyaya geçirilir.
+- Windows bir kez, `SparrowTorrent.exe` için ağ erişimine (güvenlik duvarı) izin verip vermeyeceğinizi sorabilir. İzin verin: böylece diğer kullanıcılar size bağlanabilir.
+- GitHub’daki projenin adı artık [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent). Eski bağlantılar çalışmaya devam eder.
+- Dişli simgesi artık düğmenin tam ortasında duruyor.
+
 ## 0.4.0
 
 Uygulamanın adı artık Sparrow Torrent (önceki adı “Vorobey”). Dosyalar, klasörler, `TorrentClient.exe` ve kurulum programı hâlâ `TorrentClient` adını taşır; bu yüzden güncelleme her zamanki gibi çalışır, indirmeleriniz ve ayarlarınız korunur.

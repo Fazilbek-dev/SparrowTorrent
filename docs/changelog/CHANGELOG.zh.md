@@ -1,5 +1,16 @@
 # 更新日志
 
+## 0.4.1
+
+程序文件现在叫 `SparrowTorrent.exe`，程序文件夹叫“Sparrow Torrent”。更新会自动搬好一切：下载和设置都会保留。
+
+- 程序安装到“Sparrow Torrent”文件夹，与旧的“TorrentClient”文件夹并列，旧版本的文件会从旧文件夹中删除。如果你自己选择了其他名称的文件夹，程序仍留在该文件夹中。
+- 首次启动时，下载和设置会从 `%APPDATA%\TorrentClient` 迁移到 `%APPDATA%\SparrowTorrent`。
+- 打开 .torrent 文件和磁力链接的关联，以及固定在任务栏上的图标，会改为指向新文件。
+- Windows 可能会询问一次是否允许 `SparrowTorrent.exe` 访问网络（防火墙）。请允许：这样其他用户才能连接到你。
+- GitHub 上的项目现在叫 [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent)。旧链接仍然有效。
+- 齿轮图标现在正好位于按钮正中央。
+
 ## 0.4.0
 
 程序现在叫 Sparrow Torrent（以前叫“Vorobey”）。文件、文件夹、`TorrentClient.exe` 和安装程序仍然叫 `TorrentClient`，所以更新照常进行，下载和设置都会保留。

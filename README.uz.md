@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Windows 10/11 (x64) uchun Python, libtorrent va PySide6 asosida yozilgan oddiy BitTorrent mijoz. Dastur 11 tilda ishlaydi. Administrator huquqlari kerak emas. Dastur faqat `%APPDATA%\TorrentClient\` jildiga va `HKCU` bo‘limiga yozadi.
+Windows 10/11 (x64) uchun Python, libtorrent va PySide6 asosida yozilgan oddiy BitTorrent mijoz. Dastur 11 tilda ishlaydi. Administrator huquqlari kerak emas. Dastur faqat `%APPDATA%\SparrowTorrent\` jildiga va `HKCU` bo‘limiga yozadi.
 
-**Nomi haqida.** 0.4.0 versiyasigacha dastur “Vorobey” (ruschada “chumchuq”) deb atalgan. Fayllar, jildlar, `TorrentClient.exe` va o‘rnatuvchi hamon `TorrentClient` deb ataladi: shunda eski versiyalardan yangilanish eskisining ustiga o‘rnatiladi, yuklab olishlaringiz va sozlamalaringiz saqlanib qoladi.
+**Nomi haqida.** 0.4.0 versiyasigacha dastur “Vorobey” (ruschada “chumchuq”) deb atalgan, 0.4.1 gacha esa uning fayli `TorrentClient.exe`, jildlari `TorrentClient` deb atalgan. Yangilanganda dastur yangi jildga o‘zi ko‘chadi, yuklab olishlaringiz va sozlamalaringiz saqlanib qoladi. Faqat o‘rnatuvchi hamon `TorrentClient-Setup-<versiya>.exe` deb ataladi: eski versiyalar yangilanishni shu nom bo‘yicha topadi.
 
 Har bir versiyada nima o‘zgargani: [o‘zgarishlar jurnali](docs/changelog/CHANGELOG.uz.md).
 
@@ -12,7 +12,7 @@ Har bir versiyada nima o‘zgargani: [o‘zgarishlar jurnali](docs/changelog/CHA
 
 1. `TorrentClient-Setup-<versiya>.exe` faylini [relizlar](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) sahifasidan yuklab oling va ishga tushiring.
 2. Windows “Windows protected your PC” (rus tilidagi Windowsda “Система Windows защитила ваш компьютер”) oynasini ko‘rsatsa, “More info” (“Подробнее”), so‘ng “Run anyway” (“Выполнить в любом случае”) tugmasini bosing. Bu o‘rnatuvchida raqamli imzo yo‘qligi uchun chiqadi.
-3. Dastur `%LOCALAPPDATA%\Programs\TorrentClient` jildiga o‘rnatiladi. O‘rnatish ustasida “Open .torrent files and magnet links with this app” (.torrent fayllar va magnet havolalarni shu dasturda ochish) belgisini qoldirish va “Create a desktop shortcut” bilan ish stoliga yorliq qo‘shish mumkin (o‘zbek tilidagi Windowsda o‘rnatish ustasi inglizcha).
+3. Dastur `%LOCALAPPDATA%\Programs\Sparrow Torrent` jildiga o‘rnatiladi. O‘rnatish ustasida “Open .torrent files and magnet links with this app” (.torrent fayllar va magnet havolalarni shu dasturda ochish) belgisini qoldirish va “Create a desktop shortcut” bilan ish stoliga yorliq qo‘shish mumkin (o‘zbek tilidagi Windowsda o‘rnatish ustasi inglizcha).
 
 O‘rnatuvchi Windows tilida gapiradi: ingliz, rus, ispan, braziliya portugal, fransuz, nemis, turk, ukrain yoki yapon tilida. Inno Setup bilan birga o‘zbekcha tarjima kelmaydi, shuning uchun o‘zbek va boshqa tillardagi Windowsda o‘rnatuvchi inglizcha bo‘ladi.
 
@@ -125,7 +125,7 @@ Testlar oynalarsiz ishlaydi: `tests/conftest.py` odatda `QT_QPA_PLATFORM=offscre
 powershell -File build.ps1
 ```
 
-Skript PyInstaller orqali (`--onedir` rejimi) dastur jildi `dist\TorrentClient` ni, so‘ng Inno Setup orqali `dist\TorrentClient-Setup-<versiya>.exe` o‘rnatuvchisini yig‘adi. Versiya `torrentclient/__init__.py` dan olinadi.
+Skript PyInstaller orqali (`--onedir` rejimi) dastur jildi `dist\SparrowTorrent` ni, so‘ng Inno Setup orqali `dist\TorrentClient-Setup-<versiya>.exe` o‘rnatuvchisini yig‘adi. Versiya `torrentclient/__init__.py` dan olinadi.
 
 Faqat dastur jildi, o‘rnatuvchisiz:
 
@@ -140,7 +140,7 @@ O‘rnatuvchi uchun Inno Setup 6 kerak (faqat yig‘ish uchun, foydalanuvchilarg
 
 `build.ps1` `ISCC.exe` ni `PATH` da, `%LOCALAPPDATA%\Programs\Inno Setup 6`, `C:\Program Files (x86)\Inno Setup 6` va `C:\Program Files\Inno Setup 6` jildlarida qidiradi.
 
-`torrentclient/ui/icon.ico` belgisi `docs/superpowers/specs/assets/vorobey/icon-source.png` dan `.venv\Scripts\python.exe -m tools.make_icon` buyrug‘i bilan yig‘iladi (16, 20, 24, 32, 40, 48, 64, 256 o‘lchamlari). `TorrentClient.exe` xususiyatlarini (tavsif va “Sparrow Torrent” mahsuloti) `build.ps1` `tools/version_info.py` dan oladi.
+`torrentclient/ui/icon.ico` belgisi `docs/superpowers/specs/assets/vorobey/icon-source.png` dan `.venv\Scripts\python.exe -m tools.make_icon` buyrug‘i bilan yig‘iladi (16, 20, 24, 32, 40, 48, 64, 256 o‘lchamlari). `SparrowTorrent.exe` xususiyatlarini (tavsif va “Sparrow Torrent” mahsuloti) `build.ps1` `tools/version_info.py` dan oladi.
 
 ### Yangi versiyani chiqarish
 

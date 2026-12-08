@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Ein einfacher BitTorrent-Client für Windows 10/11 (x64), geschrieben in Python mit libtorrent und PySide6. Das Programm spricht 11 Sprachen. Es braucht keine Administratorrechte und schreibt nur nach `%APPDATA%\TorrentClient\` und in `HKCU`.
+Ein einfacher BitTorrent-Client für Windows 10/11 (x64), geschrieben in Python mit libtorrent und PySide6. Das Programm spricht 11 Sprachen. Es braucht keine Administratorrechte und schreibt nur nach `%APPDATA%\SparrowTorrent\` und in `HKCU`.
 
-**Zum Namen.** Vor Version 0.4.0 hieß das Programm „Vorobey“ (russisch für „Spatz“). Dateien, Ordner, `TorrentClient.exe` und das Setup heißen weiterhin `TorrentClient`: So werden Updates von älteren Versionen über die alte installiert, und Ihre Downloads und Einstellungen bleiben erhalten.
+**Zum Namen.** Vor Version 0.4.0 hieß das Programm „Vorobey“ (russisch für „Spatz“), und vor 0.4.1 hieß seine Datei `TorrentClient.exe` und seine Ordner `TorrentClient`. Beim Update zieht das Programm von selbst in den neuen Ordner um, und Ihre Downloads und Einstellungen bleiben erhalten. Nur das Setup heißt weiterhin `TorrentClient-Setup-<Version>.exe`: Ältere Versionen finden das Update an diesem Namen.
 
 Was sich in jeder Version geändert hat: [Änderungsprotokoll](docs/changelog/CHANGELOG.de.md).
 
@@ -12,7 +12,7 @@ Was sich in jeder Version geändert hat: [Änderungsprotokoll](docs/changelog/CH
 
 1. Laden Sie `TorrentClient-Setup-<Version>.exe` von der Seite [Releases](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) herunter und starten Sie es.
 2. Wenn Windows „Der Computer wurde durch Windows geschützt“ meldet, klicken Sie auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“. Das passiert, weil das Setup keine digitale Signatur hat.
-3. Das Programm wird nach `%LOCALAPPDATA%\Programs\TorrentClient` installiert. Im Assistenten können Sie das Häkchen „.torrent-Dateien und Magnet-Links mit diesem Programm öffnen“ gesetzt lassen und eine Verknüpfung auf dem Desktop anlegen.
+3. Das Programm wird nach `%LOCALAPPDATA%\Programs\Sparrow Torrent` installiert. Im Assistenten können Sie das Häkchen „.torrent-Dateien und Magnet-Links mit diesem Programm öffnen“ gesetzt lassen und eine Verknüpfung auf dem Desktop anlegen.
 
 Das Setup spricht die Sprache von Windows: Englisch, Russisch, Spanisch, brasilianisches Portugiesisch, Französisch, Deutsch, Türkisch, Ukrainisch oder Japanisch. Bei anderen Windows-Sprachen erscheint es auf Englisch.
 
@@ -125,7 +125,7 @@ Die Tests laufen ohne Fenster: `tests/conftest.py` setzt standardmäßig `QT_QPA
 powershell -File build.ps1
 ```
 
-Das Skript baut den Programmordner `dist\TorrentClient` mit PyInstaller (Modus `--onedir`) und dann das Setup `dist\TorrentClient-Setup-<Version>.exe` mit Inno Setup. Die Version kommt aus `torrentclient/__init__.py`.
+Das Skript baut den Programmordner `dist\SparrowTorrent` mit PyInstaller (Modus `--onedir`) und dann das Setup `dist\TorrentClient-Setup-<Version>.exe` mit Inno Setup. Die Version kommt aus `torrentclient/__init__.py`.
 
 Nur der Programmordner, ohne Setup:
 
@@ -140,7 +140,7 @@ Für das Setup brauchen Sie Inno Setup 6 (nur zum Bauen; Benutzer brauchen es ni
 
 `build.ps1` sucht `ISCC.exe` in `PATH`, in `%LOCALAPPDATA%\Programs\Inno Setup 6`, in `C:\Program Files (x86)\Inno Setup 6` und in `C:\Program Files\Inno Setup 6`.
 
-Das Symbol `torrentclient/ui/icon.ico` wird aus `docs/superpowers/specs/assets/vorobey/icon-source.png` mit `.venv\Scripts\python.exe -m tools.make_icon` gebaut (Größen 16, 20, 24, 32, 40, 48, 64, 256). Die Eigenschaften von `TorrentClient.exe` (Beschreibung und Produkt „Sparrow Torrent“) nimmt `build.ps1` aus `tools/version_info.py`.
+Das Symbol `torrentclient/ui/icon.ico` wird aus `docs/superpowers/specs/assets/vorobey/icon-source.png` mit `.venv\Scripts\python.exe -m tools.make_icon` gebaut (Größen 16, 20, 24, 32, 40, 48, 64, 256). Die Eigenschaften von `SparrowTorrent.exe` (Beschreibung und Produkt „Sparrow Torrent“) nimmt `build.ps1` aus `tools/version_info.py`.
 
 ### Eine neue Version veröffentlichen
 

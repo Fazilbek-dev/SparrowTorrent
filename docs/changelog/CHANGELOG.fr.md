@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.4.1
+
+Le fichier de l’application s’appelle désormais `SparrowTorrent.exe`, et son dossier « Sparrow Torrent ». La mise à jour déplace tout toute seule : vos téléchargements et paramètres sont conservés.
+
+- L’application s’installe dans le dossier « Sparrow Torrent », à côté de l’ancien dossier « TorrentClient », et les fichiers de l’ancienne version en sont supprimés. Si vous avez choisi vous-même un dossier portant un autre nom, l’application y reste.
+- Au premier lancement, vos téléchargements et paramètres passent de `%APPDATA%\TorrentClient` à `%APPDATA%\SparrowTorrent`.
+- L’ouverture des fichiers .torrent et des liens magnet, ainsi que l’icône épinglée dans la barre des tâches, passent au nouveau fichier.
+- Windows peut demander une fois s’il faut autoriser `SparrowTorrent.exe` à accéder au réseau (pare-feu). Autorisez-le : ainsi, d’autres pairs pourront se connecter à vous.
+- Le projet sur GitHub s’appelle désormais [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent). Les anciens liens fonctionnent toujours.
+- L’icône d’engrenage est exactement au centre de son bouton.
+
 ## 0.4.0
 
 L’application s’appelle désormais Sparrow Torrent (auparavant « Vorobey »). Les fichiers, les dossiers, `TorrentClient.exe` et le programme d’installation s’appellent toujours `TorrentClient` : la mise à jour fonctionne comme d’habitude, et vos téléchargements et paramètres sont conservés.

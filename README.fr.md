@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Un client BitTorrent simple pour Windows 10/11 (x64), écrit en Python avec libtorrent et PySide6. L’application parle 11 langues. Elle n’a pas besoin des droits d’administrateur et n’écrit que dans `%APPDATA%\TorrentClient\` et dans `HKCU`.
+Un client BitTorrent simple pour Windows 10/11 (x64), écrit en Python avec libtorrent et PySide6. L’application parle 11 langues. Elle n’a pas besoin des droits d’administrateur et n’écrit que dans `%APPDATA%\SparrowTorrent\` et dans `HKCU`.
 
-**À propos du nom.** Avant la version 0.4.0, l’application s’appelait « Vorobey » (« moineau » en russe). Les fichiers, les dossiers, `TorrentClient.exe` et le programme d’installation s’appellent toujours `TorrentClient` : ainsi, les mises à jour depuis les anciennes versions s’installent par-dessus, et vos téléchargements et paramètres sont conservés.
+**À propos du nom.** Avant la version 0.4.0, l’application s’appelait « Vorobey » (« moineau » en russe), et avant la 0.4.1 son fichier s’appelait `TorrentClient.exe` et ses dossiers `TorrentClient`. À la mise à jour, l’application passe d’elle-même dans le nouveau dossier, et vos téléchargements et paramètres sont conservés. Seul le programme d’installation s’appelle toujours `TorrentClient-Setup-<version>.exe` : les versions précédentes trouvent la mise à jour grâce à ce nom.
 
 Ce qui a changé dans chaque version : [journal des modifications](docs/changelog/CHANGELOG.fr.md).
 
@@ -12,7 +12,7 @@ Ce qui a changé dans chaque version : [journal des modifications](docs/changel
 
 1. Téléchargez `TorrentClient-Setup-<version>.exe` sur la page des [versions](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) et lancez-le.
 2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ». Cela arrive parce que le programme d’installation n’a pas de signature numérique.
-3. L’application s’installe dans `%LOCALAPPDATA%\Programs\TorrentClient`. Dans l’assistant, vous pouvez laisser cochée la case « Ouvrir les fichiers .torrent et les liens magnet avec cette application » et ajouter un raccourci sur le bureau.
+3. L’application s’installe dans `%LOCALAPPDATA%\Programs\Sparrow Torrent`. Dans l’assistant, vous pouvez laisser cochée la case « Ouvrir les fichiers .torrent et les liens magnet avec cette application » et ajouter un raccourci sur le bureau.
 
 Le programme d’installation parle la langue de Windows : anglais, russe, espagnol, portugais du Brésil, français, allemand, turc, ukrainien ou japonais. Avec une autre langue de Windows, il est en anglais.
 
@@ -125,7 +125,7 @@ Les tests tournent sans fenêtres : `tests/conftest.py` règle `QT_QPA_PLATFORM
 powershell -File build.ps1
 ```
 
-Le script construit le dossier de l’application `dist\TorrentClient` avec PyInstaller (mode `--onedir`), puis le programme d’installation `dist\TorrentClient-Setup-<version>.exe` avec Inno Setup. La version est lue dans `torrentclient/__init__.py`.
+Le script construit le dossier de l’application `dist\SparrowTorrent` avec PyInstaller (mode `--onedir`), puis le programme d’installation `dist\TorrentClient-Setup-<version>.exe` avec Inno Setup. La version est lue dans `torrentclient/__init__.py`.
 
 Seulement le dossier de l’application, sans programme d’installation :
 
@@ -140,7 +140,7 @@ Le programme d’installation demande Inno Setup 6 (seulement pour la compilatio
 
 `build.ps1` cherche `ISCC.exe` dans `PATH`, dans `%LOCALAPPDATA%\Programs\Inno Setup 6`, dans `C:\Program Files (x86)\Inno Setup 6` et dans `C:\Program Files\Inno Setup 6`.
 
-L’icône `torrentclient/ui/icon.ico` est construite à partir de `docs/superpowers/specs/assets/vorobey/icon-source.png` avec `.venv\Scripts\python.exe -m tools.make_icon` (tailles 16, 20, 24, 32, 40, 48, 64, 256). `build.ps1` prend les propriétés de `TorrentClient.exe` (description et produit « Sparrow Torrent ») dans `tools/version_info.py`.
+L’icône `torrentclient/ui/icon.ico` est construite à partir de `docs/superpowers/specs/assets/vorobey/icon-source.png` avec `.venv\Scripts\python.exe -m tools.make_icon` (tailles 16, 20, 24, 32, 40, 48, 64, 256). `build.ps1` prend les propriétés de `SparrowTorrent.exe` (description et produit « Sparrow Torrent ») dans `tools/version_info.py`.
 
 ### Publier une nouvelle version
 

@@ -1,5 +1,16 @@
 # 変更履歴
 
+## 0.4.1
+
+アプリのファイル名が `SparrowTorrent.exe`、フォルダー名が「Sparrow Torrent」になりました。更新ですべて自動的に移るので、ダウンロードと設定はそのまま残ります。
+
+- アプリは、古い「TorrentClient」フォルダーと並ぶ「Sparrow Torrent」フォルダーにインストールされ、古いバージョンのファイルは古いフォルダーから削除されます。別の名前のフォルダーを自分で選んでいた場合、アプリはそのフォルダーに残ります。
+- 初回起動時に、ダウンロードと設定が `%APPDATA%\TorrentClient` から `%APPDATA%\SparrowTorrent` に移ります。
+- .torrent ファイルとマグネットリンクを開く設定と、タスク バーにピン留めしたアイコンは、新しいファイルに切り替わります。
+- Windows が、`SparrowTorrent.exe` のネットワーク アクセスを許可するかどうかを一度だけ尋ねることがあります（ファイアウォール）。許可してください。そうすると、ほかのユーザーが接続できます。
+- GitHub のプロジェクト名が [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent) になりました。古いリンクも引き続き使えます。
+- 歯車アイコンがボタンのちょうど中央に表示されます。
+
 ## 0.4.0
 
 アプリの名前が Sparrow Torrent になりました（以前は「Vorobey」）。ファイル、フォルダー、`TorrentClient.exe`、インストーラーの名前は今までどおり `TorrentClient` なので、更新はいつもどおりに動き、ダウンロードと設定もそのまま残ります。

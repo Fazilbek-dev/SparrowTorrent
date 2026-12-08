@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Windows 10/11 (x64) için Python, libtorrent ve PySide6 ile yazılmış basit bir BitTorrent istemcisi. Uygulama 11 dilde kullanılabilir. Yönetici izni gerektirmez ve yalnızca `%APPDATA%\TorrentClient\` klasörüne ve `HKCU` altına yazar.
+Windows 10/11 (x64) için Python, libtorrent ve PySide6 ile yazılmış basit bir BitTorrent istemcisi. Uygulama 11 dilde kullanılabilir. Yönetici izni gerektirmez ve yalnızca `%APPDATA%\SparrowTorrent\` klasörüne ve `HKCU` altına yazar.
 
-**Ad hakkında.** 0.4.0 sürümünden önce uygulamanın adı “Vorobey” idi (Rusçada “serçe”). Dosyalar, klasörler, `TorrentClient.exe` ve kurulum programı hâlâ `TorrentClient` adını taşır: böylece eski sürümlerden yapılan güncellemeler eskisinin üzerine kurulur, indirmeleriniz ve ayarlarınız korunur.
+**Ad hakkında.** 0.4.0 sürümünden önce uygulamanın adı “Vorobey” idi (Rusçada “serçe”); 0.4.1’den önce dosyası `TorrentClient.exe`, klasörleri `TorrentClient` adını taşıyordu. Güncelleme sırasında uygulama yeni klasöre kendiliğinden taşınır, indirmeleriniz ve ayarlarınız korunur. Yalnızca kurulum programı hâlâ `TorrentClient-Setup-<sürüm>.exe` adını taşır: eski sürümler güncellemeyi bu adla bulur.
 
 Her sürümde neler değişti: [değişiklik günlüğü](docs/changelog/CHANGELOG.tr.md).
 
@@ -12,7 +12,7 @@ Her sürümde neler değişti: [değişiklik günlüğü](docs/changelog/CHANGEL
 
 1. `TorrentClient-Setup-<sürüm>.exe` dosyasını [sürümler](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) sayfasından indirip çalıştırın.
 2. Windows “Windows kişisel bilgisayarınızı korudu” derse “Ek bilgi”ye, ardından “Yine de çalıştır”a tıklayın. Bu, kurulum programının dijital imzası olmadığı için olur.
-3. Uygulama `%LOCALAPPDATA%\Programs\TorrentClient` klasörüne kurulur. Sihirbazda “.torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç” kutusunu işaretli bırakabilir ve masaüstüne kısayol ekleyebilirsiniz.
+3. Uygulama `%LOCALAPPDATA%\Programs\Sparrow Torrent` klasörüne kurulur. Sihirbazda “.torrent dosyalarını ve magnet bağlantılarını bu uygulamayla aç” kutusunu işaretli bırakabilir ve masaüstüne kısayol ekleyebilirsiniz.
 
 Kurulum programı Windows’un dilini konuşur: İngilizce, Rusça, İspanyolca, Brezilya Portekizcesi, Fransızca, Almanca, Türkçe, Ukraynaca veya Japonca. Windows başka bir dildeyse İngilizce açılır.
 
@@ -125,7 +125,7 @@ Testler pencere açmadan çalışır: `tests/conftest.py` varsayılan olarak `QT
 powershell -File build.ps1
 ```
 
-Betik, uygulama klasörü `dist\TorrentClient`’ı PyInstaller ile (`--onedir` kipi), ardından kurulum programı `dist\TorrentClient-Setup-<sürüm>.exe`’yi Inno Setup ile oluşturur. Sürüm `torrentclient/__init__.py` dosyasından alınır.
+Betik, uygulama klasörü `dist\SparrowTorrent`’ı PyInstaller ile (`--onedir` kipi), ardından kurulum programı `dist\TorrentClient-Setup-<sürüm>.exe`’yi Inno Setup ile oluşturur. Sürüm `torrentclient/__init__.py` dosyasından alınır.
 
 Kurulum programı olmadan yalnızca uygulama klasörü:
 
@@ -140,7 +140,7 @@ Kurulum programı için Inno Setup 6 gerekir (yalnızca derlerken; kullanıcıla
 
 `build.ps1`, `ISCC.exe` dosyasını `PATH` içinde, `%LOCALAPPDATA%\Programs\Inno Setup 6`, `C:\Program Files (x86)\Inno Setup 6` ve `C:\Program Files\Inno Setup 6` klasörlerinde arar.
 
-`torrentclient/ui/icon.ico` simgesi `docs/superpowers/specs/assets/vorobey/icon-source.png` dosyasından `.venv\Scripts\python.exe -m tools.make_icon` komutuyla oluşturulur (16, 20, 24, 32, 40, 48, 64, 256 boyutları). `build.ps1`, `TorrentClient.exe` özelliklerini (açıklama ve ürün “Sparrow Torrent”) `tools/version_info.py` dosyasından alır.
+`torrentclient/ui/icon.ico` simgesi `docs/superpowers/specs/assets/vorobey/icon-source.png` dosyasından `.venv\Scripts\python.exe -m tools.make_icon` komutuyla oluşturulur (16, 20, 24, 32, 40, 48, 64, 256 boyutları). `build.ps1`, `SparrowTorrent.exe` özelliklerini (açıklama ve ürün “Sparrow Torrent”) `tools/version_info.py` dosyasından alır.
 
 ### Yeni sürüm yayımlama
 

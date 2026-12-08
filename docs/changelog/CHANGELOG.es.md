@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.4.1
+
+El archivo del programa ahora se llama `SparrowTorrent.exe`, y la carpeta del programa, “Sparrow Torrent”. La actualización lo traslada todo sola: se conservan tus descargas y tu configuración.
+
+- El programa se instala en la carpeta “Sparrow Torrent”, junto a la antigua carpeta “TorrentClient”, y los archivos de la versión anterior se eliminan de allí. Si elegiste tú una carpeta con otro nombre, el programa se queda en ella.
+- En el primer inicio, tus descargas y tu configuración pasan de `%APPDATA%\TorrentClient` a `%APPDATA%\SparrowTorrent`.
+- La apertura de archivos .torrent y enlaces magnet y el icono anclado a la barra de tareas pasan al nuevo archivo.
+- Windows puede preguntar una vez si permites que `SparrowTorrent.exe` acceda a la red (firewall). Permítelo: así otros pares podrán conectarse contigo.
+- El proyecto en GitHub ahora se llama [SparrowTorrent](https://github.com/Fazilbek-dev/SparrowTorrent). Los enlaces antiguos siguen funcionando.
+- El icono del engranaje queda justo en el centro del botón.
+
 ## 0.4.0
 
 El programa ahora se llama Sparrow Torrent (antes, “Vorobey”). Los archivos, las carpetas, `TorrentClient.exe` y el instalador se siguen llamando `TorrentClient`, así que la actualización funciona como siempre y se conservan tus descargas y tu configuración.

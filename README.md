@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-A simple BitTorrent client for Windows 10/11 (x64), built with Python, libtorrent and PySide6. The app speaks 11 languages. It doesn't need administrator rights and writes only to `%APPDATA%\TorrentClient\` and `HKCU`.
+A simple BitTorrent client for Windows 10/11 (x64), built with Python, libtorrent and PySide6. The app speaks 11 languages. It doesn't need administrator rights and writes only to `%APPDATA%\SparrowTorrent\` and `HKCU`.
 
-**About the name.** Before version 0.4.0 the app was called “Vorobey” (Russian for “sparrow”). Files, folders, `TorrentClient.exe` and the installer are still named `TorrentClient`: that way updates from older versions install over the old one, and your downloads and settings are kept.
+**About the name.** Before version 0.4.0 the app was called “Vorobey” (Russian for “sparrow”), and before 0.4.1 its file was `TorrentClient.exe` and its folders were `TorrentClient`. When you update, the app moves to the new folder by itself, and your downloads and settings are kept. Only the installer is still named `TorrentClient-Setup-<version>.exe`: older versions find the update by that name.
 
 What changed in each version: [CHANGELOG](docs/changelog/CHANGELOG.en.md).
 
@@ -12,7 +12,7 @@ What changed in each version: [CHANGELOG](docs/changelog/CHANGELOG.en.md).
 
 1. Download `TorrentClient-Setup-<version>.exe` from the [Releases](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) page and run it.
 2. If Windows says “Windows protected your PC”, click “More info”, then “Run anyway”. This happens because the installer has no digital signature.
-3. The app is installed into `%LOCALAPPDATA%\Programs\TorrentClient`. In the wizard you can keep the “Open .torrent files and magnet links with this app” box checked and add a desktop shortcut.
+3. The app is installed into `%LOCALAPPDATA%\Programs\Sparrow Torrent`. In the wizard you can keep the “Open .torrent files and magnet links with this app” box checked and add a desktop shortcut.
 
 The installer speaks the language of Windows: English, Russian, Spanish, Brazilian Portuguese, French, German, Turkish, Ukrainian or Japanese. On other Windows languages it is in English.
 
@@ -125,7 +125,7 @@ Tests run without windows: `tests/conftest.py` sets `QT_QPA_PLATFORM=offscreen` 
 powershell -File build.ps1
 ```
 
-The script builds the app folder `dist\TorrentClient` with PyInstaller (`--onedir` mode), then the installer `dist\TorrentClient-Setup-<version>.exe` with Inno Setup. The version comes from `torrentclient/__init__.py`.
+The script builds the app folder `dist\SparrowTorrent` with PyInstaller (`--onedir` mode), then the installer `dist\TorrentClient-Setup-<version>.exe` with Inno Setup. The version comes from `torrentclient/__init__.py`.
 
 Only the app folder, without the installer:
 
@@ -140,7 +140,7 @@ The installer needs Inno Setup 6 (only for building; users don't need it). Insta
 
 `build.ps1` looks for `ISCC.exe` in `PATH`, in `%LOCALAPPDATA%\Programs\Inno Setup 6`, in `C:\Program Files (x86)\Inno Setup 6` and in `C:\Program Files\Inno Setup 6`.
 
-The icon `torrentclient/ui/icon.ico` is built from `docs/superpowers/specs/assets/vorobey/icon-source.png` with `.venv\Scripts\python.exe -m tools.make_icon` (sizes 16, 20, 24, 32, 40, 48, 64, 256). `build.ps1` takes the properties of `TorrentClient.exe` (description and product “Sparrow Torrent”) from `tools/version_info.py`.
+The icon `torrentclient/ui/icon.ico` is built from `docs/superpowers/specs/assets/vorobey/icon-source.png` with `.venv\Scripts\python.exe -m tools.make_icon` (sizes 16, 20, 24, 32, 40, 48, 64, 256). `build.ps1` takes the properties of `SparrowTorrent.exe` (description and product “Sparrow Torrent”) from `tools/version_info.py`.
 
 ### Releasing a new version
 

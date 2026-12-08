@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-Um cliente BitTorrent simples para Windows 10/11 (x64), feito com Python, libtorrent e PySide6. O programa fala 11 idiomas. Não precisa de permissões de administrador e só grava em `%APPDATA%\TorrentClient\` e em `HKCU`.
+Um cliente BitTorrent simples para Windows 10/11 (x64), feito com Python, libtorrent e PySide6. O programa fala 11 idiomas. Não precisa de permissões de administrador e só grava em `%APPDATA%\SparrowTorrent\` e em `HKCU`.
 
-**Sobre o nome.** Antes da versão 0.4.0 o programa se chamava “Vorobey” (“pardal” em russo). Os arquivos, as pastas, o `TorrentClient.exe` e o instalador continuam se chamando `TorrentClient`: assim as atualizações de versões anteriores são instaladas por cima da antiga, e seus downloads e configurações são mantidos.
+**Sobre o nome.** Antes da versão 0.4.0 o programa se chamava “Vorobey” (“pardal” em russo), e antes da 0.4.1 o arquivo dele se chamava `TorrentClient.exe` e as pastas, `TorrentClient`. Ao atualizar, o programa muda sozinho para a pasta nova, e seus downloads e configurações são mantidos. Só o instalador continua se chamando `TorrentClient-Setup-<versão>.exe`: as versões anteriores encontram a atualização por esse nome.
 
 O que mudou em cada versão: [histórico de mudanças](docs/changelog/CHANGELOG.pt.md).
 
@@ -12,7 +12,7 @@ O que mudou em cada versão: [histórico de mudanças](docs/changelog/CHANGELOG.
 
 1. Baixe `TorrentClient-Setup-<versão>.exe` na página de [versões](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest) e execute.
 2. Se o Windows mostrar “O Windows protegeu o computador”, clique em “Mais informações” e depois em “Executar assim mesmo”. Isso acontece porque o instalador não tem assinatura digital.
-3. O programa é instalado em `%LOCALAPPDATA%\Programs\TorrentClient`. No assistente você pode deixar marcada a caixa “Abrir arquivos .torrent e links magnet com este programa” e criar um atalho na área de trabalho.
+3. O programa é instalado em `%LOCALAPPDATA%\Programs\Sparrow Torrent`. No assistente você pode deixar marcada a caixa “Abrir arquivos .torrent e links magnet com este programa” e criar um atalho na área de trabalho.
 
 O instalador fala o idioma do Windows: inglês, russo, espanhol, português do Brasil, francês, alemão, turco, ucraniano ou japonês. Com outros idiomas do Windows ele aparece em inglês.
 
@@ -125,7 +125,7 @@ Os testes rodam sem janelas: `tests/conftest.py` define `QT_QPA_PLATFORM=offscre
 powershell -File build.ps1
 ```
 
-O script monta a pasta do programa `dist\TorrentClient` com o PyInstaller (modo `--onedir`) e depois o instalador `dist\TorrentClient-Setup-<versão>.exe` com o Inno Setup. A versão vem de `torrentclient/__init__.py`.
+O script monta a pasta do programa `dist\SparrowTorrent` com o PyInstaller (modo `--onedir`) e depois o instalador `dist\TorrentClient-Setup-<versão>.exe` com o Inno Setup. A versão vem de `torrentclient/__init__.py`.
 
 Só a pasta do programa, sem instalador:
 
@@ -140,7 +140,7 @@ O instalador precisa do Inno Setup 6 (só para o build; os usuários não precis
 
 O `build.ps1` procura `ISCC.exe` no `PATH`, em `%LOCALAPPDATA%\Programs\Inno Setup 6`, em `C:\Program Files (x86)\Inno Setup 6` e em `C:\Program Files\Inno Setup 6`.
 
-O ícone `torrentclient/ui/icon.ico` é gerado a partir de `docs/superpowers/specs/assets/vorobey/icon-source.png` com `.venv\Scripts\python.exe -m tools.make_icon` (tamanhos 16, 20, 24, 32, 40, 48, 64, 256). O `build.ps1` pega as propriedades do `TorrentClient.exe` (descrição e produto “Sparrow Torrent”) de `tools/version_info.py`.
+O ícone `torrentclient/ui/icon.ico` é gerado a partir de `docs/superpowers/specs/assets/vorobey/icon-source.png` com `.venv\Scripts\python.exe -m tools.make_icon` (tamanhos 16, 20, 24, 32, 40, 48, 64, 256). O `build.ps1` pega as propriedades do `SparrowTorrent.exe` (descrição e produto “Sparrow Torrent”) de `tools/version_info.py`.
 
 ### Publicar uma nova versão
 

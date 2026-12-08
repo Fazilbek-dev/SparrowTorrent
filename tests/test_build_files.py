@@ -157,8 +157,10 @@ def test_readme_links_lead_to_existing_files(code):
 
 @pytest.mark.parametrize("code", README_BAR)
 def test_readme_names_app_and_translation_file(code):
-    """Заголовок — новое имя; сказано, что файлы называются TorrentClient, и где словарь языка."""
+    """Заголовок — новое имя; сказано, что до 0.4.1 файл назывался TorrentClient.exe (а
+    установщик называется так и сейчас), и где словарь языка."""
     text = _readme(code)
+    assert "`TorrentClient-Setup-" in text
     assert "\n# Sparrow Torrent\n" in text
     assert "`TorrentClient.exe`" in text
     catalog = f"torrentclient/i18n/{code}.py"

@@ -2,9 +2,9 @@
 
 # Sparrow Torrent
 
-一个简单的 Windows 10/11（x64）BitTorrent 客户端，用 Python、libtorrent 和 PySide6 编写。程序支持 11 种语言。不需要管理员权限，只写入 `%APPDATA%\TorrentClient\` 和 `HKCU`。
+一个简单的 Windows 10/11（x64）BitTorrent 客户端，用 Python、libtorrent 和 PySide6 编写。程序支持 11 种语言。不需要管理员权限，只写入 `%APPDATA%\SparrowTorrent\` 和 `HKCU`。
 
-**关于名称。** 0.4.0 版之前，程序叫“Vorobey”（俄语“麻雀”）。文件、文件夹、`TorrentClient.exe` 和安装程序仍然叫 `TorrentClient`：这样从旧版本更新时会直接装在旧版本上，你的下载和设置都会保留。
+**关于名称。** 0.4.0 版之前，程序叫“Vorobey”（俄语“麻雀”）；0.4.1 版之前，程序文件叫 `TorrentClient.exe`，文件夹叫 `TorrentClient`。更新时程序会自动搬到新文件夹，下载和设置都会保留。只有安装程序仍然叫 `TorrentClient-Setup-<版本>.exe`：旧版本靠这个名字找到更新。
 
 每个版本的变化：[更新日志](docs/changelog/CHANGELOG.zh.md)。
 
@@ -12,7 +12,7 @@
 
 1. 从[发布](https://github.com/Fazilbek-dev/SparrowTorrent/releases/latest)页面下载 `TorrentClient-Setup-<版本>.exe` 并运行。
 2. 如果 Windows 显示“Windows 已保护你的电脑”，点击“更多信息”，再点击“仍要运行”。这是因为安装程序没有数字签名。
-3. 程序安装在 `%LOCALAPPDATA%\Programs\TorrentClient`。在安装向导中，可以保留“Open .torrent files and magnet links with this app”（用此应用打开 .torrent 文件和磁力链接）的勾选，并勾选“Create a desktop shortcut”添加桌面快捷方式（中文 Windows 上安装向导是英文的）。
+3. 程序安装在 `%LOCALAPPDATA%\Programs\Sparrow Torrent`。在安装向导中，可以保留“Open .torrent files and magnet links with this app”（用此应用打开 .torrent 文件和磁力链接）的勾选，并勾选“Create a desktop shortcut”添加桌面快捷方式（中文 Windows 上安装向导是英文的）。
 
 安装程序使用 Windows 的语言：英语、俄语、西班牙语、巴西葡萄牙语、法语、德语、土耳其语、乌克兰语或日语。Inno Setup 没有自带中文翻译，因此在中文和其他语言的 Windows 上，安装程序显示英语。
 
@@ -125,7 +125,7 @@ py -V:3.13 -m venv .venv
 powershell -File build.ps1
 ```
 
-脚本先用 PyInstaller（`--onedir` 模式）构建程序文件夹 `dist\TorrentClient`，再用 Inno Setup 构建安装程序 `dist\TorrentClient-Setup-<版本>.exe`。版本号取自 `torrentclient/__init__.py`。
+脚本先用 PyInstaller（`--onedir` 模式）构建程序文件夹 `dist\SparrowTorrent`，再用 Inno Setup 构建安装程序 `dist\TorrentClient-Setup-<版本>.exe`。版本号取自 `torrentclient/__init__.py`。
 
 只构建程序文件夹，不要安装程序：
 
@@ -140,7 +140,7 @@ powershell -File build.ps1 -NoInstaller
 
 `build.ps1` 会在 `PATH`、`%LOCALAPPDATA%\Programs\Inno Setup 6`、`C:\Program Files (x86)\Inno Setup 6` 和 `C:\Program Files\Inno Setup 6` 中查找 `ISCC.exe`。
 
-图标 `torrentclient/ui/icon.ico` 由 `docs/superpowers/specs/assets/vorobey/icon-source.png` 通过 `.venv\Scripts\python.exe -m tools.make_icon` 生成（尺寸 16、20、24、32、40、48、64、256）。`build.ps1` 从 `tools/version_info.py` 获取 `TorrentClient.exe` 的属性（描述和产品名“Sparrow Torrent”）。
+图标 `torrentclient/ui/icon.ico` 由 `docs/superpowers/specs/assets/vorobey/icon-source.png` 通过 `.venv\Scripts\python.exe -m tools.make_icon` 生成（尺寸 16、20、24、32、40、48、64、256）。`build.ps1` 从 `tools/version_info.py` 获取 `SparrowTorrent.exe` 的属性（描述和产品名“Sparrow Torrent”）。
 
 ### 发布新版本
 
