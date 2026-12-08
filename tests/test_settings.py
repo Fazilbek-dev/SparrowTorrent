@@ -77,3 +77,13 @@ def test_hide_address_defaults_and_bad_mode():
     assert Settings.from_dict({"hide_mode": "bad"}).hide_mode == "off"
     assert Settings.from_dict({"hide_mode": "vpn", "proxy_port": 1080}).hide_mode == "vpn"
     assert Settings.from_dict({"proxy_password": "QUJD"}).to_dict()["proxy_password"] == "QUJD"
+
+
+def test_calm_work_defaults_and_bad_values():
+    s = Settings()
+    assert (s.quiet_down_kib, s.quiet_up_kib) == (1024, 205)
+    assert (s.quiet_schedule, s.quiet_from, s.quiet_to, s.quiet_days) == (False, "09:00", "18:00", 31)
+    assert (s.quiet_manual, s.quiet_manual_until) == ("", 0)
+    assert (s.seed_limit, s.seed_after) == ("none", "pause")
+    bad = Settings.from_dict({"quiet_manual": "bad", "seed_limit": "bad", "seed_after": "x"})
+    assert (bad.quiet_manual, bad.seed_limit, bad.seed_after) == ("", "none", "pause")

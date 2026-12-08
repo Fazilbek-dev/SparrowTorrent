@@ -49,6 +49,20 @@ class Settings:
     proxy_user: str = ""
     proxy_password: str = ""
     anonymous_mode: bool = False
+    # Тихий режим (0.5.2): свои ограничения скорости, расписание (дни — биты, 0 — понедельник;
+    # 31 — будни) и последний щелчок по черепахе, действующий до `quiet_manual_until`
+    # (unix-секунды; 0 — пока не отменят). См. `quiet`.
+    quiet_down_kib: int = 1024
+    quiet_up_kib: int = 205
+    quiet_schedule: bool = False
+    quiet_from: str = "09:00"
+    quiet_to: str = "18:00"
+    quiet_days: int = 31
+    quiet_manual: Literal["", "on", "off"] = ""
+    quiet_manual_until: int = 0
+    # «Раздавать до…» (0.5.2): общее правило и что делать потом.
+    seed_limit: Literal["none", "ratio1", "24h", "7d"] = "none"
+    seed_after: Literal["pause", "remove"] = "pause"
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:
