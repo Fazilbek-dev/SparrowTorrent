@@ -50,7 +50,7 @@ from typing import Literal
 
 import libtorrent as lt
 
-from torrentclient import i18n, media, safety, secret, winshell
+from torrentclient import categories, i18n, media, safety, secret, winshell
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
 
@@ -148,6 +148,19 @@ def make_share_torrent(path: str, progress=None, cancelled=None) -> bytes:
     return lt.bencode(ct.generate())
 
 
+def _order_meta(category: str | None, target_dir: str | None, incomplete: bool) -> dict:
+    """Ключи meta.json порядка в файлах: категория ("auto" — по приходе сведений), папка
+    назначения и «качается во временной папке»."""
+    out: dict = {}
+    if category:
+        out["category"] = category
+    if target_dir:
+        out["target_dir"] = target_dir
+    if incomplete:
+        out["incomplete"] = True
+    return out
+
+
 class AlreadyAddedError(Exception):
     def __init__(self, tid: str) -> None:
         super().__init__(f"Torrent already added: {tid}")
@@ -186,6 +199,9 @@ class TorrentView:
     # own_share — создан здесь из своих файлов.
     private_share: bool = False
     own_share: bool = False
+    # Порядок в файлах (0.6.1): категория (id) и идёт ли перенос файлов.
+    category: str | None = None
+    moving: bool = False
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -243,6 +259,20 @@ class TorrentRemoved:
 
 
 @dataclass(frozen=True)
+class StorageMoved:
+    """Файлы торрента перенесены в `path`."""
+    tid: str
+    path: str
+
+
+@dataclass(frozen=True)
+class StorageMoveFailed:
+    """Перенести не удалось — торрент остался на прежнем месте."""
+    tid: str
+    message: str
+
+
+@dataclass(frozen=True)
 class ProgramsSkipped:
     """Правило сняло программы у magnet-ссылки, когда пришли сведения."""
     tid: str
@@ -251,7 +281,8 @@ class ProgramsSkipped:
     disguised: int  # из них маскирующихся
 
 
-Event = TorrentFinished | TorrentErrored | MetadataReceived | TorrentRemoved | ProgramsSkipped
+Event = (TorrentFinished | TorrentErrored | MetadataReceived | TorrentRemoved | ProgramsSkipped
+         | StorageMoved | StorageMoveFailed)
 
 
 def _endpoint(address: str, port: int) -> str:
@@ -388,7 +419,8 @@ def seed_limit_reached(limit: str, uploaded: int, wanted: int, seeding_seconds: 
 
 def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
           seed_done: bool = False, stream: str = "", stream_ready: float = 0.0,
-          private_share: bool = False, own_share: bool = False) -> TorrentView:
+          private_share: bool = False, own_share: bool = False, category: str | None = None,
+          moving: bool = False) -> TorrentView:
     rate = st.download_payload_rate
     remaining = st.total_wanted - st.total_wanted_done
     return TorrentView(
@@ -416,6 +448,8 @@ def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
         stream_ready=stream_ready,
         private_share=private_share,
         own_share=own_share,
+        category=category,
+        moving=moving,
     )
 
 
@@ -585,6 +619,7 @@ class Engine:
         self.external_address = ""
         self.port_mapped: bool | None = None
         self._share_retry: dict[str, float] = {}  # когда последний раз звали адреса из ссылки
+        self._moving: set[str] = set()  # торренты, чьи файлы сейчас переносятся
         # Повторное подключение через 10 с, а не 60, — только пока качается торрент «только по
         # ссылке»: пока правило «программа» держит файлы на «пропустить», торрент «готов», и
         # libtorrent отключается от раздающего, а у ссылки от друга он единственный.
@@ -798,7 +833,9 @@ class Engine:
     def add_torrent_file(self, path: str, save_path: str, start: bool = True,
                          file_priorities: list[int] | None = None, subfolder: bool = True,
                          priority: Priority = "normal",
-                         skipped_programs: list[int] | None = None) -> str:
+                         skipped_programs: list[int] | None = None,
+                         category: str | None = None, target_dir: str | None = None,
+                         incomplete: bool = False) -> str:
         """`skipped_programs` — номера файлов, снятых окном добавления по правилу «программа»
         (запоминаются для полосы «Скачать и их» на вкладке «Файлы»)."""
         data = Path(path).read_bytes()
@@ -809,13 +846,16 @@ class Engine:
         renames = _subfolder_renames(layout, subfolder)
         if renames:
             atp.renamed_files = renames
-        meta = {"skipped_programs": list(skipped_programs)} if skipped_programs else None
-        tid = self._add(atp, atp.ti.info_hashes(), save_path, start, priority, meta)
+        meta = {"skipped_programs": list(skipped_programs)} if skipped_programs else {}
+        meta |= _order_meta(category, target_dir, incomplete)
+        tid = self._add(atp, atp.ti.info_hashes(), save_path, start, priority, meta or None)
         self._storage.save_torrent_file(tid, data)
         return tid
 
     def add_magnet(self, uri: str, save_path: str, start: bool = True,
-                   subfolder: bool = True, priority: Priority = "normal") -> str:
+                   subfolder: bool = True, priority: Priority = "normal",
+                   category: str | None = None, target_dir: str | None = None,
+                   incomplete: bool = False) -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
         private = SHARE_MARK in uri
@@ -834,7 +874,8 @@ class Engine:
                          "skip_programs": True}
                         | ({"magnet_files": chosen} if chosen else {})
                         | ({"private_share": True, "share_peers": share_peers}
-                           if private else {}))
+                           if private else {})
+                        | _order_meta(category, target_dir, incomplete))
         if not subfolder:
             self._names_before[tid] = (save_path, before)
         return tid
@@ -993,6 +1034,10 @@ class Engine:
                     # Ошибка файла не должна терять события этой пачки (и удаление в Корзину).
                     self._delete_stored(tid)
                     events.append(TorrentRemoved(tid))
+            elif isinstance(a, (lt.storage_moved_alert, lt.storage_moved_failed_alert)):
+                tid = self._tid_of(a.handle)
+                if tid is not None:
+                    events += self._moved(tid, a)
             elif isinstance(a, lt.external_ip_alert):
                 self._network_alert(a)
             elif isinstance(a, lt.portmap_alert):
@@ -1034,6 +1079,90 @@ class Engine:
             if now - self._share_retry.get(tid, 0.0) >= SHARE_RETRY:
                 self._share_retry[tid] = now
                 self._connect_share_peers(tid)
+
+    # --- порядок в файлах: категории и перенос ---
+
+    def category(self, tid: str) -> str | None:
+        """id категории торрента (None — без категории или ещё не определилась)."""
+        cid = self._meta.get(tid, {}).get("category")
+        return None if cid in (None, "auto") else cid
+
+    def _category_dir(self, cid: str | None) -> str | None:
+        found = categories.by_id(categories.of(self._settings), cid)
+        return found.path if found is not None else None
+
+    def set_category(self, tids: list[str], cid: str | None, move: bool = True) -> None:
+        """Категория торрентов. Докачанный (или качающийся не во временной папке) торрент
+        переносится в папку категории; у качающегося во временной — меняется место назначения.
+        «Без категории» файлы не трогает; своя раздача «Поделиться» не переносится."""
+        dest = self._category_dir(cid)
+        for tid in tids:
+            if tid not in self._handles:
+                continue
+            m = self._meta.setdefault(tid, {})
+            if cid is None:
+                m.pop("category", None)
+            else:
+                m["category"] = cid
+            if not move or dest is None or m.get("own_share"):
+                continue
+            view = self._views.get(tid)
+            if m.get("incomplete") and view is not None and view.progress < 1:
+                m["target_dir"] = dest
+            else:
+                self.move(tid, dest)
+        self._save_meta()
+
+    def move(self, tid: str, path: str) -> None:
+        """Перенести файлы торрента в `path` (папка сохранения). Чужие файлы с теми же именами
+        не затираются — тогда перенос не удаётся. Своя раздача не переносится."""
+        h = self._handles.get(tid)
+        if h is None or self.is_own_share(tid):
+            return
+        if _same_folder(h.status().save_path, path):
+            return
+        self._moving.add(tid)
+        h.move_storage(path, lt.move_flags_t.fail_if_exist)
+
+    def _moved(self, tid: str, a) -> list[Event]:
+        self._moving.discard(tid)
+        if isinstance(a, lt.storage_moved_alert):
+            m = self._meta.get(tid)
+            if m is not None and (m.pop("target_dir", None) is not None
+                                  or m.pop("incomplete", None) is not None):
+                self._save_meta()
+            self._save(tid)
+            return [StorageMoved(tid, a.storage_path())]
+        message = a.error.message() if hasattr(a, "error") else a.message()
+        log.warning("Не удалось перенести %s: %s", tid, a.message())
+        return [StorageMoveFailed(tid, message)]
+
+    def _move_finished(self, tid: str) -> None:
+        """Докачан: из временной папки — в папку назначения."""
+        target = self._meta.get(tid, {}).get("target_dir")
+        if target and self._meta[tid].get("incomplete"):
+            self.move(tid, target)
+
+    def _apply_auto_category(self, tid: str) -> None:
+        """Magnet «Определится сама»: категория по содержимому; папку не выбирали вручную —
+        торрент в папку категории (сейчас — ничего ещё не скачано — или по окончании, если он
+        качается во временной папке)."""
+        m = self._meta.get(tid)
+        if m is None or m.get("category") != "auto":
+            return
+        files = [(f.path, f.size) for f in self.files(tid)]
+        cid = categories.suggest(files, categories.of(self._settings))
+        if cid is None:
+            m.pop("category", None)
+        else:
+            m["category"] = cid
+        dest = self._category_dir(cid)
+        if dest is not None and not m.get("target_dir"):
+            if m.get("incomplete"):
+                m["target_dir"] = dest
+            else:
+                self.move(tid, dest)
+        self._save_meta()
 
     # --- «Смотреть, пока качается» ---
 
@@ -1176,10 +1305,13 @@ class Engine:
             if tid in self._flushing:
                 self._flushing.discard(tid)
                 self._mark_downloaded(tid)
+                self._move_finished(tid)
                 return [TorrentFinished(tid, a.torrent_name)]
         elif isinstance(a, lt.metadata_received_alert):
             self._apply_subfolder(tid)
-            return [MetadataReceived(tid), *self._apply_skip_programs(tid)]
+            events = [MetadataReceived(tid), *self._apply_skip_programs(tid)]
+            self._apply_auto_category(tid)
+            return events
         elif isinstance(a, (lt.file_renamed_alert, lt.file_rename_failed_alert)):
             self._renamed(tid, a.index)
         elif isinstance(a, lt.torrent_error_alert):
@@ -1372,7 +1504,8 @@ class Engine:
         m = self._meta.get(tid, {})
         return _view(tid, st, self._priority(tid), self._waiting_name(tid),
                      bool(m.get("seed_done")), stream, progress or 0.0,
-                     bool(m.get("private_share")), bool(m.get("own_share")))
+                     bool(m.get("private_share")), bool(m.get("own_share")),
+                     self.category(tid), tid in self._moving)
 
     def _waiting_name(self, tid: str) -> str:
         by = self._waiting.get(tid)
@@ -1515,6 +1648,7 @@ class Engine:
         self._saving.pop(tid, None)
         self._seed_stats.pop(tid, None)
         self._share_retry.pop(tid, None)
+        self._moving.discard(tid)
         # Ждавшие этот торрент больше никого не ждут: карточка покажет общий текст очереди.
         for t in [t for t, by in self._waiting.items() if by == tid]:
             self._set_waiting(t, "")
