@@ -140,6 +140,8 @@ class TorrentView:
     priority: Priority = "normal"
     # Имя торрента, который потеснил этот в очередь («Продолжит после „…“»); иначе "".
     waiting_for: str = ""
+    # Раздача остановлена правилом «Раздавать до…» (карточка: «Раздача завершена»).
+    seed_done: bool = False
 
 
 # Приоритеты файлов libtorrent: высокий, обычный, низкий, пропустить.
@@ -327,7 +329,20 @@ def _candidate_tids(ih) -> list[str]:
     return out
 
 
-def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "") -> TorrentView:
+SEED_LIMIT_SECONDS = {"24h": 24 * 3600, "7d": 7 * 24 * 3600}
+
+
+def seed_limit_reached(limit: str, uploaded: int, wanted: int, seeding_seconds: int) -> bool:
+    """«Раздавать до…»: «ratio1» — отдано не меньше размера выбранных файлов (а не скачанного:
+    торрент, найденный на диске проверкой, скачал ≈ 0); «24h»/«7d» — время раздачи."""
+    if limit == "ratio1":
+        return wanted > 0 and uploaded >= wanted
+    seconds = SEED_LIMIT_SECONDS.get(limit)
+    return seconds is not None and seeding_seconds >= seconds
+
+
+def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "",
+          seed_done: bool = False) -> TorrentView:
     rate = st.download_payload_rate
     remaining = st.total_wanted - st.total_wanted_done
     return TorrentView(
@@ -350,6 +365,7 @@ def _view(tid: str, st, priority: Priority = "normal", waiting_for: str = "") ->
         error_kind=error_kind(st.errc.value(), st.errc.category().name()),
         priority=priority,
         waiting_for=waiting_for,
+        seed_done=seed_done,
     )
 
 
@@ -514,6 +530,7 @@ class Engine:
         # опрошено): привязка к 127.0.0.1, наружу ничего не уходит.
         self._bind: list[str] | None = None
         self.quiet = False  # тихий режим (решает главное окно по расписанию и щелчку)
+        self._seed_stats: dict[str, tuple[int, int, int, float]] = {}
         self._ensure_port(settings)
         self._ses = lt.session(self._session_params(settings))
         self._handles: dict[str, lt.torrent_handle] = {}
@@ -836,7 +853,53 @@ class Engine:
                 tid = self._tid_of(a.handle)
                 if tid is not None:
                     events += self._torrent_alert(tid, a)
+        self._apply_seed_limits()
         return events
+
+    # --- «Раздавать до…» ---
+
+    def seed_limit(self, tid: str) -> str | None:
+        """Своё правило торрента; None — «как в настройках»."""
+        return self._meta.get(tid, {}).get("seed_limit")
+
+    def set_seed_limit(self, tids: list[str], limit: str | None) -> None:
+        for tid in tids:
+            if tid not in self._handles:
+                continue
+            if limit is None:
+                m = self._meta.get(tid)
+                if m is not None and m.pop("seed_limit", None) is not None and not m:
+                    del self._meta[tid]
+            else:
+                self._meta.setdefault(tid, {})["seed_limit"] = limit
+        self._save_meta()
+
+    def _apply_seed_limits(self) -> None:
+        """Раздающиеся торренты, дошедшие до своего правила, — на паузу или из списка."""
+        now = time.monotonic()
+        done = []
+        for tid, view in list(self._views.items()):
+            if view.state != "seeding" or view.progress < 1:
+                continue
+            limit = self.seed_limit(tid) or self._settings.seed_limit
+            if limit == "none":
+                continue
+            uploaded, wanted, seconds, at = self._seed_stats.get(tid, (0, 0, 0, now))
+            if seed_limit_reached(limit, uploaded, wanted, seconds + int(now - at)):
+                done.append(tid)
+        if not done:
+            return
+        if self._settings.seed_after == "remove":
+            log.info("Раздача завершена, торренты убраны из списка (файлы остались): %s", done)
+            self.remove(done)
+            return
+        self.pause(done)
+        for tid in done:
+            self._meta.setdefault(tid, {})["seed_done"] = True
+            view = self._views.get(tid)
+            if view is not None:
+                self._views[tid] = replace(view, state="paused", seed_done=True)
+        self._save_meta()
 
     def _torrent_alert(self, tid: str, a) -> list[Event]:
         if isinstance(a, lt.state_changed_alert):
@@ -1036,7 +1099,12 @@ class Engine:
         return p if p in _PRIORITY_RANK else "normal"
 
     def _make_view(self, tid: str, st) -> TorrentView:
-        return _view(tid, st, self._priority(tid), self._waiting_name(tid))
+        # Для «Раздавать до…»: отдано, размер выбранного, время раздачи и когда это узнано.
+        seeding = st.seeding_duration  # в Python-привязках — timedelta
+        seconds = int(seeding.total_seconds()) if hasattr(seeding, "total_seconds") else int(seeding)
+        self._seed_stats[tid] = (st.all_time_upload, st.total_wanted, seconds, time.monotonic())
+        return _view(tid, st, self._priority(tid), self._waiting_name(tid),
+                     bool(self._meta.get(tid, {}).get("seed_done")))
 
     def _waiting_name(self, tid: str) -> str:
         by = self._waiting.get(tid)
@@ -1177,6 +1245,7 @@ class Engine:
         self._names_before.pop(tid, None)
         self._errored.discard(tid)
         self._saving.pop(tid, None)
+        self._seed_stats.pop(tid, None)
         # Ждавшие этот торрент больше никого не ждут: карточка покажет общий текст очереди.
         for t in [t for t, by in self._waiting.items() if by == tid]:
             self._set_waiting(t, "")
@@ -1211,6 +1280,15 @@ class Engine:
     def resume(self, tids: list[str]) -> None:
         # Продолжил человек или вернулся VPN: пауза из-за VPN больше не числится.
         self._clear_vpn_paused(tids)
+        # Раздача, остановленная правилом «Раздавать до…», дальше идёт без ограничения.
+        changed = False
+        for tid in tids:
+            m = self._meta.get(tid)
+            if m is not None and m.pop("seed_done", None) is not None:
+                m["seed_limit"] = "none"
+                changed = True
+        if changed:
+            self._save_meta()
         for tid in tids:
             self._errored.discard(tid)
         for h in self._each(tids):
@@ -1223,7 +1301,10 @@ class Engine:
         self.pause(list(self._handles))
 
     def resume_all(self) -> None:
-        self.resume(list(self._handles))
+        # Торренты, чья раздача завершена правилом, «Продолжить все» не трогает: иначе
+        # «приостановить все / продолжить все» снимало бы ограничение со всех.
+        self.resume([tid for tid in self._handles
+                     if not self._meta.get(tid, {}).get("seed_done")])
 
     def remove(self, tids: list[str]) -> dict[str, list[str]]:
         """Убирает торренты из сессии; файлы на диске остаются.
