@@ -508,3 +508,20 @@ def test_watch_button_only_when_ready(qtbot):
     assert "watch" in delegate.button_rects(rect, _view("w", stream="ready"), True)
     assert "watch" not in delegate.button_rects(rect, _view("w", stream="preparing"), True)
     assert "watch" not in delegate.button_rects(rect, _view("w"), True)
+
+
+def test_proxy_category_filter(qtbot):
+    from torrentclient.ui.torrent_list import TorrentListModel, TorrentProxy
+    model = TorrentListModel()
+    model.update([_view("a", category="video"), _view("b", category=None),
+                  _view("c", category="video")])
+    proxy = TorrentProxy()
+    proxy.setSourceModel(model)
+    assert proxy.rowCount() == 3
+    proxy.set_category("video")
+    assert proxy.rowCount() == 2
+    proxy.set_category("")
+    assert proxy.rowCount() == 1
+    proxy.set_category(None)
+    assert proxy.rowCount() == 3
+    assert proxy.category_counts() == {"video": 2, "": 1}

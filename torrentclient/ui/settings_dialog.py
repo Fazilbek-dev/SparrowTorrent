@@ -45,7 +45,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from torrentclient import APP_NAME, i18n, netif, proxy_check, secret, winshell
+import os
+import uuid
+
+from torrentclient import APP_NAME, categories, i18n, netif, proxy_check, secret, winshell
 from torrentclient.i18n import numbers, t
 from torrentclient.netif import Adapter
 from torrentclient.proxy_check import ProxyCheck
@@ -295,6 +298,31 @@ class AccentSwatch(QAbstractButton):
         painter.end()
 
 
+class _CategoryRow(QWidget):
+    """Строка категории: имя, папка, «Обзор…», «Удалить»."""
+
+    def __init__(self, cid: str, name: str, path: str, kind: str, pick) -> None:
+        super().__init__()
+        self.cid, self.kind = cid, kind
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.name_edit = QLineEdit(name)
+        self.name_edit.setPlaceholderText(t("categories.name"))
+        self.name_edit.setFixedWidth(150)
+        self.path_edit = QLineEdit(path)
+        self.path_edit.setPlaceholderText(t("categories.folder"))
+        browse = QPushButton(t("button.browse"))
+        browse.setAutoDefault(False)
+        browse.clicked.connect(lambda: (pick(self.path_edit),
+                                        self.path_edit.textEdited.emit(self.path_edit.text())))
+        self.remove_button = QPushButton(t("categories.remove"))
+        self.remove_button.setAutoDefault(False)
+        row.addWidget(self.name_edit)
+        row.addWidget(self.path_edit, 1)
+        row.addWidget(browse)
+        row.addWidget(self.remove_button)
+
+
 class SettingsDialog(QDialog):
     def __init__(self, s: Settings, parent: QWidget | None = None, *,
                  register: Callable[[str], None] = winshell.register_associations,
@@ -343,7 +371,7 @@ class SettingsDialog(QDialog):
 
         self.pages = QStackedWidget()
         for build in (self._build_general, self._build_speed, self._build_appearance,
-                      self._build_advanced):
+                      self._build_advanced, self._build_categories):
             self.pages.addWidget(build())
         body.addWidget(self.pages, 1)
         layout.addLayout(body, 1)
@@ -430,6 +458,13 @@ class SettingsDialog(QDialog):
         self.keep_awake_check = QCheckBox(t("settings.keep_awake"))
         self.keep_awake_check.setChecked(s.keep_awake)
         self._check_with_hint(col, self.keep_awake_check, t("settings.keep_awake_hint"))
+        col.addSpacing(12)
+        # Порядок в файлах (0.6.1): папка для недокачанного и папка-наблюдатель.
+        self.incomplete_check, self.incomplete_edit = self._folder_row(
+            col, t("settings.incomplete"), s.incomplete_dir, t("settings.incomplete_hint"))
+        col.addSpacing(8)
+        self.watch_check, self.watch_edit = self._folder_row(
+            col, t("settings.watch"), s.watch_dir, t("settings.watch_hint"))
         col.addSpacing(18)
 
         # «Раздавать до…» (0.5.2).
@@ -464,6 +499,95 @@ class SettingsDialog(QDialog):
         col.addWidget(self.assoc_button, 0, Qt.AlignmentFlag.AlignLeft)
         col.addStretch(1)
         return page
+
+    def _folder_row(self, col: QVBoxLayout, text: str, value: str,
+                    hint: str) -> tuple[QCheckBox, QLineEdit]:
+        """Галочка «…в папке» + поле папки с «Обзор…» и подсказкой."""
+        check = QCheckBox(text)
+        check.setChecked(bool(value))
+        col.addWidget(check)
+        row = QHBoxLayout()
+        row.setContentsMargins(CHECK_INDENT, 4, 0, 0)
+        edit = QLineEdit(value)
+        browse = QPushButton(t("button.browse"))
+        browse.setAutoDefault(False)
+        browse.clicked.connect(lambda: self._pick_into(edit))
+        row.addWidget(edit, 1)
+        row.addWidget(browse)
+        col.addLayout(row)
+        col.addWidget(_hint(hint, CHECK_INDENT))
+
+        def sync(*_):
+            edit.setEnabled(check.isChecked())
+            browse.setEnabled(check.isChecked())
+
+        check.toggled.connect(sync)
+        sync()
+        return check, edit
+
+    def _pick_into(self, edit: QLineEdit) -> None:
+        path = QFileDialog.getExistingDirectory(self, t("settings.dir"), edit.text())
+        if path:
+            edit.setText(os.path.normpath(path))
+
+    # --- «Категории» ---
+
+    def _build_categories(self) -> QWidget:
+        page, col = self._page(settings_sections()[4])
+        hint = _hint(t("categories.hint"))
+        hint.setWordWrap(True)
+        col.addWidget(hint)
+        col.addSpacing(10)
+        self._category_box = QVBoxLayout()
+        self._category_box.setSpacing(6)
+        col.addLayout(self._category_box)
+        self.category_rows: list[_CategoryRow] = []
+        self._categories_touched = False
+        for c in categories.of(self._s):
+            self._add_category_row(c.id, c.name, c.path, c.kind)
+        col.addSpacing(8)
+        self.add_category_button = QPushButton(t("categories.add"))
+        self.add_category_button.setAutoDefault(False)
+        self.add_category_button.clicked.connect(self._new_category)
+        col.addWidget(self.add_category_button, 0, Qt.AlignmentFlag.AlignLeft)
+        col.addStretch(1)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setWidget(page)
+        return area
+
+    def _add_category_row(self, cid: str, name: str, path: str, kind: str) -> None:
+        row = _CategoryRow(cid, name, path, kind, self._pick_into)
+        row.remove_button.clicked.connect(lambda: self._remove_category(row))
+        for edit in (row.name_edit, row.path_edit):
+            edit.textEdited.connect(self._touch_categories)
+        self.category_rows.append(row)
+        self._category_box.addWidget(row)
+
+    def _touch_categories(self, *_) -> None:
+        self._categories_touched = True
+
+    def _new_category(self) -> None:
+        self._touch_categories()
+        self._add_category_row(uuid.uuid4().hex[:8], "", "", "")
+
+    def _remove_category(self, row) -> None:
+        self._touch_categories()
+        self.category_rows.remove(row)
+        row.hide()
+        row.deleteLater()
+
+    def _category_values(self):
+        if not self._categories_touched and self._s.categories is None:
+            return None  # не трогали — набор по умолчанию на языке интерфейса
+        out = []
+        for row in self.category_rows:
+            name = row.name_edit.text().strip()
+            if name:
+                out.append({"id": row.cid, "name": name, "path": row.path_edit.text().strip(),
+                            "kind": row.kind})
+        return out
 
     def _build_speed(self) -> QWidget:
         s = self._s
@@ -1137,6 +1261,10 @@ class SettingsDialog(QDialog):
             **self._hide_values(),
             **self._quiet_values(),
             keep_awake=self.keep_awake_check.isChecked(),
+            incomplete_dir=(self.incomplete_edit.text().strip()
+                            if self.incomplete_check.isChecked() else ""),
+            watch_dir=self.watch_edit.text().strip() if self.watch_check.isChecked() else "",
+            categories=self._category_values(),
             seed_limit=self.seed_limit_combo.currentData(),
             seed_after="remove" if self.seed_after_remove.isChecked() else "pause",
         )

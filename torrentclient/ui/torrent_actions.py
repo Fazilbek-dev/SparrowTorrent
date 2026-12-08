@@ -75,8 +75,10 @@ class TorrentActions(QObject):
                  view_of: Callable[[str], TorrentView | None],
                  remove: Callable[[list[str]], None], warn: Callable[[str], None],
                  open_file: Callable[[str], None] = os.startfile,
-                 share_addresses: Callable[[], list[str]] = lambda: []) -> None:
+                 share_addresses: Callable[[], list[str]] = lambda: [],
+                 categories: Callable[[], list] = lambda: []) -> None:
         super().__init__(parent)
+        self._categories = categories
         self._open_file = open_file
         self._share_addresses = share_addresses
         self._parent = parent
@@ -104,6 +106,7 @@ class TorrentActions(QObject):
         menu.addAction(menu_label("move_top")).triggered.connect(lambda: e.move_to_top(tids))
         menu.addMenu(self._priority_menu(menu, tids))
         menu.addMenu(self._seed_menu(menu, tids))
+        menu.addMenu(self._category_menu(menu, tids))
         self._add_watch_items(menu, tids)
         menu.addAction(action_label("folder")).triggered.connect(
             lambda: self.open_folder(tids[0]))
@@ -173,6 +176,21 @@ class TorrentActions(QObject):
             self._open_file(paths[index])
         except OSError as e:
             self._warn(t("watch.failed", error=e.strerror or e))
+
+    def _category_menu(self, parent: QMenu, tids: list[str]) -> QMenu:
+        """«Категория ▸ Без категории / …» с галочкой у общей категории выбранных."""
+        sub = QMenu(menu_label("category"), parent)
+        group = QActionGroup(sub)
+        group.setExclusive(True)
+        current = {self._engine.category(tid) for tid in tids}
+        for cid, name in [(None, t("category.none"))] + [(c.id, c.name)
+                                                         for c in self._categories()]:
+            a = sub.addAction(name)
+            a.setCheckable(True)
+            group.addAction(a)
+            a.setChecked(bool(tids) and current == {cid})
+            a.triggered.connect(lambda _=False, c=cid: self._engine.set_category(tids, c))
+        return sub
 
     def _seed_menu(self, parent: QMenu, tids: list[str]) -> QMenu:
         """«Раздавать до ▸ Как в настройках / Без ограничения / …» с галочкой у общего значения."""

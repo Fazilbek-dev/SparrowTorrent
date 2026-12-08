@@ -140,3 +140,24 @@ def test_captions_are_letter_spaced_only_in_cased_scripts(qtbot):
         assert spacing() == [CAPTION_SPACING] * 2
     finally:
         i18n.set_language("ru")
+
+
+def test_category_rows_and_signals(qtbot):
+    from torrentclient.categories import Category
+    sb = _sidebar(qtbot)
+    sb.set_categories([Category("video", "Фильмы", "C:/f", "video"),
+                       Category("other", "Разное", "C:/o", "other")])
+    assert [r.text().split()[0] for r in sb.category_rows()] == ["Фильмы", "Разное", "Без"]
+    seen = []
+    sb.category_changed.connect(seen.append)
+    sb.category_rows()[0].click()
+    assert seen == ["video"]
+    sb.category_rows()[2].click()
+    assert seen == ["video", ""]
+    states = []
+    sb.filter_changed.connect(states.append)
+    sb.set_current("all")
+    sb._rows["downloading"].click()
+    assert states[-1] == "downloading"
+    sb.set_category_counts({"video": 2, "other": 0, "": 1})
+    assert sb.category_rows()[0].count() == 2 and sb.category_rows()[2].count() == 1

@@ -716,7 +716,7 @@ def _item(menu, text):
     return next(a for a in _items(menu) if a.text() == text)
 
 
-MENU_TEXTS = ["Скачивать первым", "Приоритет", "Раздавать до", "Открыть папку",
+MENU_TEXTS = ["Скачивать первым", "Приоритет", "Раздавать до", "Категория", "Открыть папку",
               "Скопировать magnet-ссылку", "Проверить файлы", "Удалить…"]
 
 
@@ -731,7 +731,7 @@ def test_context_menu_items_and_order(qtbot, window, engine, payload, tmp_path):
     menu = window.context_menu()
     # Все выделенные на паузе — «Продолжить»; разделители перед «Проверить файлы» и «Удалить…».
     assert [a.isSeparator() for a in menu.actions()] == [
-        False, False, False, False, False, False, True, False, True, False]
+        False, False, False, False, False, False, False, True, False, True, False]
     assert [a.text() for a in _items(menu)] == ["Продолжить"] + MENU_TEXTS
     assert all(a.isEnabled() for a in _items(menu))
     # Красный значок корзины у «Удалить…».
@@ -1881,3 +1881,24 @@ def test_watch_folder_unchecks_programs(qtbot, engine, tmp_path):
              for f in engine.files(view.tid)}
     assert prios["codec.exe"] == 0 and prios["film.mkv"] == 4
     w.timer.stop()
+
+
+def test_menu_category_moves(qtbot, window, engine, payload, tmp_path):
+    cats = [{"id": "other", "name": "Разное", "path": str(tmp_path / "Разное"), "kind": "other"}]
+    window._settings.categories = cats
+    engine._settings.categories = cats
+    tid = engine.add_torrent_file(payload.torrent, str(payload.parent))
+    _tick(qtbot, window)
+    _select_row(window, 0)
+    sub = _item(window.context_menu(), "Категория").menu()
+    assert [a.text() for a in sub.actions()] == ["Без категории", "Разное"]
+    _item(sub, "Разное").trigger()
+    assert engine.category(tid) == "other"
+
+
+def test_move_failure_is_reported(qtbot, window, monkeypatch):
+    from torrentclient.engine import StorageMoveFailed
+    warnings = []
+    monkeypatch.setattr(window, "_show_warning", warnings.append)
+    window._on_events([StorageMoveFailed("t1", "файл уже есть")])
+    assert warnings and "файл уже есть" in warnings[0]

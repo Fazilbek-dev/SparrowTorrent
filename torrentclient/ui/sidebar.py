@@ -179,6 +179,7 @@ class FilterSidebar(QFrame):
     """Фильтры «Все / Качаются / …» и блок «Скорость сейчас»."""
 
     filter_changed = Signal(str)
+    category_changed = Signal(str)  # id категории; "" — «Без категории»
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -200,6 +201,16 @@ class FilterSidebar(QFrame):
             self._rows[key] = row
             layout.addWidget(row)
         self._rows["all"].setChecked(True)
+        # Категории (0.6.1): строки строятся по набору категорий (`set_categories`).
+        self._cat_title = self._caption(9, 8)
+        self._cat_title.setContentsMargins(9, 14, 9, 8)
+        layout.addWidget(self._cat_title)
+        self._cat_box = QWidget()
+        self._cat_layout = QVBoxLayout(self._cat_box)
+        self._cat_layout.setContentsMargins(0, 0, 0, 0)
+        self._cat_layout.setSpacing(0)
+        layout.addWidget(self._cat_box)
+        self._cat_rows: dict[str, FilterRow] = {}
         layout.addWidget(self._speed_box())
         layout.addStretch(1)
         self.retranslate()
@@ -210,6 +221,10 @@ class FilterSidebar(QFrame):
     def retranslate(self) -> None:
         """Надписи на текущем языке (при построении и при смене языка)."""
         _set_caption(self._title, t("sidebar.title"))
+        _set_caption(self._cat_title, t("sidebar.categories"))
+        none_row = self._cat_rows.get("")
+        if none_row is not None:
+            none_row.setText(t("category.none"))
         for key, row in self._rows.items():
             row.setText(filter_label(key))
             row.updateGeometry()
@@ -291,6 +306,36 @@ class FilterSidebar(QFrame):
         self._current = key
         self.filter_changed.emit(key)
 
+    def set_categories(self, categories) -> None:
+        """Строки категорий (и «Без категории» в конце). Выбор сбрасывается на «Все»."""
+        for row in self._cat_rows.values():
+            self._group.removeButton(row)
+            row.deleteLater()
+        self._cat_rows = {}
+        for cid, name in [(c.id, c.name) for c in categories] + [("", t("category.none"))]:
+            row = FilterRow(f"cat:{cid}", name, "folder")
+            row.clicked.connect(lambda _=False, c=cid: self._on_category(c))
+            self._group.addButton(row)
+            self._cat_rows[cid] = row
+            self._cat_layout.addWidget(row)
+        if self._current.startswith("cat:"):
+            self._current = ""
+            self.set_current("all")
+
+    def category_rows(self) -> list[FilterRow]:
+        return list(self._cat_rows.values())
+
+    def _on_category(self, cid: str) -> None:
+        key = f"cat:{cid}"
+        if key == self._current:
+            return
+        self._current = key
+        self.category_changed.emit(cid)
+
+    def set_category_counts(self, counts: dict[str, int]) -> None:
+        for cid, row in self._cat_rows.items():
+            row.set_count(counts.get(cid, 0))
+
     def set_counts(self, counts: dict[str, int]) -> None:
         for key, row in self._rows.items():
             row.set_count(counts.get(key, 0))
@@ -312,7 +357,7 @@ class FilterSidebar(QFrame):
         self.setFixedWidth(round(WIDTH * text_scale(self)))
 
     def _on_theme(self) -> None:
-        for row in self._rows.values():
+        for row in [*self._rows.values(), *self._cat_rows.values()]:
             row.update()
 
     def changeEvent(self, event) -> None:

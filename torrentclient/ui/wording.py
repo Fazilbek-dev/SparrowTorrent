@@ -37,7 +37,7 @@ CONNECTION_KINDS = ("connecting", "online", "no_incoming", "offline")
 THEME_KEYS = ("dark", "light", "system")
 ACCENT_KEYS = ("teal", "blue", "purple", "orange", "pink")
 ENCRYPTION_KEYS = ("prefer", "require")
-_SETTINGS_SECTION_KEYS = ("general", "speed", "appearance", "expert")
+_SETTINGS_SECTION_KEYS = ("general", "speed", "appearance", "expert", "categories")
 
 
 def state_label(state: State) -> str:
@@ -271,6 +271,8 @@ def seed_limit_label(key: str | None) -> str:
 
 
 def status_line(v: TorrentView, stalled: bool) -> str:
+    if v.moving:
+        return t("status.moving")
     if v.state == "paused" and v.seed_done:
         return t("status.seed_done")
     if v.private_share and v.state == "seeding":

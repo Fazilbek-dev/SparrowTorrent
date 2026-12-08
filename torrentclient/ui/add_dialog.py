@@ -17,6 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QUrl, QUrlQuery
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QFileDialog,
     QFrame,
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from torrentclient import disk, safety
+from torrentclient.categories import by_id, suggest
 from torrentclient.args import AddRequest
 from torrentclient.engine import FileView, TorrentMeta, single_file_folder
 from torrentclient.i18n import t
@@ -65,6 +67,10 @@ class AddChoice:
     first: bool
     file_priorities: list[int] | None
     skipped_programs: list[int] = field(default_factory=list)
+    # Порядок в файлах (0.6.1): id категории ("auto" — определится сама), папка, выбранная
+    # вручную (None — папка категории или по умолчанию).
+    category: str | None = None
+    target_dir: str | None = None
 
 
 def dialog_files(meta: TorrentMeta) -> tuple[str, list[FileView]]:
@@ -113,8 +119,12 @@ def _set_role(widget: QWidget, role: str) -> None:
 
 class AddTorrentDialog(QDialog):
     def __init__(self, request: AddRequest, default_dir: str, meta: TorrentMeta | None,
-                 subfolder: bool, parent: QWidget | None = None) -> None:
+                 subfolder: bool, parent: QWidget | None = None,
+                 categories: list | None = None) -> None:
         super().__init__(parent)
+        self._categories = list(categories or [])
+        self._default_dir = default_dir
+        self._manual_dir = False  # папку правили руками — категория её не трогает
         self.setWindowTitle(t("add.title"))
         folder, files = dialog_files(meta) if meta is not None else ("", [])
         self._sizes = [f.size for f in files]
@@ -157,6 +167,20 @@ class AddTorrentDialog(QDialog):
         name_row.addWidget(self.size_label, 0, Qt.AlignmentFlag.AlignTop)
         col.addLayout(name_row)
         col.addSpacing(14)
+
+        # «Категория» (0.6.1): подсказана по содержимому; смена подставляет её папку.
+        cat_row = QHBoxLayout()
+        cat_row.setSpacing(10)
+        cat_row.addWidget(_label(t("add.category"), "small"))
+        self.category_combo = QComboBox()
+        if meta is None:
+            self.category_combo.addItem(t("category.auto"), "auto")
+        self.category_combo.addItem(t("category.none"), None)
+        for c in self._categories:
+            self.category_combo.addItem(c.name, c.id)
+        cat_row.addWidget(self.category_combo, 1)
+        col.addLayout(cat_row)
+        col.addSpacing(10)
 
         # «Сохранить в» с «Обзор…» внутри поля, под ним — свободное место.
         self.save_label = _label(t("add.save_to"), "small")
@@ -250,6 +274,12 @@ class AddTorrentDialog(QDialog):
         self.space_timer.setInterval(SPACE_DELAY_MS)
         self.space_timer.timeout.connect(self._check_space)
         self.dir_edit.textChanged.connect(self._on_folder_edited)
+        self.dir_edit.textEdited.connect(self._on_dir_typed)
+        if meta is not None:
+            suggested = suggest(meta.files, self._categories)
+            self.category_combo.setCurrentIndex(self.category_combo.findData(suggested))
+            self._apply_category()
+        self.category_combo.currentIndexChanged.connect(self._apply_category)
         theme_manager().changed.connect(self._update)
         self._check_space()
         # Подписи с переносом строк: высота — для ширины окна, а не для ширины sizeHint().
@@ -393,7 +423,18 @@ class AddTorrentDialog(QDialog):
     def _browse(self) -> None:
         path = QFileDialog.getExistingDirectory(self, t("add.save_to"), self.dir_edit.text())
         if path:
+            self._manual_dir = True
             self.dir_edit.setText(os.path.normpath(path))
+
+    def _on_dir_typed(self, _text: str) -> None:
+        self._manual_dir = True
+
+    def _apply_category(self, *_) -> None:
+        """Категория выбрана: её папка — в поле, пока папку не правили руками."""
+        if self._manual_dir:
+            return
+        found = by_id(self._categories, self.category_combo.currentData())
+        self.dir_edit.setText(found.path if found is not None else self._default_dir)
 
     def _folder(self) -> str:
         return self.dir_edit.text().strip()
@@ -454,4 +495,5 @@ class AddTorrentDialog(QDialog):
         skipped = [i for i in self._skipped if prios is not None and prios[i] == 0]
         return AddChoice(self._folder(), self.start_check.isChecked(),
                          self.subfolder_check.isChecked(), self.first_check.isChecked(), prios,
-                         skipped)
+                         skipped, self.category_combo.currentData(),
+                         self._folder() if self._manual_dir else None)

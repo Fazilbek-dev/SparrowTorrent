@@ -340,3 +340,7 @@ def test_status_line_stream():
                        False) == "Можно смотреть"
     assert status_line(make(state="seeding", progress=1.0, stream="ready"),
                        False) == status_line(make(state="seeding", progress=1.0), False)
+
+
+def test_status_line_moving():
+    assert status_line(make(state="seeding", progress=1.0, moving=True), False) == "Переносим файлы…"

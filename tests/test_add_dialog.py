@@ -213,7 +213,8 @@ def test_magnet_dialog_has_no_file_list(qtbot, tmp_path, free):
     assert dlg.space_label.text() == f"Свободно на {label} 412{NBSP}ГБ"
     assert dlg.add_button.isEnabled()
     dlg.start_check.setChecked(False)
-    assert dlg.choice() == AddChoice(str(tmp_path), False, False, False, None)
+    assert dlg.choice() == AddChoice(str(tmp_path), False, False, False, None,
+                                     category="auto")  # magnet: определится по сведениям
 
 
 def test_magnet_name_from_link(qtbot, tmp_path, free):
@@ -294,3 +295,52 @@ def test_no_programs_no_bar(qtbot, tmp_path, free):
 def test_magnet_choice_has_no_skipped_programs(qtbot, tmp_path, free):
     dlg = _magnet_dialog(qtbot, tmp_path)
     assert dlg.choice().skipped_programs == []
+
+
+# --- категории (0.6.1) ---
+
+from torrentclient.categories import Category  # noqa: E402
+
+CATS = [Category("video", "Фильмы", "C:\Фильмы", "video"),
+        Category("other", "Разное", "C:\Разное", "other")]
+FILM = TorrentMeta("Фильм", [("Фильм/film.mkv", 900 * KB), ("Фильм/cover.jpg", 10 * KB)])
+
+
+def _cat_dialog(qtbot, tmp_path, meta=FILM, kind="file"):
+    req = AddRequest(kind, str(tmp_path / "x.torrent") if kind == "file" else MAGNET)
+    dlg = AddTorrentDialog(req, str(tmp_path), meta if kind == "file" else None, True,
+                           categories=CATS)
+    qtbot.addWidget(dlg)
+    return dlg
+
+
+def test_category_suggested_and_folder_follows(qtbot, tmp_path, free):
+    dlg = _cat_dialog(qtbot, tmp_path)
+    assert dlg.category_combo.currentData() == "video"
+    assert dlg.dir_edit.text() == "C:\Фильмы"
+    dlg.category_combo.setCurrentIndex(dlg.category_combo.findData("other"))
+    assert dlg.dir_edit.text() == "C:\Разное"
+    choice = dlg.choice()
+    assert (choice.category, choice.target_dir) == ("other", None)
+
+
+def test_manual_folder_wins(qtbot, tmp_path, free):
+    dlg = _cat_dialog(qtbot, tmp_path)
+    dlg.dir_edit.setText("D:\мои")
+    dlg.dir_edit.textEdited.emit("D:\мои")
+    dlg.category_combo.setCurrentIndex(dlg.category_combo.findData("other"))
+    assert dlg.dir_edit.text() == "D:\мои"
+    assert dlg.choice().target_dir == "D:\мои"
+
+
+def test_no_category_keeps_default_folder(qtbot, tmp_path, free):
+    dlg = _cat_dialog(qtbot, tmp_path)
+    dlg.category_combo.setCurrentIndex(dlg.category_combo.findData(None))
+    assert dlg.dir_edit.text() == str(tmp_path)
+    assert dlg.choice().category is None
+
+
+def test_magnet_defaults_to_auto(qtbot, tmp_path, free):
+    dlg = _cat_dialog(qtbot, tmp_path, kind="magnet")
+    assert dlg.category_combo.currentData() == "auto"
+    assert dlg.choice().category == "auto" and dlg.choice().target_dir is None

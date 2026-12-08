@@ -230,6 +230,15 @@ class DemoEngine:
     def is_own_share(self, tid: str) -> bool:
         return False
 
+    def category(self, tid: str) -> str | None:
+        return None
+
+    def set_category(self, tids: list[str], cid: str | None, move: bool = True) -> None:
+        pass
+
+    def move(self, tid: str, path: str) -> None:
+        pass
+
     def share_link(self, tid: str, addresses: list[str]) -> str:
         return ""
 
@@ -330,10 +339,12 @@ class DemoEngine:
                                  save_path=save_path, added=_at(11, self._added % 60))
         return tid
 
-    def add_torrent_file(self, path: str, save_path: str, start: bool = True, **_options) -> str:
+    def add_torrent_file(self, path: str, save_path: str, start: bool = True, *_args,
+                         **_options) -> str:
         return self._new(Path(path).stem, save_path, start)
 
-    def add_magnet(self, uri: str, save_path: str, start: bool = True, **_options) -> str:
+    def add_magnet(self, uri: str, save_path: str, start: bool = True, *_args,
+                   **_options) -> str:
         return self._new("magnet", save_path, start)
 
     def apply_settings(self, s: Settings) -> None:

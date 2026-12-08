@@ -34,9 +34,9 @@ def _dialog(qtbot, s: Settings | None = None, **kw) -> SettingsDialog:
 def test_four_sections_in_order(qtbot):
     dialog = _dialog(qtbot)
     names = [dialog.nav.item(i).text() for i in range(dialog.nav.count())]
-    assert names == ["Основные", "Скорость", "Внешний вид", "Для опытных"]
+    assert names == ["Основные", "Скорость", "Внешний вид", "Для опытных", "Категории"]
     assert names == list(settings_sections())
-    assert dialog.pages.count() == 4
+    assert dialog.pages.count() == 5
     assert dialog.nav.currentRow() == 0 and dialog.pages.currentIndex() == 0
 
 
@@ -695,3 +695,31 @@ def test_keep_awake_roundtrip(qtbot):
     assert not d.keep_awake_check.isChecked()
     d.keep_awake_check.setChecked(True)
     assert d.value().keep_awake is True
+
+
+# --- категории и папки (0.6.1) ---
+
+def test_categories_section(qtbot):
+    d = _dialog(qtbot)
+    assert d.nav.count() == 5 and d.nav.item(4).text() == "Категории"
+    assert d.value().categories is None  # не трогали — остаётся набор по умолчанию
+    assert d.category_rows[0].name_edit.text() == "Фильмы"
+    d.category_rows[0].name_edit.setText("Кино")
+    d.add_category_button.click()
+    d.category_rows[-1].name_edit.setText("Игры")
+    d.category_rows[-1].path_edit.setText("D:\Игры")
+    d.category_rows[1].remove_button.click()
+    cats = d.value().categories
+    assert [c["name"] for c in cats] == ["Кино", "Программы", "Книги", "Разное", "Игры"]
+    assert cats[0]["id"] == "video" and cats[-1]["kind"] == "" and cats[-1]["id"]
+
+
+def test_incomplete_and_watch_folders(qtbot):
+    d = _dialog(qtbot, Settings(incomplete_dir="D:\tmp", watch_dir=""))
+    assert d.incomplete_check.isChecked() and d.incomplete_edit.text() == "D:\tmp"
+    assert not d.watch_check.isChecked()
+    d.watch_check.setChecked(True)
+    d.watch_edit.setText("D:\watch")
+    d.incomplete_check.setChecked(False)
+    v = d.value()
+    assert (v.incomplete_dir, v.watch_dir) == ("", "D:\watch")

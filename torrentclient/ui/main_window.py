@@ -52,6 +52,7 @@ from torrentclient.engine import (
     Engine,
     Event,
     ProgramsSkipped,
+    StorageMoveFailed,
     TorrentFinished,
     TorrentView,
     read_torrent,
@@ -211,7 +212,8 @@ class MainWindow(QMainWindow):
             self, engine, self._view_of,
             remove=lambda tids: self.remove_flow.start(tids),
             warn=lambda text: self._show_warning(text),
-            share_addresses=lambda: self.share_addresses())
+            share_addresses=lambda: self.share_addresses(),
+            categories=lambda: categories.of(self._settings))
         self._queue: deque[tuple[AddRequest, float]] = deque()
         self._handling = False
         self._handled: dict[tuple[str, str], _Handled] = {}
@@ -230,6 +232,8 @@ class MainWindow(QMainWindow):
         body.setSpacing(0)
         self.sidebar = FilterSidebar()
         self.sidebar.filter_changed.connect(self._on_filter_changed)
+        self.sidebar.category_changed.connect(self._on_category_changed)
+        self.sidebar.set_categories(categories.of(self._settings))
         body.addWidget(self.sidebar)
         self.details = DetailsPanel(engine, open_folder=self.torrent_actions.open_folder,
                                     watch=self.torrent_actions.watch)
@@ -637,6 +641,7 @@ class MainWindow(QMainWindow):
         self._keep_awake(self._settings.keep_awake and power.busy(views))
         self._check_shutdown()
         self.sidebar.set_counts(self.proxy.counts())
+        self.sidebar.set_category_counts(self.proxy.category_counts())
         self._update_stack()
         self._tick_details()
         self._refresh_status()
@@ -758,6 +763,10 @@ class MainWindow(QMainWindow):
                     self.tray.notify_finished(ev.name)
             elif isinstance(ev, ProgramsSkipped):
                 self.tray.notify_programs(ev.tid, ev.name)
+            elif isinstance(ev, StorageMoveFailed):
+                view = self._view_of(ev.tid)
+                self._show_warning(t("move.failed", name=view.name if view else ev.tid,
+                                     error=ev.message))
 
     def _details_shown(self) -> bool:
         """Панель подробностей видна: окно не скрыто, не свёрнуто и разделитель её не свернул."""
@@ -812,7 +821,13 @@ class MainWindow(QMainWindow):
     # --- фильтр, поиск, порядок ---
 
     def _on_filter_changed(self, key: str) -> None:
+        self.proxy.set_category(None)
         self.proxy.set_filter(key)
+        self._update_stack()
+
+    def _on_category_changed(self, cid: str) -> None:
+        self.proxy.set_filter("all")
+        self.proxy.set_category(cid)
         self._update_stack()
 
     def _on_search_changed(self, text: str) -> None:
@@ -841,6 +856,7 @@ class MainWindow(QMainWindow):
         он начинает слушаться сразу, перезапуск не нужен), если изменился вид, — тему, если
         язык, — язык."""
         old = self._settings
+        old_categories = categories.of(old)  # на прежнем языке: имена по умолчанию от него
         if _schedule(old) != _schedule(new):
             # Щелчок по черепахе считался по прежнему расписанию: теперь решает новое.
             new = replace(new, quiet_manual="", quiet_manual_until=0)
@@ -856,6 +872,8 @@ class MainWindow(QMainWindow):
             self._theme.apply(new)
         if old.language != new.language:
             self._switch_language(new)
+        if categories.of(new) != old_categories:
+            self.sidebar.set_categories(categories.of(new))
         self._refresh_status()
         self._refresh_free_space()
 
@@ -1160,7 +1178,7 @@ class MainWindow(QMainWindow):
                 return None
         s = self._settings
         dialog = AddTorrentDialog(req, s.last_save_dir or s.download_dir, meta,
-                                  s.create_subfolder, self)
+                                  s.create_subfolder, self, categories=categories.of(s))
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return None
@@ -1168,13 +1186,24 @@ class MainWindow(QMainWindow):
         finally:
             dialog.deleteLater()
         try:
+            # Временная папка (0.6.1): качается там, готовое — в выбранную папку.
+            incomplete = bool(s.incomplete_dir)
+            save_dir = s.incomplete_dir if incomplete else choice.save_dir
+            target = choice.save_dir if incomplete else None
             if req.kind == "file":
-                tid = self._engine.add_torrent_file(req.value, choice.save_dir, choice.start,
+                tid = self._engine.add_torrent_file(req.value, save_dir, choice.start,
                                                     choice.file_priorities, choice.subfolder,
-                                                    skipped_programs=choice.skipped_programs)
+                                                    skipped_programs=choice.skipped_programs,
+                                                    category=choice.category,
+                                                    target_dir=target, incomplete=incomplete)
             else:
-                tid = self._engine.add_magnet(req.value, choice.save_dir, choice.start,
-                                              choice.subfolder)
+                # «Определится сама»: папку назначения задаёт только ручной выбор человека,
+                # иначе — папка категории, когда придут сведения.
+                tid = self._engine.add_magnet(
+                    req.value, save_dir, choice.start, choice.subfolder,
+                    category=choice.category,
+                    target_dir=choice.target_dir if choice.category == "auto" else target,
+                    incomplete=incomplete)
         except AlreadyAddedError as e:
             self.select_tid(e.tid)
             self._show_info(t("main.already_added"))

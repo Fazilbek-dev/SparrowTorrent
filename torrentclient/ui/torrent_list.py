@@ -198,6 +198,7 @@ class TorrentProxy(QSortFilterProxyModel):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._filter = "all"
+        self._category: str | None = None  # None — все; "" — без категории; иначе id
         self._search = ""
         self._search_latin = ""
         self._mode = "newest"
@@ -214,6 +215,21 @@ class TorrentProxy(QSortFilterProxyModel):
         self.beginFilterChange()
         self._filter = key
         self.endFilterChange()
+
+    def set_category(self, cid: str | None) -> None:
+        """Фильтр по категории: None — все, "" — без категории, иначе id."""
+        self.beginFilterChange()
+        self._category = cid
+        self.endFilterChange()
+
+    def category_counts(self) -> dict[str, int]:
+        """Сколько торрентов в каждой категории ("" — без категории), без учёта поиска."""
+        src = self.sourceModel()
+        out: dict[str, int] = {}
+        for v in (src.views() if src is not None else []):
+            key = v.category or ""
+            out[key] = out.get(key, 0) + 1
+        return out
 
     def set_search(self, text: str) -> None:
         self.beginFilterChange()
@@ -243,6 +259,8 @@ class TorrentProxy(QSortFilterProxyModel):
         v = self.sourceModel().view_at(source_row)
         states = FILTERS[self._filter]
         if states is not None and display_state(v) not in states:
+            return False
+        if self._category is not None and (v.category or "") != self._category:
             return False
         if not self._search:
             return True
