@@ -84,6 +84,11 @@ TEXTS: dict[str, str] = {
     # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
     "menu.move_top": "最初にダウンロード",
     "menu.priority": "優先度",
+    "category.default.video": "映画",
+    "category.default.audio": "音楽",
+    "category.default.programs": "プログラム",
+    "category.default.books": "本",
+    "category.default.other": "その他",
     "share.action": "共有…",
     "share.title": "友だちと共有",
     "share.intro": "ファイルまたはフォルダーを選んでください。アプリがトレントを作成し、友だちに送るリンクを発行します。",

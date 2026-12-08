@@ -1,0 +1,107 @@
+"""Категории торрентов (0.6.1): имя, папка и тип содержимого для подсказки. Без Qt и libtorrent.
+
+Подсказка — по тому, каких файлов в торренте больше по размеру (не по числу: фильм с десятками
+обложек — всё равно фильм). Категория по умолчанию находится по `kind`; удалили её — «Разное»,
+удалили и её — без категории.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from torrentclient import media, safety
+from torrentclient.i18n import t
+
+KINDS = ("video", "audio", "programs", "books", "other", "")
+DEFAULT_IDS = ("video", "audio", "programs", "books", "other")
+AUDIO = frozenset({"mp3", "flac", "wav", "aac", "ogg", "m4a", "opus", "wma", "ape"})
+IMAGES = frozenset({"iso", "img"})
+BOOKS = frozenset({"pdf", "epub", "fb2", "djvu", "mobi", "azw3", "cbz", "cbr"})
+
+
+@dataclass(frozen=True)
+class Category:
+    id: str
+    name: str
+    path: str
+    kind: str = ""
+
+
+def defaults(download_dir: str) -> list[dict]:
+    """Набор по умолчанию: подпапки папки загрузок, имена — на языке интерфейса."""
+    out = []
+    for cid in DEFAULT_IDS:
+        name = t(f"category.default.{cid}")
+        out.append({"id": cid, "name": name, "path": str(Path(download_dir) / name),
+                    "kind": cid})
+    return out
+
+
+def parse(raw) -> list[Category]:
+    """Категории из настроек; неверные записи и повторы id отбрасываются."""
+    out: list[Category] = []
+    seen: set[str] = set()
+    if not isinstance(raw, list):
+        return out
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        cid, name, path, kind = (item.get(k) for k in ("id", "name", "path", "kind"))
+        kind = "" if kind is None else kind
+        if not all(isinstance(v, str) for v in (cid, name, path, kind)):
+            continue
+        if not cid or not name or kind not in KINDS or cid in seen:
+            continue
+        seen.add(cid)
+        out.append(Category(cid, name, path, kind))
+    return out
+
+
+def _ext(path: str) -> str:
+    name = re.split(r"[\\/]", path)[-1]
+    stem, dot, ext = name.rpartition(".")
+    return ext.lower() if dot and stem else ""
+
+
+def content_kind(files: list[tuple[str, int]]) -> str:
+    """Тип содержимого торрента по преобладающим (по размеру) файлам."""
+    totals: dict[str, int] = {}
+    for path, size in files:
+        ext = _ext(path)
+        if media.is_video(path):
+            kind = "video"
+        elif ext in AUDIO:
+            kind = "audio"
+        elif safety.is_program(path) or ext in IMAGES:
+            kind = "programs"
+        elif ext in BOOKS:
+            kind = "books"
+        else:
+            kind = "other"
+        totals[kind] = totals.get(kind, 0) + max(0, size)
+    if not totals or not any(totals.values()):
+        return "other"
+    return max(totals, key=lambda k: totals[k])
+
+
+def of(settings) -> list[Category]:
+    """Категории из настроек: пока человек их не менял (None) — набор по умолчанию на текущем
+    языке и от текущей папки загрузок."""
+    raw = settings.categories
+    return parse(defaults(settings.download_dir) if raw is None else raw)
+
+
+def by_id(categories: list[Category], cid: str | None) -> Category | None:
+    return next((c for c in categories if c.id == cid), None)
+
+
+def suggest(files: list[tuple[str, int]], categories: list[Category]) -> str | None:
+    """id подсказанной категории; нет подходящей и нет «Разное» — None."""
+    kind = content_kind(files)
+    for wanted in (kind, "other"):
+        found = next((c for c in categories if c.kind == wanted), None)
+        if found is not None:
+            return found.id
+    return None

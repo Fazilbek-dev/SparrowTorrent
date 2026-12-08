@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any, Literal, get_args, get_origin, get_type_hints
 
+from torrentclient import categories
 from torrentclient.i18n import LANGUAGES
 
 # Язык, если в settings.json его нет: такой файл записала 0.3.x, у которой был только русский.
@@ -65,6 +66,12 @@ class Settings:
     seed_after: Literal["pause", "remove"] = "pause"
     # Не давать компьютеру уснуть, пока идёт загрузка (0.6.0).
     keep_awake: bool = True
+    # Порядок в файлах (0.6.1): категории (None — набор по умолчанию на языке интерфейса и от
+    # папки загрузок, пока человек их не менял; см. `categories.of`), папка для недокачанного и
+    # папка-наблюдатель ("" — выключено).
+    categories: list | None = None
+    incomplete_dir: str = ""
+    watch_dir: str = ""
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:
@@ -77,6 +84,10 @@ class Settings:
             if f.name not in d:
                 continue
             value = d[f.name]
+            if f.name == "categories":
+                if isinstance(value, list):
+                    values["categories"] = [asdict(c) for c in categories.parse(value)]
+                continue
             default = getattr(defaults, f.name)
             choices = get_args(hints[f.name]) if get_origin(hints[f.name]) is Literal else ()
             if choices:

@@ -1,0 +1,68 @@
+"""Категории: набор по умолчанию, проверка и подсказка по содержимому."""
+
+from pathlib import Path
+
+from torrentclient.categories import Category, by_id, content_kind, defaults, of, parse, suggest
+from torrentclient.settings import Settings
+
+GB = 1024 ** 3
+
+
+def test_defaults():
+    cats = defaults(r"D:\Загрузки")
+    assert [c["id"] for c in cats] == ["video", "audio", "programs", "books", "other"]
+    assert [c["kind"] for c in cats] == ["video", "audio", "programs", "books", "other"]
+    assert cats[0]["name"] == "Фильмы"
+    assert cats[0]["path"] == str(Path(r"D:\Загрузки") / "Фильмы")
+
+
+def test_settings_get_defaults_and_keep_valid_entries():
+    s = Settings.from_dict({"download_dir": r"E:\dl"})
+    assert s.categories is None  # не меняли — набор по умолчанию на языке интерфейса
+    assert [c.id for c in of(s)] == ["video", "audio", "programs", "books", "other"]
+    assert of(s)[1].path == str(Path(r"E:\dl") / "Музыка")
+    good = {"id": "games", "name": "Игры", "path": r"E:\Игры", "kind": ""}
+    s = Settings.from_dict({"categories": [{"id": 5}, "x", good]})
+    assert s.categories == [good]
+    assert Settings.from_dict({"categories": []}).categories == []
+    assert of(Settings.from_dict({"categories": []})) == []
+    assert Settings.from_dict({"categories": "bad"}).categories is None
+
+
+def test_default_names_follow_language():
+    from torrentclient import i18n
+    s = Settings()
+    i18n.set_language("en")
+    try:
+        assert of(s)[0].name == "Movies"
+    finally:
+        i18n.set_language("ru")
+    assert of(s)[0].name == "Фильмы"
+
+
+def test_parse_drops_duplicates_and_bad_kind():
+    raw = [{"id": "a", "name": "A", "path": "C:/a", "kind": "video"},
+           {"id": "a", "name": "A2", "path": "C:/a2", "kind": ""},
+           {"id": "b", "name": "B", "path": "C:/b", "kind": "weird"}]
+    assert [c.id for c in parse(raw)] == ["a"]
+
+
+def test_content_kind():
+    film = [("Фильм/film.mkv", 2 * GB)] + [(f"Фильм/cover{i}.jpg", 300_000) for i in range(30)]
+    assert content_kind(film) == "video"
+    assert content_kind([("a/01.flac", 40_000_000), ("a/cover.jpg", 500_000)]) == "audio"
+    assert content_kind([("g/setup.exe", 900_000_000), ("g/data.bin", 100_000_000)]) == "programs"
+    assert content_kind([("win.iso", 4 * GB)]) == "programs"
+    assert content_kind([("book.epub", 2_000_000)]) == "books"
+    assert content_kind([("notes.txt", 1000)]) == "other"
+    assert content_kind([]) == "other"
+
+
+def test_suggest_falls_back():
+    cats = parse(defaults("C:/dl"))
+    assert suggest([("b.epub", 10)], cats) == "books"
+    no_books = [c for c in cats if c.id != "books"]
+    assert suggest([("b.epub", 10)], no_books) == "other"
+    assert suggest([("b.epub", 10)], [c for c in no_books if c.id != "other"]) is None
+    assert by_id(cats, "audio").name == "Музыка" and by_id(cats, "zzz") is None
+    assert isinstance(by_id(cats, "video"), Category)

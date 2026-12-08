@@ -86,6 +86,11 @@ TEXTS: dict[str, str] = {
     # Меню торрента (правая кнопка и «⋯»); «Пауза», «Продолжить», «Открыть папку» — из action.*.
     "menu.move_top": "Birinchi bo‘lib yuklab olish",
     "menu.priority": "Ustuvorlik",
+    "category.default.video": "Filmlar",
+    "category.default.audio": "Musiqa",
+    "category.default.programs": "Dasturlar",
+    "category.default.books": "Kitoblar",
+    "category.default.other": "Boshqa",
     "share.action": "Ulashish…",
     "share.title": "Do‘stlar bilan ulashish",
     "share.intro": "Fayl yoki papkani tanlang: dastur undan torrent yaratadi va do‘stingiz uchun havola beradi.",
