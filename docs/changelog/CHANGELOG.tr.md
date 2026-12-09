@@ -1,5 +1,18 @@
 # Değişiklik günlüğü
 
+## 0.6.3
+
+0.6.1 ve 0.6.2 sonrası cilalama: anlaşılır iletiler ve küçük düzeltmeler.
+
+- Bağlantıyla indirme ve dosya taşıma hataları artık uygulamanın dilinde: “site 404 hatasıyla yanıt verdi”, “dosya çok büyük”, “klasörde aynı adlı dosyalar zaten var”, “disk dolu” ve diğerleri.
+- Biten bir torrentin geçici klasörden taşınması başarısız olduysa yeniden deneyebilirsiniz: torrentin menüsündeki “Hedef klasöre taşı”.
+- Geçici klasördeki bir magnet bağlantısı artık hedef klasöre erken taşınmaz, yalnızca indirme bitince taşınır. Bunun için kategori bulunamadıysa biten dosyalar ekleme penceresinin gösterdiği klasöre gider.
+- Ekleme penceresi yalnızca sizin seçtiğiniz klasörü hatırlar: bir kategorinin klasörü artık “Kategorisiz” için önerilmez.
+- Bağlantıyla ekleme penceresi, dahili bir dosya adı yerine torrentin adını ve siteyi gösterir.
+- qBittorrent ve uTorrent aranması arka planda yapılır: eski programın klasörleri bağlantısı kesilmiş bir diskte olsa bile pencere donmaz. Yeni bir şey aktarılmadığında özet bunu dürüstçe söyler.
+- uTorrent’ten aktarılan ve denetimi sırasında duraklatılıp sürdürülen bir torrent artık kendiliğinden duraklamaz.
+- qBittorrent’teki magnet bağlantıları “Ayrı bir klasöre koy” ayarına uyar.
+
 ## 0.6.2
 
 Torrentlerinizi diğer programlardan getirin: qBittorrent ve uTorrent’ten tek seferde, hiçbir şeyi yeniden indirmeden. Ayrıca bir .torrent dosyasını, bağlantısını yapıştırarak ekleyin.

@@ -1,5 +1,18 @@
 # O‘zgarishlar jurnali
 
+## 0.6.3
+
+0.6.1 va 0.6.2 dan keyingi sayqal: tushunarli xabarlar va mayda tuzatishlar.
+
+- Havola orqali yuklab olish va fayllarni ko‘chirish xatolari endi dastur tilida: “sayt 404 xatosi bilan javob berdi”, “fayl juda katta”, “jildda bunday nomli fayllar allaqachon bor”, “diskda joy qolmadi” va boshqalar.
+- Tayyor torrentni vaqtinchalik jilddan ko‘chirish muvaffaqiyatsiz bo‘lsa, uni takrorlash mumkin: torrent menyusidagi “Maqsad jildiga ko‘chirish”.
+- Vaqtinchalik jilddagi magnet havola endi maqsad jildiga vaqtidan oldin ko‘chmaydi, faqat yuklab olib bo‘lingach ko‘chadi. Agar unga toifa topilmasa, tayyor fayllar qo‘shish oynasi ko‘rsatgan jildga tushadi.
+- Qo‘shish oynasi faqat o‘zingiz tanlagan jildni eslab qoladi: toifa jildi endi “Toifasiz” uchun taklif qilinmaydi.
+- Havola orqali qo‘shish oynasi xizmat fayli nomi o‘rniga torrent nomini va saytni ko‘rsatadi.
+- qBittorrent va uTorrent’ni qidirish fonda ketadi: eski dastur jildlari uzilgan diskda bo‘lsa ham, oyna qotib qolmaydi. Yangi hech narsa ko‘chirilmagan bo‘lsa, xulosa buni ochiq aytadi.
+- uTorrent’dan ko‘chirilgan va tekshiruv paytida to‘xtatilgan yoki davom ettirilgan torrent endi o‘z-o‘zidan pauzaga tushmaydi.
+- qBittorrent’dagi magnet havolalar “Alohida jildga joylash” sozlamasiga amal qiladi.
+
 ## 0.6.2
 
 Torrentlarni boshqa dasturlardan olib keling: qBittorrent va uTorrent’dan — bir harakatda, qaytadan yuklab olmasdan. Va .torrent’ni unga havolani qo‘yish bilangina qo‘shing.

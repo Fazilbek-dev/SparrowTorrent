@@ -1,5 +1,18 @@
 # Änderungsprotokoll
 
+## 0.6.3
+
+Feinschliff nach 0.6.1 und 0.6.2: verständliche Meldungen und kleine Korrekturen.
+
+- Fehler beim Herunterladen per Link und beim Verschieben von Dateien erscheinen jetzt in der Sprache des Programms: „die Seite hat mit Fehler 404 geantwortet“, „die Datei ist zu groß“, „im Ordner liegen bereits Dateien mit denselben Namen“, „der Datenträger ist voll“ und andere.
+- Ist das Verschieben eines fertigen Torrents aus dem temporären Ordner fehlgeschlagen, können Sie es wiederholen: „In den Zielordner verschieben“ im Menü des Torrents.
+- Ein Magnet-Link im temporären Ordner wandert nicht mehr zu früh in den Zielordner, sondern erst nach dem Fertigstellen des Downloads. Wurde für ihn keine Kategorie gefunden, landen die fertigen Dateien in dem Ordner, den das Fenster zum Hinzufügen angezeigt hat.
+- Das Fenster zum Hinzufügen merkt sich nur einen Ordner, den Sie selbst gewählt haben: Der Ordner einer Kategorie wird für „Ohne Kategorie“ nicht mehr angeboten.
+- Das Fenster zum Hinzufügen per Link zeigt den Namen des Torrents und die Seite statt eines internen Dateinamens.
+- Die Suche nach qBittorrent und uTorrent läuft im Hintergrund: Das Fenster friert nicht ein, selbst wenn die Ordner des alten Programms auf einem getrennten Laufwerk liegen. Die Zusammenfassung sagt ehrlich, wenn nichts Neues übernommen wurde.
+- Ein aus uTorrent übernommener Torrent, der während der Prüfung angehalten oder fortgesetzt wurde, pausiert nicht mehr von selbst.
+- Magnet-Links aus qBittorrent folgen der Einstellung „In eigenen Ordner legen“.
+
 ## 0.6.2
 
 Torrents aus anderen Programmen übernehmen: aus qBittorrent und uTorrent in einem Zug, ohne etwas erneut herunterzuladen. Und eine .torrent-Datei einfach durch Einfügen eines Links hinzufügen.

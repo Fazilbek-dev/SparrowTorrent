@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.3
+
+Polish after 0.6.1 and 0.6.2: clear messages and small fixes.
+
+- Errors when downloading by link or moving files are now in the app's language: “the site answered with error 404”, “the file is too big”, “files with the same names are already in the folder”, “the disk is full” and others.
+- If moving a finished torrent out of the temporary folder failed, you can try again: “Move to destination folder” in the torrent's menu.
+- A magnet link in the temporary folder no longer moves to its destination too early, only once it has finished downloading. If no category was found for it, the finished files go to the folder the add window showed.
+- The add window remembers only a folder you chose yourself: a category's folder is no longer offered for “No category”.
+- The add-by-link window shows the torrent's name and the site instead of an internal file name.
+- Looking for qBittorrent and uTorrent happens in the background: the window doesn't freeze even if the old program's folders are on a disconnected drive. The summary says so honestly when nothing new was brought in.
+- A torrent brought in from uTorrent and paused or resumed during its check no longer pauses itself.
+- Magnet links from qBittorrent follow the “separate folder” setting.
+
 ## 0.6.2
 
 Bring your torrents over from other programs: from qBittorrent and uTorrent in one go, without downloading anything again. And add a .torrent just by pasting a link to it.

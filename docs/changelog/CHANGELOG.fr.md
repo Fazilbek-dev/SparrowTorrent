@@ -1,5 +1,18 @@
 # Journal des modifications
 
+## 0.6.3
+
+Finitions après 0.6.1 et 0.6.2 : des messages clairs et de petites corrections.
+
+- Les erreurs de téléchargement par lien et de déplacement de fichiers sont désormais dans la langue de l’application : « le site a répondu par l’erreur 404 », « le fichier est trop volumineux », « le dossier contient déjà des fichiers portant les mêmes noms », « le disque est plein » et d’autres.
+- Si le déplacement d’un torrent terminé hors du dossier temporaire a échoué, vous pouvez réessayer : « Déplacer vers le dossier de destination » dans le menu du torrent.
+- Un lien magnet placé dans le dossier temporaire ne part plus trop tôt vers le dossier de destination, mais seulement une fois le téléchargement terminé. Si aucune catégorie n’a été trouvée pour lui, les fichiers terminés vont dans le dossier que montrait la fenêtre d’ajout.
+- La fenêtre d’ajout ne retient qu’un dossier que vous avez choisi vous-même : le dossier d’une catégorie n’est plus proposé pour « Sans catégorie ».
+- La fenêtre d’ajout par lien affiche le nom du torrent et le site au lieu d’un nom de fichier interne.
+- La recherche de qBittorrent et d’uTorrent se fait en arrière-plan : la fenêtre ne se fige pas, même si les dossiers de l’ancien programme sont sur un disque déconnecté. Le récapitulatif dit honnêtement quand rien de nouveau n’a été importé.
+- Un torrent importé d’uTorrent puis mis en pause ou relancé pendant sa vérification ne se met plus en pause tout seul.
+- Les liens magnet de qBittorrent respectent le réglage « Mettre dans un dossier à part ».
+
 ## 0.6.2
 
 Rapatriez vos torrents depuis d’autres programmes : depuis qBittorrent et uTorrent en une seule fois, sans rien retélécharger. Et ajoutez un .torrent en collant simplement un lien vers lui.

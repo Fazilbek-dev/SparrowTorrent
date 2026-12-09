@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.6.3
+
+Pulido tras 0.6.1 y 0.6.2: mensajes claros y pequeñas correcciones.
+
+- Los errores al descargar por enlace o al mover archivos ahora están en el idioma de la aplicación: “el sitio respondió con el error 404”, “el archivo es demasiado grande”, “en la carpeta ya hay archivos con los mismos nombres”, “el disco está lleno” y otros.
+- Si falló el traslado de un torrent terminado desde la carpeta temporal, puedes repetirlo: “Mover a la carpeta de destino” en el menú del torrent.
+- Un enlace magnet en la carpeta temporal ya no pasa a la carpeta de destino antes de tiempo, sino solo cuando termina de descargarse. Si no se encontró categoría para él, lo terminado va a la carpeta que mostraba la ventana de añadir.
+- La ventana de añadir recuerda solo la carpeta que elegiste tú: la carpeta de una categoría ya no se ofrece para “Sin categoría”.
+- La ventana de añadir por enlace muestra el nombre del torrent y el sitio en lugar de un nombre de archivo interno.
+- La búsqueda de qBittorrent y uTorrent se hace en segundo plano: la ventana no se congela, aunque las carpetas del programa anterior estén en un disco desconectado. El resumen dice con claridad si no se trajo nada nuevo.
+- Un torrent traído de uTorrent y pausado o reanudado durante su comprobación ya no se pone en pausa solo.
+- Los enlaces magnet de qBittorrent respetan el ajuste “Poner en una carpeta aparte”.
+
 ## 0.6.2
 
 Trae tus torrents de otros programas: de qBittorrent y uTorrent de una vez, sin descargar nada otra vez. Y añade un .torrent con solo pegar un enlace a él.
