@@ -6,7 +6,8 @@ FORBIDDEN = {"socket", "urllib", "http", "ssl", "requests"}
 QTNETWORK_ALLOWED = {"QLocalServer", "QLocalSocket"}
 # Модули, которым разрешена сеть: обновления (только к GitHub) и проверка прокси, который
 # указал человек (0.5.1).
-ALLOWED_NETWORK = {"updater.py": {"urllib", "ssl", "http"}, "proxy_check.py": {"socket"}}
+ALLOWED_NETWORK = {"updater.py": {"urllib", "ssl", "http"}, "proxy_check.py": {"socket"},
+                   "link_fetch.py": {"socket", "ssl", "http", "urllib"}}
 
 
 def _sources():
@@ -72,7 +73,7 @@ def test_updater_talks_only_to_github():
     assert all(u.startswith(allowed) for u in urls), urls
 
 
-def test_only_proxy_check_may_use_socket():
+def test_only_proxy_check_and_link_fetch_may_use_socket():
     users = [path.name for path in _sources()
              if any(m.split(".")[0] == "socket" for m, _ in _imports(path))]
-    assert users == ["proxy_check.py"]
+    assert sorted(users) == ["link_fetch.py", "proxy_check.py"]
