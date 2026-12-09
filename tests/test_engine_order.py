@@ -67,6 +67,8 @@ def test_move_never_overwrites(make_engine, tmp_path, payload):
     wait_until(lambda: any(isinstance(ev, StorageMoveFailed) for ev in events), e, events=events)
     assert (dest / "Сериал S01" / "серия 1.bin").read_bytes() == b"mine"
     assert _view(e, tid).save_path == str(payload.parent)
+    [failed] = [ev for ev in events if isinstance(ev, StorageMoveFailed)]
+    assert failed.kind == "exists"
 
 
 def test_incomplete_folder_then_target(make_engine, tmp_path, payload):

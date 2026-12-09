@@ -254,3 +254,52 @@ def test_non_ascii_link_is_percent_encoded():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+# --- вид причины (0.6.3) ---
+
+def _kind(call):
+    with pytest.raises(FetchError) as e:
+        call()
+    return e.value.kind, e.value.code
+
+
+def test_error_kinds(server):
+    assert _kind(lambda: fetch(_url(server, "/nothing"), DIRECT)) == ("http", 404)
+    assert _kind(lambda: fetch(_url(server, "/big"), DIRECT))[0] == "too_big"
+    assert _kind(lambda: fetch(_url(server, "/slow"), DIRECT, timeout=0.5))[0] == "timeout"
+    assert _kind(lambda: fetch(_url(server, "/loop0"), DIRECT))[0] == "redirects"
+    assert _kind(lambda: fetch(_url(server, "/ftp"), DIRECT))[0] == "bad_redirect"
+    assert _kind(lambda: fetch(_url(server, "/html"), DIRECT))[0] == "not_torrent"
+    assert _kind(lambda: fetch("ftp://example.com/a", DIRECT))[0] == "bad_link"
+
+
+def test_proxy_error_kinds(server):
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    dead = s.getsockname()[1]
+    s.close()
+    assert _kind(lambda: fetch(_url(server, "/t.torrent"),
+                               Route("proxy", "127.0.0.1", dead)))[0] == "proxy_unreachable"
+    with Socks5Server(udp=False, user="u", password="p") as proxy:
+        assert _kind(lambda: fetch(_url(server, "/t.torrent"),
+                                   Route("proxy", "127.0.0.1", proxy.port, "u", "bad")))[0] \
+            == "proxy_login"
+
+
+def test_network_error_keeps_os_text():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    dead = s.getsockname()[1]
+    s.close()
+    with pytest.raises(FetchError) as e:
+        fetch(f"http://127.0.0.1:{dead}/a.torrent", DIRECT)
+    assert e.value.kind == "network"
+    assert e.value.reason and "Error" not in e.value.reason[:5]
+
+
+def test_other_kinds():
+    assert VpnMissing("x").kind == "vpn"
+    assert FetchCancelled("x").kind == "cancelled"
+    assert NotTorrent("x").kind == "not_torrent"
+    assert FetchError("x").kind == "network"

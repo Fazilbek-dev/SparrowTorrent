@@ -1904,6 +1904,28 @@ def test_move_failure_is_reported(qtbot, window, monkeypatch):
     monkeypatch.setattr(window, "_show_warning", warnings.append)
     window._on_events([StorageMoveFailed("t1", "файл уже есть")])
     assert warnings and "файл уже есть" in warnings[0]
+    assert warnings[0].endswith("Повторить можно в меню торрента.")
+
+
+def test_move_failure_reason_in_app_language(qtbot, window, monkeypatch):
+    from torrentclient.engine import StorageMoveFailed
+    warnings = []
+    monkeypatch.setattr(window, "_show_warning", warnings.append)
+    window._on_events([StorageMoveFailed("t1", "File exists", "exists"),
+                       StorageMoveFailed("t2", "There is not enough space", "disk_full")])
+    assert "в папке уже есть файлы с такими именами" in warnings[0]
+    assert "File exists" not in warnings[0]
+    assert "на диске закончилось место" in warnings[1]
+
+
+def test_fetch_error_text(window):
+    from torrentclient.link_fetch import FetchError
+    assert window._fetch_error_text(FetchError("the file is too big", "too_big")) == (
+        "Не удалось скачать торрент: файл слишком большой")
+    assert window._fetch_error_text(FetchError("HTTP 404", "http", 404)) == (
+        "Не удалось скачать торрент: сайт ответил ошибкой 404")
+    assert window._fetch_error_text(FetchError("Сеть недоступна", "network")) == (
+        "Не удалось скачать торрент: Сеть недоступна")
 
 
 # --- «Добавить по ссылке» (0.6.2) ---
@@ -2019,10 +2041,10 @@ def test_link_bytes_engine_cannot_read(window, engine, dialogs, fetched, message
 
 def test_link_download_failed(window, engine, dialogs, fetched, messages):
     from torrentclient.link_fetch import FetchError
-    fetched.error = FetchError("HTTP 404")
+    fetched.error = FetchError("HTTP 404", "http", 404)
     window.handle_requests([AddRequest("link", LINK)])
     [(text,)] = messages[1].calls
-    assert text == "Не удалось скачать торрент: HTTP 404"
+    assert text == "Не удалось скачать торрент: сайт ответил ошибкой 404"
 
 
 def test_link_download_cancelled_is_silent(window, engine, dialogs, fetched, messages):

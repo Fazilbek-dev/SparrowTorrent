@@ -105,6 +105,11 @@ WATCH_MS = 5000  # папка-наблюдатель
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
+# Виды ошибок со своим текстом (0.6.3); остальное — текст ошибки как есть.
+_FETCH_REASONS = frozenset({"http", "too_big", "timeout", "redirects", "bad_redirect",
+                            "proxy_unreachable", "proxy_login", "proxy_refused", "not_socks5",
+                            "cut_short", "bad_link"})
+_MOVE_REASONS = frozenset({"exists", "disk_full", "no_access", "not_found"})
 SOURCE_URL = "https://github.com/Fazilbek-dev/SparrowTorrent"
 ICON_PX = 17
 
@@ -791,8 +796,10 @@ class MainWindow(QMainWindow):
                 self.tray.notify_programs(ev.tid, ev.name)
             elif isinstance(ev, StorageMoveFailed):
                 view = self._view_of(ev.tid)
+                reason = (t(f"move.reason.{ev.kind}") if ev.kind in _MOVE_REASONS
+                          else ev.message)
                 self._show_warning(t("move.failed", name=view.name if view else ev.tid,
-                                     error=ev.message))
+                                     error=reason))
 
     def _details_shown(self) -> bool:
         """Панель подробностей видна: окно не скрыто, не свёрнуто и разделитель её не свернул."""
@@ -1387,6 +1394,15 @@ class MainWindow(QMainWindow):
         else:
             self._show_warning(t("link.not_link"))
 
+    def _fetch_error_text(self, error: link_fetch.FetchError) -> str:
+        """«Не удалось скачать торрент: <причина>» на языке программы (0.6.3); неизвестная ошибка
+        сети — текстом Windows (он уже на языке системы)."""
+        if error.kind in _FETCH_REASONS:
+            reason = t(f"link.reason.{error.kind}", code=error.code)
+        else:
+            reason = error.reason
+        return t("link.failed", error=reason)
+
     def _add_link(self, url: str) -> str | None:
         """Скачивает .torrent по ссылке тем же путём, что и торренты, и открывает обычное окно
         добавления. Временный файл — в папке данных, удаляется сразу после."""
@@ -1411,7 +1427,8 @@ class MainWindow(QMainWindow):
             self._show_warning(t("link.not_torrent"))
             return None
         if error is not None or result is None:
-            self._show_warning(t("link.failed", error=error.reason if error else "?"))
+            self._show_warning(self._fetch_error_text(error) if error
+                               else t("link.failed", error="?"))
             return None
         if result.magnet is not None:
             return self._add(AddRequest("magnet", result.magnet))
