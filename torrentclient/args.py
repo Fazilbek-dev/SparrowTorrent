@@ -7,7 +7,7 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class AddRequest:
-    kind: Literal["file", "magnet"]
+    kind: Literal["file", "magnet", "link"]  # "link" — http(s), только изнутри программы
     value: str
 
 

@@ -176,13 +176,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "Добавить торрент…",
-    "main.add_magnet": "Добавить magnet-ссылку…",
+    "main.add_magnet": "Добавить по ссылке…",
     "main.settings": "Настройки…",
     "main.check_updates": "Проверить обновления…",
     "main.about": "О программе",
     "main.exit": "Выход",
     "main.add_button": "Добавить торрент",
-    "main.magnet_button": "Magnet-ссылка",
+    "main.magnet_button": "По ссылке",
     "main.remove_button": "Удалить",
     "main.search": "Поиск по названию",
     "main.menu": "Настройки и меню",
@@ -192,8 +192,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "Этот торрент уже есть в списке",
     "main.file_filter": "Торрент-файлы (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "Добавить magnet-ссылку",
-    "magnet.label": "Magnet-ссылка:",
+    "magnet.title": "Добавить по ссылке",
+    "magnet.label": "Magnet-ссылка или адрес .torrent:",
+    "link.not_link": "Это не ссылка. Вставьте magnet-ссылку или адрес .torrent, начинающийся с http:// или https://",
+    "link.fetching": "Скачиваем торрент…",
+    "link.not_torrent": "По ссылке не торрент. Если сайт требует входа, скачайте файл в браузере и откройте его в Sparrow Torrent.",
+    "link.failed": "Не удалось скачать торрент: {error}",
+    "link.vpn_missing": "VPN не подключён — Sparrow Torrent не скачивает по ссылке без него.",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "Сначала новые",

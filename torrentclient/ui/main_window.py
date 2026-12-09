@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+import uuid
 from collections import deque
 from collections.abc import Callable
 from datetime import datetime
@@ -39,6 +40,7 @@ from torrentclient import (
     __version__,
     categories,
     i18n,
+    link_fetch,
     netif,
     power,
     proxy_check,
@@ -59,6 +61,7 @@ from torrentclient.engine import (
     read_torrent,
 )
 from torrentclient.i18n import t
+from torrentclient.link_fetch import FetchCancelled, NotTorrent, VpnMissing
 from torrentclient.netif import Adapter
 from torrentclient.proxy_check import ProxyCheck
 from torrentclient.settings import Settings
@@ -66,6 +69,7 @@ from torrentclient.storage import Storage
 from torrentclient.ui import icons, window_geometry
 from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
+from torrentclient.ui.link_fetch_dialog import LinkFetchDialog
 from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.remove_flow import RemoveFlow
 from torrentclient.ui.background import run_in_background
@@ -115,6 +119,17 @@ def _dropped_torrents(mime) -> list[str]:
     return [p for p in paths if p.lower().endswith(".torrent") and os.path.isfile(p)]
 
 
+def _dropped_links(mime) -> list[str]:
+    """Ссылки http(s), перетащенные из браузера (0.6.2)."""
+    if mime.hasUrls():
+        links = [u.toString() for u in mime.urls() if not u.isLocalFile()]
+    elif mime.hasText():
+        links = [mime.text().strip()]
+    else:
+        links = []
+    return [link for link in links if link_fetch.is_link(link)]
+
+
 @dataclass
 class _Handled:
     """Чем закончилась обработка запроса: когда и с каким торрентом (None — отмена или ошибка)."""
@@ -138,8 +153,9 @@ class SearchEdit(QLineEdit):
             self.updateGeometry()
 
 
-def magnet_dialog(parent: QWidget, text: str) -> QInputDialog:
-    """Окно «Добавить magnet-ссылку»: кнопки по-русски, а не стандартные «OK» / «Cancel»."""
+def link_dialog(parent: QWidget, text: str) -> QInputDialog:
+    """Окно «Добавить по ссылке» (magnet или адрес .torrent): кнопки по-русски, а не
+    стандартные «OK» / «Cancel»."""
     dlg = QInputDialog(parent)
     dlg.setWindowTitle(t("magnet.title"))
     dlg.setLabelText(t("magnet.label"))
@@ -1170,6 +1186,8 @@ class MainWindow(QMainWindow):
     def _add(self, req: AddRequest) -> str | None:
         """Диалог добавления и добавление в движок. Возвращает tid добавленного (или уже
         бывшего в списке) торрента, None — если отменено или не удалось."""
+        if req.kind == "link":
+            return self._add_link(req.value)
         meta = None
         if req.kind == "file":
             try:
@@ -1237,13 +1255,69 @@ class MainWindow(QMainWindow):
         return QGuiApplication.clipboard().text()
 
     def _add_magnet(self) -> None:
+        """«Добавить по ссылке»: magnet-ссылка или адрес .torrent (0.6.2)."""
         clip = self._clipboard_text().strip()
-        dlg = magnet_dialog(self, clip if clip.lower().startswith("magnet:?") else "")
+        offer = clip if clip.lower().startswith("magnet:?") or link_fetch.is_link(clip) else ""
+        dlg = link_dialog(self, offer)
         ok = dlg.exec() == QDialog.DialogCode.Accepted
         text = dlg.textValue().strip()
         dlg.deleteLater()
-        if ok and text:
+        if not ok or not text:
+            return
+        if text.lower().startswith("magnet:?"):
             self.handle_requests([AddRequest("magnet", text)])
+        elif link_fetch.is_link(text):
+            self.handle_requests([AddRequest("link", text)])
+        else:
+            self._show_warning(t("link.not_link"))
+
+    def _add_link(self, url: str) -> str | None:
+        """Скачивает .torrent по ссылке тем же путём, что и торренты, и открывает обычное окно
+        добавления. Временный файл — в папке данных, удаляется сразу после."""
+        s = self._settings
+        password = ""
+        if s.hide_mode == "proxy" and s.proxy_password:
+            password = secret.unprotect(s.proxy_password) or ""
+        try:
+            route = link_fetch.route_for(s, password, self._engine.vpn_addresses())
+        except VpnMissing:
+            self._show_warning(t("link.vpn_missing"))
+            return None
+        dlg = LinkFetchDialog(url, route, self)
+        try:
+            dlg.exec()
+            result, error = dlg.result, dlg.error
+        finally:
+            dlg.deleteLater()
+        if isinstance(error, FetchCancelled):
+            return None
+        if isinstance(error, NotTorrent):
+            self._show_warning(t("link.not_torrent"))
+            return None
+        if error is not None or result is None:
+            self._show_warning(t("link.failed", error=error.reason if error else "?"))
+            return None
+        if result.magnet is not None:
+            return self._add(AddRequest("magnet", result.magnet))
+        folder = self._storage.root / "incoming"
+        path = folder / f"{uuid.uuid4().hex}.torrent"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(result.torrent)
+            try:
+                read_torrent(str(path))
+            except RuntimeError:
+                self._show_warning(t("link.not_torrent"))
+                return None
+            return self._add(AddRequest("file", str(path)))
+        except OSError as e:
+            self._show_warning(t("main.open_failed", error=e))
+            return None
+        finally:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                log.warning("Не удалось удалить временный файл %s", path)
 
     def _open_folder(self) -> None:
         row = self._details_row()
@@ -1259,7 +1333,7 @@ class MainWindow(QMainWindow):
     # --- перетаскивание ---
 
     def dragEnterEvent(self, event) -> None:
-        if _dropped_torrents(event.mimeData()):
+        if _dropped_torrents(event.mimeData()) or _dropped_links(event.mimeData()):
             event.acceptProposedAction()
         else:
             event.ignore()
@@ -1269,10 +1343,11 @@ class MainWindow(QMainWindow):
 
     def dropEvent(self, event) -> None:
         paths = _dropped_torrents(event.mimeData())
-        if not paths:
+        links = [] if paths else _dropped_links(event.mimeData())
+        if not paths and not links:
             event.ignore()
             return
         event.acceptProposedAction()
-        reqs = [AddRequest("file", p) for p in paths]
+        reqs = [AddRequest("file", p) for p in paths] + [AddRequest("link", u) for u in links]
         # После возврата из dropEvent: модальный диалог внутри него держал бы Проводник.
         QTimer.singleShot(0, self, lambda: self.handle_requests(reqs))

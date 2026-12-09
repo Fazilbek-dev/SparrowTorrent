@@ -310,7 +310,7 @@ def test_toolbar_buttons_icon_text_gap(window):
     assert window.add_button.property("primary") is True
     assert [b.text() for b in (window.add_button, window.magnet_button, window.resume_button,
                                window.pause_button, window.remove_button)] == [
-        "Добавить торрент", "Magnet-ссылка", "Продолжить", "Пауза", "Удалить"]
+        "Добавить торрент", "По ссылке", "Продолжить", "Пауза", "Удалить"]
     assert window.search_edit.placeholderText() == "Поиск по названию"
 
 
@@ -675,10 +675,10 @@ def test_add_magnet_action_prefills_magnet_from_clipboard(window, monkeypatch):
     assert prompts[-1] == ""
 
 
-def test_magnet_dialog_buttons_are_russian(qtbot, window):
-    dlg = main_window.magnet_dialog(window, "magnet:?xt=urn:btih:" + "12" * 20)
+def test_link_dialog_buttons_are_russian(qtbot, window):
+    dlg = main_window.link_dialog(window, "magnet:?xt=urn:btih:" + "12" * 20)
     qtbot.addWidget(dlg)
-    assert dlg.windowTitle() == "Добавить magnet-ссылку"
+    assert dlg.windowTitle() == "Добавить по ссылке"
     assert (dlg.okButtonText(), dlg.cancelButtonText()) == ("Добавить", "Отмена")
     assert dlg.textValue().startswith("magnet:?")
 
@@ -1902,3 +1902,167 @@ def test_move_failure_is_reported(qtbot, window, monkeypatch):
     monkeypatch.setattr(window, "_show_warning", warnings.append)
     window._on_events([StorageMoveFailed("t1", "файл уже есть")])
     assert warnings and "файл уже есть" in warnings[0]
+
+
+# --- «Добавить по ссылке» (0.6.2) ---
+
+LINK = "https://example.com/files/a.torrent"
+
+
+class FakeFetchDialog:
+    """Вместо LinkFetchDialog: сразу «скачано» (`result`) или ошибка (`error`)."""
+    made: list = []
+    result = None
+    error = None
+
+    def __init__(self, url, route, parent):
+        FakeFetchDialog.made.append((url, route))
+
+    def exec(self):
+        return QDialog.DialogCode.Accepted if self.error is None else QDialog.DialogCode.Rejected
+
+    def deleteLater(self):
+        pass
+
+
+@pytest.fixture
+def fetched(monkeypatch):
+    from torrentclient.link_fetch import Fetched
+    FakeFetchDialog.made = []
+    FakeFetchDialog.error = None
+    FakeFetchDialog.result = Fetched()
+    monkeypatch.setattr(main_window, "LinkFetchDialog", FakeFetchDialog)
+    return FakeFetchDialog
+
+
+def _incoming(window):
+    folder = window._storage.root / "incoming"
+    return list(folder.iterdir()) if folder.exists() else []
+
+
+def test_link_dialog_takes_links_from_clipboard(window, monkeypatch, messages):
+    monkeypatch.setattr(window, "_clipboard_text", lambda: " " + LINK + "\n")
+    prompts = []
+
+    def fake_exec(dlg):
+        prompts.append((dlg.windowTitle(), dlg.textValue()))
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(main_window.QInputDialog, "exec", fake_exec)
+    handled = Recorder()
+    monkeypatch.setattr(window, "handle_requests", handled)
+    window.magnet_button.click()
+    assert prompts == [("Добавить по ссылке", LINK)]
+    assert handled.calls == [([AddRequest("link", LINK)],)]
+
+
+def test_link_dialog_refuses_other_text(window, monkeypatch, messages):
+    monkeypatch.setattr(window, "_clipboard_text", lambda: "")
+    monkeypatch.setattr(main_window.QInputDialog, "exec", lambda dlg: QDialog.DialogCode.Accepted)
+    monkeypatch.setattr(main_window.QInputDialog, "textValue", lambda dlg: "example.com/a.torrent")
+    handled = Recorder()
+    monkeypatch.setattr(window, "handle_requests", handled)
+    window.act_add_magnet.trigger()
+    assert handled.calls == []
+    [(text,)] = messages[1].calls
+    assert text.startswith("Это не ссылка")
+
+
+def test_link_opens_add_dialog_and_removes_temp_file(window, engine, payload, dialogs, fetched):
+    from torrentclient.link_fetch import Fetched, Route
+    fetched.result = Fetched(torrent=open(payload.torrent, "rb").read())
+    window.handle_requests([AddRequest("link", LINK)])
+    assert fetched.made == [(LINK, Route("direct"))]
+    [dlg] = dialogs
+    assert isinstance(dlg, AddTorrentDialog)
+    assert len(engine.torrents()) == 1
+    assert _incoming(window) == []
+
+
+def test_link_temp_file_removed_when_add_is_cancelled(window, engine, payload, dialogs, fetched):
+    from torrentclient.link_fetch import Fetched
+    fetched.result = Fetched(torrent=open(payload.torrent, "rb").read())
+    dialogs.answer = staticmethod(lambda dlg: QDialog.DialogCode.Rejected)
+    window.handle_requests([AddRequest("link", LINK)])
+    assert engine.torrents() == []
+    assert _incoming(window) == []
+
+
+def test_link_redirected_to_magnet(window, engine, dialogs, fetched):
+    from torrentclient.link_fetch import Fetched
+    magnet = "magnet:?xt=urn:btih:" + "12" * 20
+    fetched.result = Fetched(magnet=magnet)
+    window.handle_requests([AddRequest("link", LINK)])
+    assert len(dialogs) == 1
+    assert [v.tid for v in engine.torrents()] == ["12" * 20]
+
+
+def test_link_not_a_torrent(window, engine, dialogs, fetched, messages):
+    from torrentclient.link_fetch import NotTorrent
+    fetched.error = NotTorrent("not a torrent")
+    window.handle_requests([AddRequest("link", LINK)])
+    [(text,)] = messages[1].calls
+    assert text.startswith("По ссылке не торрент")
+    assert dialogs == []
+
+
+def test_link_bytes_engine_cannot_read(window, engine, dialogs, fetched, messages):
+    from torrentclient.link_fetch import Fetched
+    fetched.result = Fetched(torrent=b"d4:infod3:bad")
+    window.handle_requests([AddRequest("link", LINK)])
+    [(text,)] = messages[1].calls
+    assert text.startswith("По ссылке не торрент")
+    assert _incoming(window) == []
+
+
+def test_link_download_failed(window, engine, dialogs, fetched, messages):
+    from torrentclient.link_fetch import FetchError
+    fetched.error = FetchError("HTTP 404")
+    window.handle_requests([AddRequest("link", LINK)])
+    [(text,)] = messages[1].calls
+    assert text == "Не удалось скачать торрент: HTTP 404"
+
+
+def test_link_download_cancelled_is_silent(window, engine, dialogs, fetched, messages):
+    from torrentclient.link_fetch import FetchCancelled
+    fetched.error = FetchCancelled("cancelled")
+    window.handle_requests([AddRequest("link", LINK)])
+    assert messages[0].calls == [] and messages[1].calls == []
+    assert dialogs == []
+
+
+def test_link_without_vpn_is_not_downloaded(window, engine, dialogs, fetched, messages):
+    window._settings.hide_mode = "vpn"
+    window.handle_requests([AddRequest("link", LINK)])
+    assert fetched.made == []
+    [(text,)] = messages[1].calls
+    assert "VPN" in text
+
+
+def test_link_goes_through_proxy_settings(window, engine, dialogs, fetched, monkeypatch):
+    from torrentclient.link_fetch import NotTorrent, Route
+    s = window._settings
+    s.hide_mode, s.proxy_host, s.proxy_port, s.proxy_user = "proxy", "127.0.0.1", 1080, "u"
+    s.proxy_password = "blob"
+    monkeypatch.setattr(main_window.secret, "unprotect", lambda blob: "pw" if blob == "blob" else None)
+    fetched.error = NotTorrent("x")
+    monkeypatch.setattr(window, "_show_warning", lambda text: None)
+    window.handle_requests([AddRequest("link", LINK)])
+    assert fetched.made == [(LINK, Route("proxy", "127.0.0.1", 1080, "u", "pw"))]
+
+
+def test_drop_link_into_window(qtbot, window, monkeypatch):
+    handled = Recorder()
+    monkeypatch.setattr(window, "handle_requests", handled)
+    mime = QMimeData()
+    mime.setUrls([QUrl(LINK)])
+    pos, actions = QPointF(window.rect().center()), Qt.DropAction.CopyAction
+    enter = QDragEnterEvent(pos, actions, mime, Qt.MouseButton.LeftButton,
+                            Qt.KeyboardModifier.NoModifier)
+    window.dragEnterEvent(enter)
+    assert enter.isAccepted()
+    drop = QDropEvent(pos, actions, mime, Qt.MouseButton.LeftButton,
+                      Qt.KeyboardModifier.NoModifier)
+    window.dropEvent(drop)
+    qtbot.waitUntil(lambda: len(handled.calls) == 1, timeout=2000)
+    assert handled.calls == [([AddRequest("link", LINK)],)]

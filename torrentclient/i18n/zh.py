@@ -175,13 +175,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "添加种子…",
-    "main.add_magnet": "添加磁力链接…",
+    "main.add_magnet": "通过链接添加…",
     "main.settings": "设置…",
     "main.check_updates": "检查更新…",
     "main.about": "关于",
     "main.exit": "退出",
     "main.add_button": "添加种子",
-    "main.magnet_button": "磁力链接",
+    "main.magnet_button": "链接",
     "main.remove_button": "移除",
     "main.search": "按名称搜索",
     "main.menu": "设置和菜单",
@@ -191,8 +191,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "此种子已在列表中",
     "main.file_filter": "种子文件 (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "添加磁力链接",
-    "magnet.label": "磁力链接：",
+    "magnet.title": "通过链接添加",
+    "magnet.label": "磁力链接或 .torrent 地址：",
+    "link.not_link": "这不是链接。请粘贴磁力链接，或以 http:// 或 https:// 开头的 .torrent 地址。",
+    "link.fetching": "正在下载种子…",
+    "link.not_torrent": "该链接指向的不是种子。如果网站需要登录，请在浏览器中下载文件，再用 Sparrow Torrent 打开。",
+    "link.failed": "无法下载种子：{error}",
+    "link.vpn_missing": "VPN 未连接——没有 VPN 时，Sparrow Torrent 不会通过链接下载。",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "最新的在前",

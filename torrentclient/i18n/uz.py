@@ -181,13 +181,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "Torrent qo‘shish…",
-    "main.add_magnet": "Magnet havola qo‘shish…",
+    "main.add_magnet": "Havola orqali qo‘shish…",
     "main.settings": "Sozlamalar…",
     "main.check_updates": "Yangilanishlarni tekshirish…",
     "main.about": "Dastur haqida",
     "main.exit": "Chiqish",
     "main.add_button": "Torrent qo‘shish",
-    "main.magnet_button": "Magnet havola",
+    "main.magnet_button": "Havola orqali",
     "main.remove_button": "Olib tashlash",
     "main.search": "Nomi bo‘yicha qidirish",
     "main.menu": "Sozlamalar va menyu",
@@ -197,8 +197,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "Bu torrent allaqachon ro‘yxatda bor",
     "main.file_filter": "Torrent fayllar (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "Magnet havola qo‘shish",
-    "magnet.label": "Magnet havola:",
+    "magnet.title": "Havola orqali qo‘shish",
+    "magnet.label": "Magnet havola yoki .torrent manzili:",
+    "link.not_link": "Bu havola emas. Magnet havolani yoki http:// yoki https:// bilan boshlanadigan .torrent manzilini qo‘ying.",
+    "link.fetching": "Torrent yuklab olinmoqda…",
+    "link.not_torrent": "Havola torrentga olib bormaydi. Sayt kirishni talab qilsa, faylni brauzerda yuklab oling va Sparrow Torrent’da oching.",
+    "link.failed": "Torrentni yuklab olib bo‘lmadi: {error}",
+    "link.vpn_missing": "VPN ulanmagan — Sparrow Torrent VPN’siz havola orqali yuklab olmaydi.",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "Avval yangilari",

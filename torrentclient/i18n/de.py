@@ -177,13 +177,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "Torrent hinzufügen…",
-    "main.add_magnet": "Magnet-Link hinzufügen…",
+    "main.add_magnet": "Per Link hinzufügen…",
     "main.settings": "Einstellungen…",
     "main.check_updates": "Nach Updates suchen…",
     "main.about": "Info",
     "main.exit": "Beenden",
     "main.add_button": "Torrent hinzufügen",
-    "main.magnet_button": "Magnet-Link",
+    "main.magnet_button": "Per Link",
     "main.remove_button": "Entfernen",
     "main.search": "Nach Namen suchen",
     "main.menu": "Einstellungen und Menü",
@@ -193,8 +193,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "Dieser Torrent ist schon in der Liste",
     "main.file_filter": "Torrent-Dateien (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "Magnet-Link hinzufügen",
-    "magnet.label": "Magnet-Link:",
+    "magnet.title": "Per Link hinzufügen",
+    "magnet.label": "Magnet-Link oder .torrent-Adresse:",
+    "link.not_link": "Das ist kein Link. Fügen Sie einen Magnet-Link oder eine .torrent-Adresse ein, die mit http:// oder https:// beginnt.",
+    "link.fetching": "Torrent wird heruntergeladen…",
+    "link.not_torrent": "Der Link führt nicht zu einem Torrent. Wenn die Seite eine Anmeldung verlangt, laden Sie die Datei im Browser herunter und öffnen Sie sie in Sparrow Torrent.",
+    "link.failed": "Der Torrent konnte nicht heruntergeladen werden: {error}",
+    "link.vpn_missing": "VPN ist nicht verbunden – Sparrow Torrent lädt ohne VPN nicht per Link herunter.",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "Neueste zuerst",

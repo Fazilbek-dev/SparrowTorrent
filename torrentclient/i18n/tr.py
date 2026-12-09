@@ -177,13 +177,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "Torrent ekle…",
-    "main.add_magnet": "Magnet bağlantısı ekle…",
+    "main.add_magnet": "Bağlantıyla ekle…",
     "main.settings": "Ayarlar…",
     "main.check_updates": "Güncellemeleri denetle…",
     "main.about": "Hakkında",
     "main.exit": "Çıkış",
     "main.add_button": "Torrent ekle",
-    "main.magnet_button": "Magnet bağlantısı",
+    "main.magnet_button": "Bağlantıyla",
     "main.remove_button": "Kaldır",
     "main.search": "Ada göre ara",
     "main.menu": "Ayarlar ve menü",
@@ -193,8 +193,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "Bu torrent zaten listede",
     "main.file_filter": "Torrent dosyaları (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "Magnet bağlantısı ekle",
-    "magnet.label": "Magnet bağlantısı:",
+    "magnet.title": "Bağlantıyla ekle",
+    "magnet.label": "Magnet bağlantısı veya .torrent adresi:",
+    "link.not_link": "Bu bir bağlantı değil. Bir magnet bağlantısı ya da http:// veya https:// ile başlayan bir .torrent adresi yapıştırın.",
+    "link.fetching": "Torrent indiriliyor…",
+    "link.not_torrent": "Bağlantı bir torrente çıkmıyor. Site oturum açmanızı istiyorsa dosyayı tarayıcınızda indirin ve Sparrow Torrent ile açın.",
+    "link.failed": "Torrent indirilemedi: {error}",
+    "link.vpn_missing": "VPN bağlı değil — Sparrow Torrent, VPN olmadan bağlantıyla indirme yapmaz.",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "Önce en yeni",

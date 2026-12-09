@@ -179,13 +179,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "Ajouter un torrent…",
-    "main.add_magnet": "Ajouter un lien magnet…",
+    "main.add_magnet": "Ajouter par lien…",
     "main.settings": "Paramètres…",
     "main.check_updates": "Rechercher des mises à jour…",
     "main.about": "À propos",
     "main.exit": "Quitter",
     "main.add_button": "Ajouter un torrent",
-    "main.magnet_button": "Lien magnet",
+    "main.magnet_button": "Par lien",
     "main.remove_button": "Retirer",
     "main.search": "Rechercher par nom",
     "main.menu": "Paramètres et menu",
@@ -195,8 +195,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "Ce torrent est déjà dans la liste",
     "main.file_filter": "Fichiers torrent (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "Ajouter un lien magnet",
-    "magnet.label": "Lien magnet :",
+    "magnet.title": "Ajouter par lien",
+    "magnet.label": "Lien magnet ou adresse .torrent :",
+    "link.not_link": "Ce n’est pas un lien. Collez un lien magnet ou une adresse .torrent commençant par http:// ou https://",
+    "link.fetching": "Téléchargement du torrent…",
+    "link.not_torrent": "Le lien ne mène pas à un torrent. Si le site demande une connexion, téléchargez le fichier dans votre navigateur et ouvrez-le dans Sparrow Torrent.",
+    "link.failed": "Impossible de télécharger le torrent : {error}",
+    "link.vpn_missing": "Le VPN n’est pas connecté — Sparrow Torrent ne télécharge pas par lien sans lui.",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "Plus récents d’abord",

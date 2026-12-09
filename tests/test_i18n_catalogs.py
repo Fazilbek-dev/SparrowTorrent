@@ -31,7 +31,8 @@ CYRILLIC = re.compile(r"[\u0400-\u04FF]")
 LATIN = re.compile(r"[A-Za-z\u00C0-\u024F]")
 # Латиница, разрешённая в русском и украинском (длинные — раньше: «NAT-PMP» до «UPnP»).
 LATIN_ALLOWED = ("Sparrow Torrent", "NAT-PMP", "GitHub", "Windows", ".torrent", "magnet",
-                 "UPnP", "DHT", "LSD", "VPN", "SOCKS5", "UDP", "DNS", "SmartScreen")
+                 "UPnP", "DHT", "LSD", "VPN", "SOCKS5", "UDP", "DNS", "SmartScreen", "https://",
+                 "http://")
 
 # «Для опытных» (вкладка «Подробнее», раздел настроек, таблица трекеров) может называть
 # трекеры, хеш и DHT своими именами (`wording.expert_texts`). Все остальные тексты — без
@@ -184,7 +185,8 @@ def test_no_latin_except_allowed(code):
 
 # Французская типографика: перед « : ; ? ! » и после « — неразрывный пробел (не обычный и не
 # пропущенный), перед » — тоже.
-FRENCH_NBSP_BEFORE = re.compile(r"(?<! )[:;?!»]")
+# Двоеточие схемы адреса («http://») — часть адреса, а не знак препинания.
+FRENCH_NBSP_BEFORE = re.compile(r"(?<! )(?!://)[:;?!»]")
 FRENCH_NBSP_AFTER = re.compile(r"«(?! )")
 
 
@@ -199,6 +201,7 @@ def test_french_typography():
     # Проверка видит нарушение: обычный пробел и пропущенный пробел.
     assert FRENCH_NBSP_BEFORE.search("Erreur : x") and FRENCH_NBSP_BEFORE.search("Erreur: x")
     assert FRENCH_NBSP_AFTER.search("« x »") and FRENCH_NBSP_BEFORE.search("« x »")
+    assert not FRENCH_NBSP_BEFORE.search("par http:// ou https://")
     good = "Erreur : « x » ?"
     assert not FRENCH_NBSP_BEFORE.search(good) and not FRENCH_NBSP_AFTER.search(good)
 

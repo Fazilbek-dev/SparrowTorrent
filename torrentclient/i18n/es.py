@@ -173,13 +173,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "Añadir torrent…",
-    "main.add_magnet": "Añadir enlace magnet…",
+    "main.add_magnet": "Añadir por enlace…",
     "main.settings": "Configuración…",
     "main.check_updates": "Buscar actualizaciones…",
     "main.about": "Acerca de",
     "main.exit": "Salir",
     "main.add_button": "Añadir torrent",
-    "main.magnet_button": "Enlace magnet",
+    "main.magnet_button": "Por enlace",
     "main.remove_button": "Quitar",
     "main.search": "Buscar por nombre",
     "main.menu": "Configuración y menú",
@@ -189,8 +189,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "Este torrent ya está en la lista",
     "main.file_filter": "Archivos torrent (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "Añadir enlace magnet",
-    "magnet.label": "Enlace magnet:",
+    "magnet.title": "Añadir por enlace",
+    "magnet.label": "Enlace magnet o dirección .torrent:",
+    "link.not_link": "Esto no es un enlace. Pega un enlace magnet o una dirección .torrent que empiece por http:// o https://",
+    "link.fetching": "Descargando el torrent…",
+    "link.not_torrent": "El enlace no lleva a un torrent. Si el sitio pide iniciar sesión, descarga el archivo en el navegador y ábrelo en Sparrow Torrent.",
+    "link.failed": "No se pudo descargar el torrent: {error}",
+    "link.vpn_missing": "La VPN no está conectada: Sparrow Torrent no descarga por enlace sin ella.",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "Más recientes primero",

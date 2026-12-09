@@ -179,13 +179,13 @@ TEXTS: dict[str, str] = {
 
     # Главное окно: меню, панель действий, поиск, порядок карточек.
     "main.add_file": "トレントを追加…",
-    "main.add_magnet": "マグネットリンクを追加…",
+    "main.add_magnet": "リンクから追加…",
     "main.settings": "設定…",
     "main.check_updates": "更新を確認…",
     "main.about": "バージョン情報",
     "main.exit": "終了",
     "main.add_button": "トレントを追加",
-    "main.magnet_button": "マグネットリンク",
+    "main.magnet_button": "リンク",
     "main.remove_button": "削除",
     "main.search": "名前で検索",
     "main.menu": "設定とメニュー",
@@ -195,8 +195,13 @@ TEXTS: dict[str, str] = {
     "main.already_added": "このトレントはすでに一覧にあります",
     "main.file_filter": "トレント ファイル (*.torrent)",
     # Окно «Добавить magnet-ссылку».
-    "magnet.title": "マグネットリンクを追加",
-    "magnet.label": "マグネットリンク：",
+    "magnet.title": "リンクから追加",
+    "magnet.label": "マグネットリンクまたは .torrent のアドレス：",
+    "link.not_link": "リンクではありません。マグネットリンク、または http:// か https:// で始まる .torrent のアドレスを貼り付けてください。",
+    "link.fetching": "トレントをダウンロードしています…",
+    "link.not_torrent": "このリンクの先はトレントではありません。サイトでログインが必要な場合は、ブラウザーでファイルをダウンロードして Sparrow Torrent で開いてください。",
+    "link.failed": "トレントをダウンロードできませんでした：{error}",
+    "link.vpn_missing": "VPN に接続されていません。VPN なしでは、Sparrow Torrent はリンクからダウンロードしません。",
 
     # Порядок карточек (ключи — как в `Settings.sort_mode`).
     "sort.newest": "新しい順",
