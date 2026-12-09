@@ -195,6 +195,42 @@ def _qbt_sqlite(config: str) -> bool:
     return False
 
 
+def _ini_path(value: str) -> str:
+    """Путь из qBittorrent.ini: `C:/…` или `C:\\…` (Qt удваивает обратную черту)."""
+    value = value.strip().strip('"').replace("\\\\", "\\")
+    return os.path.normpath(value) if value else ""
+
+
+def _qbt_paths(config: str) -> tuple[str, str, bool]:
+    """Папка по умолчанию, временная папка и включена ли она — из qBittorrent.ini (новые ключи
+    `[BitTorrent] Session\\…`, старые `[Preferences] Downloads\\…`)."""
+    try:
+        text = Path(config, "qBittorrent.ini").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "", "", False
+    values: dict[str, str] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            values[key.strip().replace("/", "\\").lower()] = value
+
+    def pick(*keys: str) -> str:
+        for k in keys:
+            if k in values:
+                return values[k]
+        return ""
+    default = _ini_path(pick(r"session\defaultsavepath", r"downloads\savepath"))
+    temp = _ini_path(pick(r"session\temppath", r"downloads\temppath"))
+    enabled = pick(r"session\temppathenabled", r"downloads\temppathenabled")
+    return default, temp, enabled.strip().lower() == "true"
+
+
+def _inside(path: str, folder: str) -> bool:
+    a = os.path.normcase(os.path.normpath(path))
+    b = os.path.normcase(os.path.normpath(folder))
+    return a == b or a.startswith(b.rstrip("\\/") + os.sep)
+
+
 def _qbt_categories(config: str) -> dict[str, str]:
     try:
         raw = json.loads(Path(config, "categories.json").read_text(encoding="utf-8"))
@@ -245,7 +281,8 @@ def _hex_hash(r: dict) -> str | None:
     return None
 
 
-def _qbt_entry(fast: Path, describe: Describe, categories: dict[str, str]) -> ImportEntry:
+def _qbt_entry(fast: Path, describe: Describe, categories: dict[str, str],
+               folders: tuple[str, str, bool] = ("", "", False)) -> ImportEntry:
     r = _bdecode(fast.read_bytes())
     if not isinstance(r, dict) or not isinstance(r.get(b"save_path"), bytes):
         raise ValueError("not a resume file")
@@ -273,6 +310,16 @@ def _qbt_entry(fast: Path, describe: Describe, categories: dict[str, str]) -> Im
     if not finished and final and os.path.normcase(os.path.normpath(final)) \
             != os.path.normcase(save_path):
         target = os.path.normpath(final)
+    default, temp, temp_on = folders
+    if (target is None and not finished and not final and temp_on and temp
+            and _inside(save_path, temp)):
+        # Автоуправление qBittorrent (0.6.4): папки назначения в данных нет — она из категории
+        # (относительная — от папки по умолчанию), иначе папка по умолчанию.
+        cat_path = categories.get(category, "") if category else ""
+        if cat_path and os.path.isabs(cat_path):
+            target = cat_path
+        elif default:
+            target = os.path.normpath(os.path.join(default, cat_path or (category or "")))
     pieces = r.get(b"pieces")
     downloaded = (_int(r, b"total_downloaded") > 0 or finished
                   or (isinstance(pieces, bytes) and any(pieces)))
@@ -300,10 +347,11 @@ def _qbittorrent(places: Places, describe: Describe) -> Found | None:
     if _qbt_sqlite(places.qbt_config):
         return Found("qbittorrent", [], "sqlite")
     categories = _qbt_categories(places.qbt_config)
+    folders = _qbt_paths(places.qbt_config)
     entries = []
     for fast in sorted(backup.glob("*.fastresume")) if backup.is_dir() else []:
         try:
-            entries.append(_qbt_entry(fast, describe, categories))
+            entries.append(_qbt_entry(fast, describe, categories, folders))
         except (OSError, ValueError, RuntimeError, IndexError, KeyError):
             entries.append(_broken("qbittorrent", fast.name))
     return Found("qbittorrent", entries)
@@ -328,7 +376,9 @@ def _ut_entry(program: str, folder: Path, key: bytes, r: dict,
     root_name = last if last != meta.name else None
     completed = _int(r, b"completed_on") > 0
     started = _int(r, b"started")
-    state: State = "paused" if started != 1 else ("seeding" if completed else "downloading")
+    # Остановлен только при 0; остальное (в том числе принудительный запуск) — запущен, как
+    # считает и bt2qbt (0.6.4).
+    state: State = "paused" if started == 0 else ("seeding" if completed else "downloading")
     prio = r.get(b"prio")
     priorities = None
     if isinstance(prio, bytes) and len(prio) == len(meta.files):

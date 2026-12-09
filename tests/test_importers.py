@@ -329,3 +329,68 @@ def test_qbt_libtorrent_12_format(pl, payload):
     r[b"pieces"] = b"\x01" * (n - 1) + b"\x00"
     write_qbt(pl, payload, r)
     assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].state == "downloading"
+
+
+# --- 0.6.4 ---
+
+def test_ut_only_zero_means_stopped(pl, payload):
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut_values(payload.parent / NAME, started=2)},
+             {f"{NAME}.torrent": payload.torrent})
+    assert _one(find(pl, describe_torrent), "utorrent").entries[0].state == "seeding"
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut_values(payload.parent / NAME, started=0)},
+             {f"{NAME}.torrent": payload.torrent})
+    assert _one(find(pl, describe_torrent), "utorrent").entries[0].state == "paused"
+
+
+def _ini(pl, text):
+    Path(pl.qbt_config).mkdir(parents=True, exist_ok=True)
+    Path(pl.qbt_config, "qBittorrent.ini").write_text(text, encoding="utf-8")
+
+
+def _atm(pl, payload, tmp_path, category=None, cats=None):
+    """Недокачанный торрент qBittorrent с автоуправлением во временной папке (без qBt-savePath)."""
+    temp = tmp_path / "qtemp"
+    temp.mkdir(exist_ok=True)
+    r = resume_of(payload, str(temp))
+    write_qbt(pl, payload, r, **({"category": category} if category else {}))
+    _ini(pl, "[BitTorrent]\nSession\\DefaultSavePath=" + str(tmp_path / "qdl").replace("\\", "/")
+         + "\nSession\\TempPath=" + str(temp).replace("\\", "/")
+         + "\nSession\\TempPathEnabled=true\n")
+    if cats is not None:
+        Path(pl.qbt_config, "categories.json").write_text(json.dumps(cats), encoding="utf-8")
+    [e] = _one(find(pl, describe_torrent), "qbittorrent").entries
+    return e
+
+
+def test_qbt_atm_without_category_goes_to_default_folder(pl, payload, tmp_path):
+    assert Path(_atm(pl, payload, tmp_path).target_dir) == tmp_path / "qdl"
+
+
+def test_qbt_atm_category_full_path(pl, payload, tmp_path):
+    e = _atm(pl, payload, tmp_path, "Сериалы", {"Сериалы": {"save_path": "E:/Сериалы"}})
+    assert Path(e.target_dir) == Path("E:/Сериалы")
+
+
+def test_qbt_atm_category_relative_and_empty(pl, payload, tmp_path):
+    e = _atm(pl, payload, tmp_path, "Сериалы", {"Сериалы": {"save_path": "tv"}})
+    assert Path(e.target_dir) == tmp_path / "qdl" / "tv"
+    e = _atm(pl, payload, tmp_path, "Сериалы", {"Сериалы": {"save_path": ""}})
+    assert Path(e.target_dir) == tmp_path / "qdl" / "Сериалы"
+
+
+def test_qbt_atm_old_ini_keys(pl, payload, tmp_path):
+    temp = tmp_path / "qtemp"
+    temp.mkdir()
+    write_qbt(pl, payload, resume_of(payload, str(temp)))
+    _ini(pl, "[Preferences]\nDownloads\\SavePath=" + str(tmp_path / "old").replace("\\", "/")
+         + "\nDownloads\\TempPath=" + str(temp).replace("\\", "/")
+         + "\nDownloads\\TempPathEnabled=true\n")
+    [e] = _one(find(pl, describe_torrent), "qbittorrent").entries
+    assert Path(e.target_dir) == tmp_path / "old"
+
+
+def test_qbt_atm_finished_or_outside_temp_has_no_target(pl, payload, tmp_path):
+    write_qbt(pl, payload, resume_of(payload, str(payload.parent)))
+    _ini(pl, "[BitTorrent]\nSession\\DefaultSavePath=D:/qdl\nSession\\TempPath="
+         + str(payload.parent).replace("\\", "/") + "\nSession\\TempPathEnabled=true\n")
+    assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].target_dir is None
