@@ -710,7 +710,7 @@ def test_categories_section(qtbot):
     d.category_rows[-1].path_edit.setText("D:\Игры")
     d.category_rows[1].remove_button.click()
     cats = d.value().categories
-    assert [c["name"] for c in cats] == ["Кино", "Программы", "Книги", "Разное", "Игры"]
+    assert [c["name"] for c in cats] == ["Кино", "", "", "", "Игры"]  # по умолчанию — пустые
     assert cats[0]["id"] == "video" and cats[-1]["kind"] == "" and cats[-1]["id"]
 
 
@@ -744,3 +744,17 @@ def test_folders_must_be_absolute(qtbot):
     assert paths["Сериалы"] == r"D:\Загрузки\Сериалы"
     assert paths["Игры"] == r"D:\Загрузки\Игры"
     assert (v.incomplete_dir, v.watch_dir) == ("", "")
+
+
+
+def test_unchanged_default_names_are_saved_empty(qtbot):
+    """Название по умолчанию, которое не меняли, хранится пустым — переводится с языком (0.6.4)."""
+    from torrentclient import categories
+    d = _dialog(qtbot, Settings(categories=categories.pin(None, r"D:\dl")))
+    assert d.category_rows[0].name_edit.text() == "Фильмы"
+    d.category_rows[1].name_edit.setText("Песни")
+    d.add_category_button.click()
+    d.category_rows[-1].name_edit.setText("Игры")
+    cats = d.value().categories
+    assert [c["name"] for c in cats] == ["", "Песни", "", "", "", "Игры"]
+    assert cats[0]["path"] == r"D:\dl\Фильмы"

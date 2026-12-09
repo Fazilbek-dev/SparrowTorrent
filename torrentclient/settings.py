@@ -88,7 +88,8 @@ class Settings:
             value = d[f.name]
             if f.name == "categories":
                 if isinstance(value, list):
-                    values["categories"] = [asdict(c) for c in categories.parse(value)]
+                    values["categories"] = [asdict(c) for c in
+                                            categories.parse(value, resolve=False)]
                 continue
             default = getattr(defaults, f.name)
             choices = get_args(hints[f.name]) if get_origin(hints[f.name]) is Literal else ()

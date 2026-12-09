@@ -80,6 +80,17 @@ def raw(key: str) -> str:
     raise KeyError(key)
 
 
+def all_translations(key: str) -> list[str]:
+    """Текст ключа на каждом из языков, где он есть (без подстановок)."""
+    out = []
+    for code in LANGUAGES:
+        cat = _catalog(code)
+        value = getattr(cat, "TEXTS", {}).get(key) if cat is not None else None
+        if isinstance(value, str):
+            out.append(value)
+    return out
+
+
 def t(key: str, **kwargs: object) -> str:
     """Текст по ключу на текущем языке с подстановкой `{имя}`. Подстановка — всегда: шаблон,
     которому не передали значение, даёт `KeyError`; фигурные скобки в тексте — `{{ }}`."""

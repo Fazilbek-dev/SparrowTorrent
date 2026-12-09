@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from torrentclient import media, safety
+from torrentclient import i18n, media, safety
 from torrentclient.i18n import t
 
 KINDS = ("video", "audio", "programs", "books", "other", "")
@@ -40,8 +40,9 @@ def defaults(download_dir: str) -> list[dict]:
     return out
 
 
-def parse(raw) -> list[Category]:
-    """Категории из настроек; неверные записи и повторы id отбрасываются."""
+def parse(raw, resolve: bool = True) -> list[Category]:
+    """Категории из настроек; неверные записи и повторы id отбрасываются. Пустое имя у категории
+    по умолчанию (0.6.4) — её название на языке интерфейса (`resolve`), иначе остаётся пустым."""
     out: list[Category] = []
     seen: set[str] = set()
     if not isinstance(raw, list):
@@ -53,10 +54,37 @@ def parse(raw) -> list[Category]:
         kind = "" if kind is None else kind
         if not all(isinstance(v, str) for v in (cid, name, path, kind)):
             continue
-        if not cid or not name or kind not in KINDS or cid in seen:
+        if not name and cid in DEFAULT_IDS:
+            name = t(f"category.default.{cid}") if resolve else ""
+        elif not name:
+            continue
+        if not cid or kind not in KINDS or cid in seen:
             continue
         seen.add(cid)
         out.append(Category(cid, name, path, kind))
+    return out
+
+
+def default_name_any_language(cid: str, name: str) -> bool:
+    """`name` — название категории по умолчанию `cid` на одном из языков программы."""
+    if cid not in DEFAULT_IDS:
+        return False
+    return name.strip().casefold() in {
+        n.casefold() for n in i18n.all_translations(f"category.default.{cid}")}
+
+
+def pin(raw, download_dir: str) -> list[dict]:
+    """Закрепить набор (0.6.4): папки категорий по умолчанию больше не зависят от языка, а
+    названия, совпадающие с названием по умолчанию на любом языке, хранятся пустыми — их
+    показывают на текущем языке. Переименованные человеком не трогаются."""
+    if raw is None:
+        return [dict(item, name="") for item in defaults(download_dir)]
+    out = []
+    for item in raw:
+        item = dict(item)
+        if default_name_any_language(str(item.get("id", "")), str(item.get("name", ""))):
+            item["name"] = ""
+        out.append(item)
     return out
 
 

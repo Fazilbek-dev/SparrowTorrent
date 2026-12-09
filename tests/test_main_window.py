@@ -2462,3 +2462,17 @@ def test_watch_folder_missing_is_logged_once_a_minute(qtbot, engine, tmp_path, m
     w._check_watch()
     assert caplog.text.count("Папка-наблюдатель снова доступна") == 1
     w.timer.stop()
+
+
+
+def test_window_pins_default_categories_at_start(qtbot, engine, tmp_path):
+    st = Storage(tmp_path / "data")
+    s = Settings(download_dir=str(tmp_path / "Загрузки"))
+    assert s.categories is None
+    w = MainWindow(engine, st, s)
+    qtbot.addWidget(w)
+    w.watch_timer.stop()
+    saved = st.load_settings().categories
+    assert [c["name"] for c in saved] == [""] * 5
+    assert saved[0]["path"] == str(tmp_path / "Загрузки" / "Фильмы")
+    w.timer.stop()

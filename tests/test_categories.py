@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from torrentclient import categories
+from torrentclient import categories, i18n
 from torrentclient.categories import Category, by_id, content_kind, defaults, of, parse, suggest
 from torrentclient.settings import Settings
 
@@ -96,3 +96,44 @@ def test_find_or_add_ids_are_unique(tmp_path):
     raw, a = categories.find_or_add([], "A", "", str(tmp_path))
     raw, b = categories.find_or_add(raw, "B", "", str(tmp_path))
     assert a != b and len(raw) == 2
+
+
+# --- 0.6.4: названия по умолчанию переводятся, папки закреплены ---
+
+def test_pin_none_freezes_folders_and_leaves_names_to_language():
+    raw = categories.pin(None, r"D:\dl")
+    assert [c["name"] for c in raw] == [""] * 5
+    assert raw[0] == {"id": "video", "name": "", "path": str(Path(r"D:\dl") / "Фильмы"),
+                      "kind": "video"}
+    s = Settings(download_dir=r"E:\другое", categories=raw)
+    assert [c.name for c in of(s)][:2] == ["Фильмы", "Музыка"]
+    i18n.set_language("en")
+    try:
+        assert of(s)[0].name == "Movies"
+        assert of(s)[0].path == str(Path(r"D:\dl") / "Фильмы")  # папка не переехала
+    finally:
+        i18n.set_language("ru")
+
+
+def test_pin_keeps_renamed_and_unpins_default_names_in_any_language():
+    raw = [{"id": "video", "name": "Кино", "path": r"D:\Кино", "kind": "video"},
+           {"id": "audio", "name": "Music", "path": r"D:\dl\Music", "kind": "audio"},
+           {"id": "books", "name": "Книги", "path": r"D:\dl\Книги", "kind": "books"},
+           {"id": "c1", "name": "Movies", "path": r"D:\m", "kind": ""}]
+    out = categories.pin(raw, r"D:\dl")
+    assert [c["name"] for c in out] == ["Кино", "", "", "Movies"]
+    assert [c["path"] for c in out] == [c["path"] for c in raw]
+
+
+def test_default_name_any_language():
+    assert categories.default_name_any_language("video", "Movies")
+    assert categories.default_name_any_language("video", "Фильмы")
+    assert not categories.default_name_any_language("video", "Кино")
+    assert not categories.default_name_any_language("c1", "Movies")
+
+
+def test_empty_name_survives_settings_roundtrip(tmp_path):
+    from torrentclient.storage import Storage
+    st = Storage(tmp_path)
+    st.save_settings(Settings(categories=categories.pin(None, r"D:\dl")))
+    assert [c["name"] for c in st.load_settings().categories] == [""] * 5

@@ -267,6 +267,14 @@ class MainWindow(QMainWindow):
         self.sidebar = FilterSidebar()
         self.sidebar.filter_changed.connect(self._on_filter_changed)
         self.sidebar.category_changed.connect(self._on_category_changed)
+        # Набор категорий закрепляется (0.6.4): папки по умолчанию больше не зависят от языка.
+        pinned = categories.pin(self._settings.categories, self._settings.download_dir)
+        if pinned != self._settings.categories:
+            self._settings.categories = pinned
+            try:
+                self._storage.save_settings(self._settings)
+            except OSError:
+                log.exception("Не удалось сохранить настройки")
         self.sidebar.set_categories(categories.of(self._settings))
         body.addWidget(self.sidebar)
         self.details = DetailsPanel(engine, open_folder=self.torrent_actions.open_folder,
