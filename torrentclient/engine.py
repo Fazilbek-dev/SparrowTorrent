@@ -1311,6 +1311,24 @@ class Engine:
         self._move_dest[tid] = path
         h.move_storage(path, lt.move_flags_t.fail_if_exist)
 
+    def owns_file(self, path: str) -> bool:
+        """`path` — один из файлов торрента из списка (папка-наблюдатель не добавляет свои же
+        скачанные .torrent, 0.6.4)."""
+        target = os.path.normcase(os.path.abspath(path))
+        for tid, h in self._handles.items():
+            ti = h.torrent_file()
+            view = self._views.get(tid)
+            if ti is None or view is None:
+                continue
+            root = os.path.normcase(os.path.abspath(view.save_path))
+            if not target.startswith(root.rstrip("\\/") + os.sep):
+                continue
+            layout = ti.layout()
+            for i in _regular_files(layout):
+                if os.path.normcase(os.path.join(root, layout.file_path(i))) == target:
+                    return True
+        return False
+
     def can_move_to_target(self, tid: str) -> bool:
         """Готовый торрент всё ещё во временной папке (перенос не удался): можно повторить
         «Перенести в папку назначения» (0.6.3)."""

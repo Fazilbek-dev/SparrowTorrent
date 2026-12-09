@@ -1831,7 +1831,15 @@ def _watch_window(qtbot, engine, tmp_path):
                               "kind": "other"}])
     w = MainWindow(engine, Storage(tmp_path / "data"), s)
     qtbot.addWidget(w)
+    # Опросы ведёт сам тест: таймер окна, пережившего тест, опрашивал бы закрытый движок.
+    w.watch_timer.stop()
     return w, watch
+
+
+def _watch_twice(w):
+    """Файл берётся, когда за опрос он не изменился (0.6.4): два опроса подряд."""
+    w._check_watch()
+    w._check_watch()
 
 
 def test_watch_folder_adds_once(qtbot, engine, payload, tmp_path, monkeypatch):
@@ -1840,13 +1848,13 @@ def test_watch_folder_adds_once(qtbot, engine, payload, tmp_path, monkeypatch):
     notes = []
     monkeypatch.setattr(w.tray, "notify_watch", notes.append)
     shutil.copy(payload.torrent, watch / "x.torrent")
-    w._check_watch()
+    _watch_twice(w)
     [view] = engine.torrents()
     assert (watch / "x.torrent.added").exists() and not (watch / "x.torrent").exists()
     assert engine.category(view.tid) == "other"
     assert notes and notes[0] == ["Сериал S01"]
     shutil.copy(payload.torrent, watch / "y.torrent")
-    w._check_watch()  # тот же торрент — уже в списке
+    _watch_twice(w)  # тот же торрент — уже в списке
     assert len(engine.torrents()) == 1 and (watch / "y.torrent.added").exists()
     w.timer.stop()
 
@@ -1855,7 +1863,7 @@ def test_watch_folder_bad_and_busy(qtbot, engine, tmp_path, monkeypatch):
     from torrentclient import watch_folder
     w, watch = _watch_window(qtbot, engine, tmp_path)
     (watch / "bad.torrent").write_bytes(b"not a torrent")
-    w._check_watch()
+    _watch_twice(w)
     assert (watch / "bad.torrent.bad").exists()
     (watch / "busy.torrent").write_bytes(b"not a torrent")
     real = watch_folder.mark
@@ -1864,10 +1872,10 @@ def test_watch_folder_bad_and_busy(qtbot, engine, tmp_path, monkeypatch):
         raise PermissionError(32, "busy")
 
     monkeypatch.setattr(watch_folder, "mark", busy)
-    w._check_watch()
+    _watch_twice(w)
     assert (watch / "busy.torrent").exists()
     monkeypatch.setattr(watch_folder, "mark", real)
-    w._check_watch()
+    _watch_twice(w)
     assert (watch / "busy.torrent.bad").exists()
     w.timer.stop()
 
@@ -1878,7 +1886,7 @@ def test_watch_folder_unchecks_programs(qtbot, engine, tmp_path):
     payload = make_payload(tmp_path / "p", file_names=("film.mkv", "codec.exe"))
     w, watch = _watch_window(qtbot, engine, tmp_path)
     shutil.copy(payload.torrent, watch / "p.torrent")
-    w._check_watch()
+    _watch_twice(w)
     [view] = engine.torrents()
     prios = {f.path.rsplit("/", 1)[-1].rsplit("\\", 1)[-1]: f.priority
              for f in engine.files(view.tid)}
@@ -2369,3 +2377,78 @@ def test_import_search_runs_once_at_a_time(window, monkeypatch):
     pending[0]([])
     assert window.act_import.isEnabled()
     assert opened == [[]]
+
+
+
+# --- 0.6.4: папка-наблюдатель ---
+
+def test_watch_folder_waits_for_growing_file(qtbot, engine, tmp_path):
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    f = watch / "half.torrent"
+    f.write_bytes(b"d8:announce")
+    w._check_watch()
+    f.write_bytes(b"d8:announce0:4:info")  # ещё копируется
+    w._check_watch()
+    assert f.exists()  # не .bad, пока меняется
+    w._check_watch()  # перестал меняться и не читается
+    assert (watch / "half.torrent.bad").exists()
+    w.timer.stop()
+
+
+def test_watch_folder_new_file_waits_one_round(qtbot, engine, payload, tmp_path):
+    import shutil
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    shutil.copy(payload.torrent, watch / "x.torrent")
+    w._check_watch()
+    assert engine.torrents() == []
+    w._check_watch()
+    assert len(engine.torrents()) == 1
+    w.timer.stop()
+
+
+def test_watch_folder_skips_own_downloads(qtbot, engine, tmp_path):
+    """Папка-наблюдатель = папка загрузок: .torrent, скачанный торрентом из списка, не
+    добавляется; .torrent из браузера в той же папке — добавляется."""
+    import shutil
+    from conftest import make_payload
+    inner = make_payload(tmp_path / "inner", "Вложенный")
+    carrier_dir = tmp_path / "carrier"
+    carrier_dir.mkdir()
+    shutil.copy(inner.torrent, carrier_dir / "inner.torrent")
+    import libtorrent as lt
+    ct = lt.create_torrent(lt.list_files(str(carrier_dir / "inner.torrent")))
+    lt.set_piece_hashes(ct, str(carrier_dir))
+    carrier = tmp_path / "carrier.torrent"
+    carrier.write_bytes(lt.bencode(ct.generate()))
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    shutil.copy(carrier_dir / "inner.torrent", watch / "inner.torrent")
+    tid = engine.add_torrent_file(str(carrier), str(watch), subfolder=False)
+    other = make_payload(tmp_path / "browser", "Из браузера")
+    shutil.copy(other.torrent, watch / "browser.torrent")
+    _watch_twice(w)
+    assert (watch / "inner.torrent").exists()  # файл своего торрента не тронут
+    assert (watch / "browser.torrent.added").exists()
+    assert {v.tid for v in engine.torrents()} - {tid} != set()
+    w.timer.stop()
+
+
+def test_watch_folder_missing_is_logged_once_a_minute(qtbot, engine, tmp_path, monkeypatch,
+                                                      caplog):
+    import logging
+    w, watch = _watch_window(qtbot, engine, tmp_path)
+    watch.rmdir()
+    now = [1000.0]
+    monkeypatch.setattr(main_window.time, "monotonic", lambda: now[0])
+    caplog.set_level(logging.INFO)
+    for _ in range(5):
+        w._check_watch()
+        now[0] += 5
+    assert caplog.text.count("Папка-наблюдатель недоступна") == 1
+    now[0] += 60
+    w._check_watch()
+    assert caplog.text.count("Папка-наблюдатель недоступна") == 2
+    watch.mkdir()
+    w._check_watch()
+    w._check_watch()
+    assert caplog.text.count("Папка-наблюдатель снова доступна") == 1
+    w.timer.stop()

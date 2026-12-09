@@ -300,3 +300,11 @@ def test_no_category_before_metadata_uses_dialog_folder(make_engine, tmp_path, p
                events=events, timeout=60)
     assert leech.category(tid) is None
     assert (fallback / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+def test_owns_file(make_engine, tmp_path, payload):
+    e = make_engine()
+    e.add_torrent_file(payload.torrent, str(payload.parent))
+    assert e.owns_file(str(payload.parent / "Сериал S01" / "серия 1.bin"))
+    assert not e.owns_file(str(payload.parent / "Сериал S01" / "чужой.bin"))
+    assert not e.owns_file(str(tmp_path / "x.torrent"))

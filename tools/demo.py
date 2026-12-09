@@ -245,6 +245,9 @@ class DemoEngine:
     def imported_from(self, tid: str) -> str | None:
         return None
 
+    def owns_file(self, path: str) -> bool:
+        return False
+
     def can_move_to_target(self, tid: str) -> bool:
         return False
 

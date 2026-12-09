@@ -102,6 +102,7 @@ FREE_SPACE_MS = 10_000
 VPN_CHECK_MS = 2000  # опрос подключения в режиме «Через VPN»
 QUIET_CHECK_MS = 60_000  # тихий режим по расписанию проверяется раз в минуту
 WATCH_MS = 5000  # папка-наблюдатель
+WATCH_LOG_SECONDS = 60  # «папка-наблюдатель недоступна» — не чаще раза в минуту
 # Одинаковый запрос, пришедший вскоре после уже обработанного (повторная отправка из второй
 # копии программы), не открывает диалог снова, а только выделяет торрент, секунды.
 DUPLICATE_SECONDS = 10.0
@@ -227,6 +228,10 @@ class MainWindow(QMainWindow):
         # Где искать другие программы (0.6.2); тесты подменяют.
         self._import_places = importers.Places.default()
         self._import_searching = False  # идёт поиск других программ (0.6.3)
+        # Папка-наблюдатель (0.6.4): снимок файлов с прошлого опроса и когда в последний раз
+        # записали, что папки нет (None — папка доступна).
+        self._watch_seen: dict = {}
+        self._watch_missing_at: float | None = None
         self._settings = settings
         self._theme = theme
         self.setWindowIcon(app_icon())
@@ -687,8 +692,23 @@ class MainWindow(QMainWindow):
         folder = self._settings.watch_dir
         if not folder:
             return
+        if not os.path.isdir(folder):
+            # Сетевой или съёмный диск отключили: в журнал — не чаще раза в минуту (0.6.4).
+            now = time.monotonic()
+            if self._watch_missing_at is None or now - self._watch_missing_at >= WATCH_LOG_SECONDS:
+                log.warning("Папка-наблюдатель недоступна: %s", folder)
+                self._watch_missing_at = now
+            return
+        if self._watch_missing_at is not None:
+            log.info("Папка-наблюдатель снова доступна: %s", folder)
+            self._watch_missing_at = None
+        # Свои загрузки (папка-наблюдатель совпадает с папкой загрузок) — не добавлять по кругу;
+        # файл берётся, когда за опрос он не изменился (его докопировали).
+        found = [p for p in watch_folder.new_torrents(folder) if not self._engine.owns_file(p)]
+        ready = watch_folder.settled(found, self._watch_seen)
+        self._watch_seen = watch_folder.snapshot(found)
         added: list[str] = []
-        for path in watch_folder.new_torrents(folder):
+        for path in ready:
             try:
                 meta = read_torrent(path)
             except (RuntimeError, OSError):

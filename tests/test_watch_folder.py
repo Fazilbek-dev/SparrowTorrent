@@ -32,3 +32,18 @@ def test_mark(tmp_path):
     mark(str(g), ".added")  # уже есть такой — не затирать, взять другое имя
     assert not g.exists()
     assert len(list(tmp_path.glob("b.torrent.added*"))) == 2
+
+
+# --- 0.6.4: файл, который ещё копируется ---
+
+def test_settled_needs_the_same_snapshot_twice(tmp_path):
+    from torrentclient.watch_folder import settled, snapshot
+    a = tmp_path / "a.torrent"
+    a.write_bytes(b"x")
+    first = snapshot([str(a)])
+    assert settled([str(a)], {}) == []  # раньше не видели
+    assert settled([str(a)], first) == [str(a)]
+    a.write_bytes(b"xx")  # ещё дописывается
+    assert settled([str(a)], first) == []
+    gone = tmp_path / "gone.torrent"
+    assert snapshot([str(gone)]) == {}

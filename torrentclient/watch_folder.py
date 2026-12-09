@@ -32,3 +32,21 @@ def mark(path: str, suffix: str) -> None:
         n += 1
         target = Path(f"{path}{suffix}.{n}")
     os.rename(path, target)
+
+
+def snapshot(paths: list[str]) -> dict[str, tuple[int, int]]:
+    """Размер и время изменения файлов (0.6.4); исчезнувшие — не попадают."""
+    out = {}
+    for path in paths:
+        try:
+            st = os.stat(path)
+        except OSError:
+            continue
+        out[path] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
+def settled(paths: list[str], before: dict[str, tuple[int, int]]) -> list[str]:
+    """Файлы, которые с прошлого опроса не менялись: их уже докопировали."""
+    now = snapshot(paths)
+    return [p for p in paths if p in now and before.get(p) == now[p]]
