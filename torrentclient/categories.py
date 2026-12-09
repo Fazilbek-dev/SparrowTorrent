@@ -40,7 +40,7 @@ def defaults(download_dir: str) -> list[dict]:
     return out
 
 
-def parse(raw, resolve: bool = True) -> list[Category]:
+def parse(raw, resolve: bool = True, download_dir: str = "") -> list[Category]:
     """Категории из настроек; неверные записи и повторы id отбрасываются. Пустое имя у категории
     по умолчанию (0.6.4) — её название на языке интерфейса (`resolve`), иначе остаётся пустым."""
     out: list[Category] = []
@@ -61,8 +61,23 @@ def parse(raw, resolve: bool = True) -> list[Category]:
         if not cid or kind not in KINDS or cid in seen:
             continue
         seen.add(cid)
+        if resolve and download_dir and path and not Path(path).is_absolute():
+            # Подпапка папки загрузок, записанная именем (0.6.4): следует за папкой загрузок.
+            path = str(Path(download_dir) / path)
         out.append(Category(cid, name, path, kind))
     return out
+
+
+def _relative_to_downloads(path: str, download_dir: str) -> str:
+    """Подпапка папки загрузок — её именем (тогда она следует за папкой загрузок); иначе как
+    есть."""
+    if path and download_dir and Path(path).is_absolute():
+        try:
+            if Path(path).parent.resolve() == Path(download_dir).resolve():
+                return Path(path).name
+        except OSError:
+            return path
+    return path
 
 
 def default_name_any_language(cid: str, name: str) -> bool:
@@ -78,12 +93,14 @@ def pin(raw, download_dir: str) -> list[dict]:
     названия, совпадающие с названием по умолчанию на любом языке, хранятся пустыми — их
     показывают на текущем языке. Переименованные человеком не трогаются."""
     if raw is None:
-        return [dict(item, name="") for item in defaults(download_dir)]
+        return [dict(item, name="", path=t(f"category.default.{item['id']}"))
+                for item in defaults(download_dir)]
     out = []
     for item in raw:
         item = dict(item)
         if default_name_any_language(str(item.get("id", "")), str(item.get("name", ""))):
             item["name"] = ""
+        item["path"] = _relative_to_downloads(str(item.get("path", "")), download_dir)
         out.append(item)
     return out
 
@@ -119,7 +136,8 @@ def of(settings) -> list[Category]:
     """Категории из настроек: пока человек их не менял (None) — набор по умолчанию на текущем
     языке и от текущей папки загрузок."""
     raw = settings.categories
-    return parse(defaults(settings.download_dir) if raw is None else raw)
+    return parse(defaults(settings.download_dir) if raw is None else raw,
+                 download_dir=settings.download_dir)
 
 
 def by_id(categories: list[Category], cid: str | None) -> Category | None:
@@ -143,11 +161,16 @@ def find_or_add(raw: list[dict], name: str, path: str,
     без подсказки по содержимому. Исходный список не меняется."""
     wanted = name.casefold()
     for item in raw:
-        if str(item.get("name", "")).casefold() == wanted:
+        cid_ = str(item.get("id", ""))
+        stored = str(item.get("name", ""))
+        # Пустое имя — категория по умолчанию (0.6.4): совпадает с её названием на любом языке.
+        if (stored.casefold() == wanted
+                or (not stored and default_name_any_language(cid_, name))):
             return list(raw), item["id"]
     ids = {item.get("id") for item in raw}
     cid = uuid.uuid4().hex[:8]
     while cid in ids:
         cid = uuid.uuid4().hex[:8]
-    folder = path if path and Path(path).is_absolute() else str(Path(download_dir) / name)
+    # Неполная папка — подпапка загрузок, записанная именем: следует за папкой загрузок.
+    folder = path if path and Path(path).is_absolute() else name
     return list(raw) + [{"id": cid, "name": name, "path": folder, "kind": ""}], cid

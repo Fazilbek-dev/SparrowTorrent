@@ -1290,10 +1290,13 @@ class Engine:
             if not move or dest is None or m.get("own_share"):
                 continue
             view = self._views.get(tid)
-            if m.get("incomplete") and view is not None and view.progress < 1:
+            if m.get("incomplete"):
+                # Пока торрент во временной папке, его место назначения — папка категории; если
+                # он уже готов (прошлый перенос не удался) — перенос сразу, повтор — туда же.
                 m["target_dir"] = dest
-            else:
-                self.move(tid, dest)
+            if m.get("incomplete") and view is not None and view.progress < 1:
+                continue
+            self.move(tid, dest)
         self._save_meta()
 
     def move(self, tid: str, path: str) -> None:
@@ -1316,16 +1319,18 @@ class Engine:
         скачанные .torrent, 0.6.4)."""
         target = os.path.normcase(os.path.abspath(path))
         for tid, h in self._handles.items():
-            ti = h.torrent_file()
             view = self._views.get(tid)
-            if ti is None or view is None:
+            if view is None:
                 continue
+            # Сначала дешёвая проверка папки, потом список файлов (с переименованиями).
             root = os.path.normcase(os.path.abspath(view.save_path))
             if not target.startswith(root.rstrip("\\/") + os.sep):
                 continue
-            layout = ti.layout()
-            for i in _regular_files(layout):
-                if os.path.normcase(os.path.join(root, layout.file_path(i))) == target:
+            ti = h.torrent_file()
+            if ti is None:
+                continue
+            for _, rel in _real_paths(h, ti.layout()):
+                if os.path.normcase(os.path.join(root, rel)) == target:
                     return True
         return False
 

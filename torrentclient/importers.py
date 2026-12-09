@@ -197,7 +197,28 @@ def _qbt_sqlite(config: str) -> bool:
 
 def _ini_path(value: str) -> str:
     """Путь из qBittorrent.ini: `C:/…` или `C:\\…` (Qt удваивает обратную черту)."""
-    value = value.strip().strip('"').replace("\\\\", "\\")
+    value = value.strip().strip('"')
+    # Qt без кодировки: «\\\\» — обратная черта, «\\xHHHH» — символ (не ASCII) (0.6.4).
+    out, i = [], 0
+    while i < len(value):
+        c = value[i]
+        if c == "\\" and value[i + 1:i + 2] == "\\":
+            out.append("\\")
+            i += 2
+        elif c == "\\" and value[i + 1:i + 2] == "x":
+            j = i + 2
+            while j < len(value) and j < i + 6 and value[j] in "0123456789abcdefABCDEF":
+                j += 1
+            if j > i + 2:
+                out.append(chr(int(value[i + 2:j], 16)))
+                i = j
+            else:
+                out.append(c)
+                i += 1
+        else:
+            out.append(c)
+            i += 1
+    value = "".join(out)
     return os.path.normpath(value) if value else ""
 
 
@@ -318,7 +339,8 @@ def _qbt_entry(fast: Path, describe: Describe, categories: dict[str, str],
         cat_path = categories.get(category, "") if category else ""
         if cat_path and os.path.isabs(cat_path):
             target = cat_path
-        elif default:
+        elif default and os.path.isdir(default):
+            # Папки по умолчанию нет (неверно прочитана, диск отключён) — не выдумывать путь.
             target = os.path.normpath(os.path.join(default, cat_path or (category or "")))
     pieces = r.get(b"pieces")
     downloaded = (_int(r, b"total_downloaded") > 0 or finished

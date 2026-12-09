@@ -87,7 +87,7 @@ def test_find_or_add_relative_path_goes_under_downloads(tmp_path):
     raw = [{"id": "c1", "name": "A", "path": str(tmp_path / "A"), "kind": ""}]
     for path in ("", "Movies", "./x"):
         out, cid = categories.find_or_add(raw, "Фильмы", path, str(tmp_path / "Загрузки"))
-        assert out[-1]["path"] == str(tmp_path / "Загрузки" / "Фильмы")
+        assert out[-1]["path"] == "Фильмы"  # подпапка загрузок — следует за ней
         assert out[:-1] == raw  # исходный список не меняется
     assert len(raw) == 1
 
@@ -103,9 +103,8 @@ def test_find_or_add_ids_are_unique(tmp_path):
 def test_pin_none_freezes_folders_and_leaves_names_to_language():
     raw = categories.pin(None, r"D:\dl")
     assert [c["name"] for c in raw] == [""] * 5
-    assert raw[0] == {"id": "video", "name": "", "path": str(Path(r"D:\dl") / "Фильмы"),
-                      "kind": "video"}
-    s = Settings(download_dir=r"E:\другое", categories=raw)
+    assert raw[0] == {"id": "video", "name": "", "path": "Фильмы", "kind": "video"}
+    s = Settings(download_dir=r"D:\dl", categories=raw)
     assert [c.name for c in of(s)][:2] == ["Фильмы", "Музыка"]
     i18n.set_language("en")
     try:
@@ -122,7 +121,8 @@ def test_pin_keeps_renamed_and_unpins_default_names_in_any_language():
            {"id": "c1", "name": "Movies", "path": r"D:\m", "kind": ""}]
     out = categories.pin(raw, r"D:\dl")
     assert [c["name"] for c in out] == ["Кино", "", "", "Movies"]
-    assert [c["path"] for c in out] == [c["path"] for c in raw]
+    # Подпапки папки загрузок хранятся именем — следуют за ней; остальные — как были.
+    assert [c["path"] for c in out] == [r"D:\Кино", "Music", "Книги", r"D:\m"]
 
 
 def test_default_name_any_language():
@@ -137,3 +137,25 @@ def test_empty_name_survives_settings_roundtrip(tmp_path):
     st = Storage(tmp_path)
     st.save_settings(Settings(categories=categories.pin(None, r"D:\dl")))
     assert [c["name"] for c in st.load_settings().categories] == [""] * 5
+
+
+
+# --- итоговая проверка 0.6.4 ---
+
+def test_default_folders_follow_download_folder():
+    s = Settings(download_dir=r"D:\dl", categories=categories.pin(None, r"D:\dl"))
+    assert of(s)[0].path == str(Path(r"D:\dl") / "Фильмы")
+    s.download_dir = r"E:\Torrents"
+    assert of(s)[0].path == str(Path(r"E:\Torrents") / "Фильмы")
+
+
+def test_find_or_add_matches_pinned_default_names():
+    raw = categories.pin(None, r"D:\dl")
+    i18n.set_language("en")
+    try:
+        out, cid = categories.find_or_add(raw, "Movies", "", r"D:\dl")
+    finally:
+        i18n.set_language("ru")
+    assert cid == "video" and len(out) == 5
+    out, cid = categories.find_or_add(raw, "Фильмы", "", r"D:\dl")
+    assert cid == "video" and len(out) == 5

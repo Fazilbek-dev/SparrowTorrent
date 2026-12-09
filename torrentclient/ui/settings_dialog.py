@@ -601,6 +601,10 @@ class SettingsDialog(QDialog):
                 if not _absolute(path):
                     # Пустая или неполная папка — подпапка загрузок с именем категории.
                     path = str(Path(base) / name)
+                # Подпапка папки загрузок (прежней или новой) — именем: следует за папкой
+                # загрузок, в том числе когда её меняют здесь же (0.6.4).
+                path = categories._relative_to_downloads(path, self._s.download_dir)
+                path = categories._relative_to_downloads(path, base)
                 # Название по умолчанию, которое не меняли, хранится пустым: оно переводится
                 # вместе с языком (0.6.4).
                 if categories.default_name_any_language(row.cid, name):

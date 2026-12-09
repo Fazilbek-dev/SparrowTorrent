@@ -308,3 +308,34 @@ def test_owns_file(make_engine, tmp_path, payload):
     assert e.owns_file(str(payload.parent / "Сериал S01" / "серия 1.bin"))
     assert not e.owns_file(str(payload.parent / "Сериал S01" / "чужой.bin"))
     assert not e.owns_file(str(tmp_path / "x.torrent"))
+
+
+
+def test_owns_file_sees_renamed_files(make_engine, tmp_path):
+    """Без «отдельной папки» у многофайлового торрента нет корневой папки; одиночный файл с
+    «отдельной папкой» лежит в своей папке: owns_file видит настоящие пути на диске."""
+    multi = make_payload(tmp_path / "m", "Пачка")
+    e = make_engine()
+    dest = tmp_path / "dl"
+    e.add_torrent_file(multi.torrent, str(dest), subfolder=False)
+    assert e.owns_file(str(dest / "серия 1.bin"))
+    assert not e.owns_file(str(dest / "Пачка" / "серия 1.bin"))
+
+
+def test_category_change_of_waiting_torrent_retargets(make_engine, tmp_path, payload):
+    """Готовый торрент ждёт во временной папке (перенос не удался), человек выбрал другую
+    категорию — повтор ведёт в её папку, а не в прежнюю."""
+    cats = [{"id": "b", "name": "Б", "path": str(tmp_path / "Б"), "kind": ""}]
+    blocker = tmp_path / "A"
+    blocker.write_bytes(b"file, not folder")
+    e = make_engine("data", Settings(categories=cats))
+    events = []
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent), target_dir=str(blocker),
+                             incomplete=True)
+    wait_until(lambda: any(isinstance(ev, StorageMoveFailed) for ev in events), e,
+               events=events)
+    (tmp_path / "Б").write_bytes(b"also blocked")
+    e.set_category([tid], "b")
+    wait_until(lambda: sum(isinstance(ev, StorageMoveFailed) for ev in events) == 2, e,
+               events=events)
+    assert e._meta[tid]["target_dir"] == str(tmp_path / "Б")

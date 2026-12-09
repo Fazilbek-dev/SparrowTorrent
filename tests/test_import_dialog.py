@@ -165,3 +165,16 @@ def test_recheck_keeps_person_ticks_and_locks_list(qtbot):
     assert not _checked(dlg.items[("qbittorrent", "a" * 40)])
     assert _checked(dlg.items[("qbittorrent", "b" * 40)])
     assert [e.name for e in dlg.chosen()] == ["Сериал", "Старый архив"]
+
+
+
+def test_recheck_restores_only_changed_ticks(qtbot):
+    """Строка «файлы не найдены», которую не трогали, после «Проверить снова» нашлась — она
+    отмечена, как обычная (итоговая проверка 0.6.4)."""
+    pending = []
+    dlg = _dialog(qtbot, refresh=lambda receiver, done: pending.append(done))
+    dlg.recheck_button.click()
+    found = _found()
+    found[0].entries[3].files_missing = False  # диск подключили
+    pending[0](found)
+    assert _checked(dlg.items[("qbittorrent", "d" * 40)])

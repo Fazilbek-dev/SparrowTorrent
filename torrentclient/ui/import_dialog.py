@@ -58,7 +58,8 @@ class ImportDialog(QDialog):
         self.tree.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for col in (1, 2, 3):
             self.tree.header().setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
-        self.tree.itemChanged.connect(lambda *_: self._update_button())
+        self.tree.itemChanged.connect(self._item_changed)
+        self._touched: set[tuple[str, str]] = set()  # строки, где человек менял галочку
         layout.addWidget(self.tree, 1)
         row = QHBoxLayout()
         self.recheck_button = QPushButton(t("import.recheck"))
@@ -129,6 +130,13 @@ class ImportDialog(QDialog):
 
     # --- действия ---
 
+    def _item_changed(self, item, _column) -> None:
+        for key, row in self.items.items():
+            if row is item:
+                self._touched.add(key)
+                break
+        self._update_button()
+
     def _recheck(self) -> None:
         # Пока ждём ответа, список и «Перенести» недоступны: ответ перестроит список (0.6.4).
         self.recheck_button.setEnabled(False)
@@ -139,7 +147,7 @@ class ImportDialog(QDialog):
     def _refilled(self, found: list[Found]) -> None:
         # Галочки, которые человек ставил или снимал, переносятся на те же торренты.
         ticks = {key: item.checkState(0) for key, item in self.items.items()
-                 if item.flags() & _ENABLED}
+                 if key in self._touched}
         self.recheck_button.setEnabled(True)
         self.tree.setEnabled(True)
         self._fill(found)

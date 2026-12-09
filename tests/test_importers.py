@@ -351,6 +351,7 @@ def _atm(pl, payload, tmp_path, category=None, cats=None):
     """Недокачанный торрент qBittorrent с автоуправлением во временной папке (без qBt-savePath)."""
     temp = tmp_path / "qtemp"
     temp.mkdir(exist_ok=True)
+    (tmp_path / "qdl").mkdir(exist_ok=True)
     r = resume_of(payload, str(temp))
     write_qbt(pl, payload, r, **({"category": category} if category else {}))
     _ini(pl, "[BitTorrent]\nSession\\DefaultSavePath=" + str(tmp_path / "qdl").replace("\\", "/")
@@ -381,6 +382,7 @@ def test_qbt_atm_category_relative_and_empty(pl, payload, tmp_path):
 def test_qbt_atm_old_ini_keys(pl, payload, tmp_path):
     temp = tmp_path / "qtemp"
     temp.mkdir()
+    (tmp_path / "old").mkdir()
     write_qbt(pl, payload, resume_of(payload, str(temp)))
     _ini(pl, "[Preferences]\nDownloads\\SavePath=" + str(tmp_path / "old").replace("\\", "/")
          + "\nDownloads\\TempPath=" + str(temp).replace("\\", "/")
@@ -393,4 +395,23 @@ def test_qbt_atm_finished_or_outside_temp_has_no_target(pl, payload, tmp_path):
     write_qbt(pl, payload, resume_of(payload, str(payload.parent)))
     _ini(pl, "[BitTorrent]\nSession\\DefaultSavePath=D:/qdl\nSession\\TempPath="
          + str(payload.parent).replace("\\", "/") + "\nSession\\TempPathEnabled=true\n")
+    assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].target_dir is None
+
+
+
+def test_qbt_ini_non_ascii_and_missing_default(pl, payload, tmp_path):
+    """Qt без кодировки пишет не-ASCII как \\xHHHH; путь, которого нет, назначением не
+    становится (итоговая проверка 0.6.4)."""
+    from torrentclient.importers import _ini_path
+    assert _ini_path("C:/Users/\\x418\\x432\\x430\\x43d/Downloads") == str(
+        Path("C:/Users/Иван/Downloads"))
+    assert _ini_path("C:\\\\xampp\\\\dl") == str(Path("C:/xampp/dl"))
+    temp = tmp_path / "qtemp"
+    temp.mkdir()
+    write_qbt(pl, payload, resume_of(payload, str(temp)))
+    Path(pl.qbt_config).mkdir(parents=True, exist_ok=True)
+    Path(pl.qbt_config, "qBittorrent.ini").write_text(
+        "[BitTorrent]\nSession\\DefaultSavePath=" + str(tmp_path / "нет такой").replace("\\", "/")
+        + "\nSession\\TempPath=" + str(temp).replace("\\", "/")
+        + "\nSession\\TempPathEnabled=true\n", encoding="utf-8")
     assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].target_dir is None

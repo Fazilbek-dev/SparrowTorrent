@@ -2474,5 +2474,5 @@ def test_window_pins_default_categories_at_start(qtbot, engine, tmp_path):
     w.watch_timer.stop()
     saved = st.load_settings().categories
     assert [c["name"] for c in saved] == [""] * 5
-    assert saved[0]["path"] == str(tmp_path / "Загрузки" / "Фильмы")
+    assert saved[0]["path"] == "Фильмы"
     w.timer.stop()

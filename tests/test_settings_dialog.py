@@ -740,7 +740,8 @@ def test_folders_must_be_absolute(qtbot):
     d.watch_check.setChecked(True)
     d.watch_edit.setText("")
     v = d.value()
-    paths = {c["name"]: c["path"] for c in v.categories}
+    from torrentclient import categories
+    paths = {c.name: c.path for c in categories.of(v)}
     assert paths["Сериалы"] == r"D:\Загрузки\Сериалы"
     assert paths["Игры"] == r"D:\Загрузки\Игры"
     assert (v.incomplete_dir, v.watch_dir) == ("", "")
@@ -757,4 +758,12 @@ def test_unchanged_default_names_are_saved_empty(qtbot):
     d.category_rows[-1].name_edit.setText("Игры")
     cats = d.value().categories
     assert [c["name"] for c in cats] == ["", "Песни", "", "", "", "Игры"]
-    assert cats[0]["path"] == r"D:\dl\Фильмы"
+    assert cats[0]["path"] == "Фильмы"  # подпапка загрузок — именем
+
+
+def test_category_folders_under_downloads_follow_new_download_folder(qtbot):
+    from torrentclient import categories
+    d = _dialog(qtbot, Settings(download_dir=r"D:\dl", categories=categories.pin(None, r"D:\dl")))
+    d.dir_edit.setText(r"E:\Torrents")
+    v = d.value()
+    assert categories.of(v)[0].path == r"E:\Torrents\Фильмы"
