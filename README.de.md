@@ -57,6 +57,10 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 **Überwachter Ordner.** „.torrent-Dateien aus einem Ordner hinzufügen“: Legen Sie eine .torrent-Datei in den gewählten Ordner, und sie wird von selbst hinzugefügt; die Datei wird in „.torrent.added“ umbenannt.
 
+**Per Link hinzufügen.** Die Schaltfläche „Per Link“ nimmt einen Magnet-Link oder die Adresse einer .torrent-Datei (http:// oder https://) entgegen; einen Link können Sie auch aus dem Browser hineinziehen. Die Datei wird auf demselben Weg heruntergeladen wie die Torrents (bei „Meine Adresse verbergen“ – über den Proxy oder nur über das VPN). Bei Seiten, die eine Anmeldung verlangen, laden Sie die .torrent-Datei im Browser herunter.
+
+**Torrents aus qBittorrent und uTorrent übernehmen.** Zahnrad-Menü → „Aus anderem Programm übernehmen…“ (beim ersten Start bietet die App das von selbst an, einmal). Schließen Sie das alte Programm und haken Sie die Torrents an – sie kommen mit ihren Ordnern, der Pause, der Dateiauswahl und den Kategorien herüber; die Dateien bleiben, wo sie sind. Aus qBittorrent ohne erneute Prüfung, aus uTorrent nach der Prüfung der Dateien. Im alten Programm ändert sich nichts.
+
 **Ruhemodus.** Die Schildkröte unten im Fenster schaltet ruhige Geschwindigkeitsbegrenzungen ein (standardmäßig 1 MB/s Download, 205 KB/s Upload), damit Torrents nicht stören, wenn Sie das Internet brauchen. Unter „Einstellungen → Geschwindigkeit“ können Sie eigene Begrenzungen und einen Zeitplan nach Uhrzeit und Wochentagen festlegen.
 
 **Teilen bis.** „Einstellungen → Allgemein“: ohne Begrenzung, bis ich ebenso viel geteilt habe, 24 Stunden oder 7 Tage, und danach pausieren („Teilen beendet“) oder aus der Liste entfernen (Dateien bleiben). Ein Torrent kann in seinem Menü einen eigenen Wert haben.
@@ -81,6 +85,8 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 ## Downloads aus einem anderen Client übernehmen
 
+Aus qBittorrent, uTorrent und BitTorrent übernehmen Sie am einfachsten alles auf einmal: Zahnrad-Menü → „Aus anderem Programm übernehmen…“. Aus anderen Programmen von Hand:
+
 1. Fügen Sie dieselbe `.torrent`-Datei oder denselben Magnet-Link in Sparrow Torrent hinzu.
 2. Wählen Sie im Fenster zum Hinzufügen den Ordner, in dem die heruntergeladenen Dateien schon liegen.
 3. Das Programm prüft diese Dateien selbst (Zustand „Prüfung“) und lädt nur das Fehlende nach. Bei einem Magnet-Link beginnt die Prüfung, sobald die Infos zum Torrent da sind.
@@ -89,9 +95,9 @@ Zahlen, Größen und Zeiten folgen den Regeln der Sprache: „0,12×“ auf Deut
 
 ## So prüfen Sie, dass das Programm das Netz nicht mehr als nötig nutzt
 
-- Der Test `tests/test_no_network.py` prüft, dass der Code keine verbotenen Netzwerk-Importe enthält (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` und andere). Die einzige Ausnahme ist `torrentclient/updater.py`: Es darf `urllib`, `ssl` und `http` nutzen, und der Test prüft, dass alle Adressen darin nur zu `https://github.com/Fazilbek-dev/SparrowTorrent/` führen.
+- Der Test `tests/test_no_network.py` prüft, dass der Code keine verbotenen Netzwerk-Importe enthält (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` und andere). Die Ausnahmen sind `torrentclient/updater.py`: Es darf `urllib`, `ssl` und `http` nutzen, und der Test prüft, dass alle Adressen darin nur zu `https://github.com/Fazilbek-dev/SparrowTorrent/` führen; und `torrentclient/link_fetch.py`: Es lädt eine .torrent-Datei nur von einem Link herunter, den Sie selbst eingefügt oder hineingezogen haben („Per Link“), auf demselben Weg wie die Torrents.
 - Das Modul `libtorrent` wird nur in `torrentclient/engine.py` importiert.
-- Im Modus „Über einen SOCKS5-Proxy“ verbindet sich die App zur Prüfung mit dem Proxy, den Sie eingegeben haben (`torrentclient/proxy_check.py` ist neben den Updates das einzige Modul, dem der Test `socket` erlaubt).
+- Im Modus „Über einen SOCKS5-Proxy“ verbindet sich die App zur Prüfung mit dem Proxy, den Sie eingegeben haben (`torrentclient/proxy_check.py` und `torrentclient/link_fetch.py` sind die einzigen Module, denen der Test `socket` erlaubt).
 - Im Windows-„Ressourcenmonitor“, Registerkarte „Netzwerk“, sollten nur Verbindungen zu Peers, Trackern, DHT und Ihrem Router zu sehen sein. Die Suche nach Updates erscheint dort nur nach einem Klick auf „Nach Updates suchen…“ oder bei eingeschalteter automatischer Suche, und nur zu GitHub. Es gibt keine Statistik.
 
 ## Eine Übersetzung korrigieren

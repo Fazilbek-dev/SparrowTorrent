@@ -1,5 +1,16 @@
 # Değişiklik günlüğü
 
+## 0.6.2
+
+Torrentlerinizi diğer programlardan getirin: qBittorrent ve uTorrent’ten tek seferde, hiçbir şeyi yeniden indirmeden. Ayrıca bir .torrent dosyasını, bağlantısını yapıştırarak ekleyin.
+
+- Dişli menüsündeki “Başka programdan aktar…”: uygulama bu bilgisayardaki qBittorrent, uTorrent ve BitTorrent torrentlerini bulur ve onay kutularıyla bir liste olarak gösterir. Dosyalar olduğu yerde kalır; klasörler, duraklatma, dosya seçimleri ve kategoriler torrentlerle birlikte gelir. qBittorrent’teki torrentler yeniden denetlenmeden hemen hazır olur; uTorrent’tekiler dosyaları denetlendikten sonra.
+- Torrentleri aktarmadan önce eski programı kapatın: Sparrow Torrent bunu sizden kendisi ister. Eski programın verilerinde hiçbir şey değiştirilmez ya da silinmez; her şeyin yerinde olduğundan emin olunca oradaki torrentleri kendiniz kaldırın.
+- İlk açılışta Sparrow Torrent, bulduğu torrentleri aktarıp aktarmayacağını bir kez sorar. Hayır derseniz bir daha sormaz; menü öğesi yerinde kalır.
+- “Paylaşma sınırı…” torrentin aktarıldığı andan itibaren sayılır: eski programda çok paylaşmış torrentler hemen durmaz.
+- “Bağlantıyla” düğmesi (eskiden “Magnet bağlantısı”) hem magnet bağlantısını hem de bir .torrent dosyasının adresini (http:// veya https://) kabul eder. Bağlantıyı tarayıcıdan pencerenin üzerine sürükleyebilirsiniz de. Uygulama yalnızca bu dosyayı indirir, üstelik torrentlerle aynı yoldan: “Adresimi gizle” açıksa proxy üzerinden ya da yalnızca VPN üzerinden.
+- Oturum açmayı gerektiren siteler, bağlantıyla oturum açmadan açıldığında torrent yerine oturum açma sayfasını verir ve uygulama bunu söyler. Böyle bir .torrent dosyasını tarayıcınızda indirin ve çift tıklayarak açın.
+
 ## 0.6.1
 
 Dosyalarınızda düzen: filmler, müzik, programlar ve kitaplar kendi klasörlerine kendiliğinden yerleşir.

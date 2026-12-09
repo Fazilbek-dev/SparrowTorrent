@@ -57,6 +57,10 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 **Kuzatiladigan jild.** “Jilddan .torrent fayllarini qo‘shish”: tanlangan jildga .torrent qo‘ying, u o‘zi qo‘shiladi; fayl “.torrent.added” deb qayta nomlanadi.
 
+**Havola orqali qo‘shish.** “Havola orqali” tugmasi magnet havolani yoki .torrent fayl manzilini (http:// yoki https://) qabul qiladi; havolani brauzerdan sudrab olib o‘tish ham mumkin. Fayl torrentlar yuradigan yo‘l bilan yuklab olinadi (“Manzilimni yashirish” yoqilganda — proksi orqali yoki faqat VPN orqali). Kirish talab qilinadigan saytlardan .torrent’ni brauzerda yuklab oling.
+
+**qBittorrent va uTorrent’dan ko‘chirish.** Tishli g‘ildirak menyusi → “Boshqa dasturdan ko‘chirib olish…” (birinchi ishga tushirishda dastur buni o‘zi taklif qiladi, bir marta). Eski dasturni yoping, torrentlarni belgilang — ular jildlari, pauzasi, fayllar tanlovi va toifalari bilan ko‘chadi; fayllar joyida qoladi. qBittorrent’dan — qayta tekshirmasdan, uTorrent’dan — fayllar tekshirilgach. Eski dasturda hech narsa o‘zgarmaydi.
+
 **Sokin rejim.** Oynaning pastidagi toshbaqa sokin tezlik cheklovlarini yoqadi (odatda yuklab olish 1 MB/s, uzatish 205 KB/s), shunda internet kerak bo‘lganda torrentlar xalaqit bermaydi. “Sozlamalar → Tezlik” bo‘limida o‘z cheklovlaringizni va vaqt hamda hafta kunlari bo‘yicha jadvalni belgilash mumkin.
 
 **Tarqatish muddati.** “Sozlamalar → Asosiy”: cheklovsiz, hajmicha tarqatguncha, 24 soat yoki 7 kun, so‘ng pauza (“Tarqatish yakunlandi”) yoki ro‘yxatdan olib tashlash (fayllar qoladi). Torrent uchun uning menyusida o‘z qiymatini tanlash mumkin.
@@ -81,6 +85,8 @@ Sonlar, hajmlar va vaqt til qoidalariga ko‘ra yoziladi: o‘zbekchada “0,12�
 
 ## Boshqa mijozdan yuklab olishlarni ko‘chirish
 
+qBittorrent, uTorrent va BitTorrent’dan hammasini birdaniga ko‘chirish eng oson: tishli g‘ildirak menyusi → “Boshqa dasturdan ko‘chirib olish…”. Boshqa dasturlardan — qo‘lda:
+
 1. Xuddi shu `.torrent` fayl yoki magnet havolani Sparrow Torrent’ga qo‘shing.
 2. Qo‘shish oynasida yuklab olingan fayllar allaqachon turgan jildni tanlang.
 3. Dastur bu fayllarni o‘zi tekshiradi (“Tekshirilmoqda” holati) va faqat yetishmaganini yuklab oladi. Magnet havolada tekshiruv torrent haqida ma’lumot kelgach boshlanadi.
@@ -89,9 +95,9 @@ Torrent menyusidagi “Fayllarni tekshirish” faqat fayllarni torrent qo‘shil
 
 ## Dastur tarmoqdan keragidan ortiq foydalanmasligiga qanday ishonch hosil qilish mumkin
 
-- `tests/test_no_network.py` testi kodda taqiqlangan tarmoq importlari (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` va boshqalar) yo‘qligini tekshiradi. Yagona istisno — `torrentclient/updater.py`: unga `urllib`, `ssl` va `http` ruxsat etilgan, test esa undagi barcha manzillar faqat `https://github.com/Fazilbek-dev/SparrowTorrent/` ga olib borishini tekshiradi.
+- `tests/test_no_network.py` testi kodda taqiqlangan tarmoq importlari (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` va boshqalar) yo‘qligini tekshiradi. Istisnolar: `torrentclient/updater.py`: unga `urllib`, `ssl` va `http` ruxsat etilgan, test esa undagi barcha manzillar faqat `https://github.com/Fazilbek-dev/SparrowTorrent/` ga olib borishini tekshiradi; va `torrentclient/link_fetch.py`: u .torrent’ni faqat siz o‘zingiz qo‘ygan yoki sudrab olib o‘tgan havola bo‘yicha (“Havola orqali”), torrentlar yuradigan yo‘l bilan yuklab oladi.
 - `libtorrent` moduli faqat `torrentclient/engine.py` da import qilinadi.
-- “SOCKS5 proksi orqali” rejimida dastur tekshirish uchun siz kiritgan proksiga o‘zi ulanadi (`torrentclient/proxy_check.py` — yangilanishlardan tashqari testda `socket` ishlatishga ruxsat berilgan yagona modul).
+- “SOCKS5 proksi orqali” rejimida dastur tekshirish uchun siz kiritgan proksiga o‘zi ulanadi (`torrentclient/proxy_check.py` va `torrentclient/link_fetch.py` — testda `socket` ishlatishga ruxsat berilgan yagona modullar).
 - Windows “Resurslar monitori” (Resource Monitor) ning “Tarmoq” (Network) yorlig‘ida faqat ishtirokchilar, trekerlar, DHT va routeringiz bilan ulanishlar ko‘rinishi kerak. Yangilanishlarni tekshirish u yerda faqat “Yangilanishlarni tekshirish…” bosilgandan keyin yoki avtomatik tekshirish yoqilganda va faqat GitHub’ga ko‘rinadi. Statistika yig‘ilmaydi.
 
 ## Tarjimani qanday tuzatish mumkin

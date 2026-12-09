@@ -57,6 +57,10 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 
 **İzlenen klasör.** “Bir klasörden .torrent dosyalarını ekle”: seçilen klasöre bir .torrent koyun, kendiliğinden eklenir; dosya “.torrent.added” olarak yeniden adlandırılır.
 
+**Bağlantıyla ekleme.** “Bağlantıyla” düğmesi bir magnet bağlantısını veya bir .torrent dosyasının adresini (http:// veya https://) kabul eder; bağlantıyı tarayıcıdan sürükleyebilirsiniz de. Dosya torrentlerle aynı yoldan indirilir (“Adresimi gizle” açıksa proxy üzerinden ya da yalnızca VPN üzerinden). Oturum açmayı gerektiren sitelerde .torrent dosyasını tarayıcınızda indirin.
+
+**qBittorrent ve uTorrent’ten torrent aktarma.** Dişli menüsü → “Başka programdan aktar…” (ilk açılışta uygulama bunu kendisi önerir, yalnızca bir kez). Eski programı kapatın ve torrentleri işaretleyin: klasörleri, duraklatma durumu, dosya seçimleri ve kategorileriyle gelirler; dosyalar olduğu yerde kalır. qBittorrent’ten yeniden denetlenmeden, uTorrent’ten dosyalar denetlendikten sonra. Eski programda hiçbir şey değişmez.
+
 **Sessiz mod.** Pencerenin altındaki kaplumbağa, sessiz hız sınırlarını açar (varsayılan olarak indirme 1 MB/s, yükleme 205 KB/s); böylece internete ihtiyaç duyduğunuzda torrentler engel olmaz. “Ayarlar → Hız” bölümünde kendi sınırlarınızı ve saate ve haftanın günlerine göre bir zamanlama belirleyebilirsiniz.
 
 **Paylaşma sınırı.** “Ayarlar → Genel”: sınırsız, boyutu kadar paylaşana dek, 24 saat ya da 7 gün; sonra duraklat (“Paylaşım tamamlandı”) ya da listeden kaldır (dosyalar kalır). Bir torrentin menüsünde kendi değeri olabilir.
@@ -81,6 +85,8 @@ Sayılar, boyutlar ve süreler dilin kurallarına uyar: Türkçede “0,12×” 
 
 ## Başka bir istemciden indirmeleri taşıma
 
+qBittorrent, uTorrent ve BitTorrent’ten her şeyi bir seferde getirmek en kolayıdır: dişli menüsü → “Başka programdan aktar…”. Diğer programlardan elle:
+
 1. Aynı `.torrent` dosyasını veya magnet bağlantısını Sparrow Torrent’e ekleyin.
 2. Ekleme penceresinde, indirilmiş dosyaların zaten bulunduğu klasörü seçin.
 3. Uygulama bu dosyaları kendisi denetler (“Denetleniyor” durumu) ve yalnızca eksik olanı indirir. Magnet bağlantısında denetim, torrent bilgileri geldiğinde başlar.
@@ -89,9 +95,9 @@ Torrent menüsündeki “Dosyaları denetle” yalnızca dosyaları torrenti ekl
 
 ## Uygulamanın ağı gerekenden fazla kullanmadığından nasıl emin olunur
 
-- `tests/test_no_network.py` testi, kodda yasak ağ içe aktarmaları (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` ve diğerleri) olmadığını denetler. Tek istisna `torrentclient/updater.py`: `urllib`, `ssl` ve `http` kullanabilir, test de içindeki tüm adreslerin yalnızca `https://github.com/Fazilbek-dev/SparrowTorrent/` adresine gittiğini denetler.
+- `tests/test_no_network.py` testi, kodda yasak ağ içe aktarmaları (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` ve diğerleri) olmadığını denetler. İstisnalar şunlardır: `torrentclient/updater.py`: `urllib`, `ssl` ve `http` kullanabilir, test de içindeki tüm adreslerin yalnızca `https://github.com/Fazilbek-dev/SparrowTorrent/` adresine gittiğini denetler; ve `torrentclient/link_fetch.py`: bir .torrent dosyasını yalnızca sizin kendiniz yapıştırdığınız ya da sürüklediğiniz bağlantıdan (“Bağlantıyla”), torrentlerle aynı yoldan indirir.
 - `libtorrent` modülü yalnızca `torrentclient/engine.py` içinde içe aktarılır.
-- “SOCKS5 proxy üzerinden” modunda uygulama, denetlemek için girdiğiniz proxy’ye bağlanır (`torrentclient/proxy_check.py`, güncellemeler dışında testin `socket` kullanmasına izin verdiği tek modüldür).
+- “SOCKS5 proxy üzerinden” modunda uygulama, denetlemek için girdiğiniz proxy’ye bağlanır (`torrentclient/proxy_check.py` ve `torrentclient/link_fetch.py`, testin `socket` kullanmasına izin verdiği tek modüllerdir).
 - Windows “Kaynak İzleyicisi”nin “Ağ” sekmesinde yalnızca eşlerle, izleyicilerle, DHT ile ve modeminizle bağlantılar görünmelidir. Güncelleme denetimi orada yalnızca “Güncellemeleri denetle…”ye bastıktan sonra veya otomatik denetim açıkken ve yalnızca GitHub’a görünür. İstatistik toplanmaz.
 
 ## Bir çeviriyi düzeltme

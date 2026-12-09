@@ -57,6 +57,10 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 
 **Pasta monitorada.** “Adicionar arquivos .torrent de uma pasta”: coloque um .torrent na pasta escolhida e ele é adicionado sozinho; o arquivo é renomeado para “.torrent.added”.
 
+**Adicionar por link.** O botão “Por link” aceita um link magnet ou o endereço de um arquivo .torrent (http:// ou https://); você também pode arrastar um link do navegador. O arquivo é baixado pelo mesmo caminho dos torrents (com “Ocultar meu endereço”, pelo proxy ou só pela VPN). Em sites que exigem login, baixe o .torrent no navegador.
+
+**Trazer torrents do qBittorrent e do uTorrent.** Menu da engrenagem → “Trazer de outro programa…” (na primeira abertura o aplicativo oferece isso sozinho, uma vez). Feche o programa antigo e marque os torrents: eles vêm com as pastas, a pausa, a escolha de arquivos e as categorias; os arquivos ficam onde estão. Do qBittorrent sem nova verificação, do uTorrent depois que os arquivos são verificados. No programa antigo nada muda.
+
 **Modo silencioso.** A tartaruga na parte de baixo da janela liga limites de velocidade silenciosos (por padrão, 1 MB/s de download e 205 KB/s de envio) para que os torrents não atrapalhem quando você precisa da internet. Em “Configurações → Velocidade” você pode definir seus próprios limites e um horário por hora e dias da semana.
 
 **Compartilhar até.** “Configurações → Geral”: sem limite, até eu compartilhar o mesmo tanto, 24 horas ou 7 dias, e depois pausar (“Compartilhamento concluído”) ou remover da lista (os arquivos ficam). Um torrent pode ter seu próprio valor no menu dele.
@@ -81,6 +85,8 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 
 ## Trazer downloads de outro cliente
 
+Do qBittorrent, do uTorrent e do BitTorrent, o mais fácil é trazer tudo de uma vez: menu da engrenagem → “Trazer de outro programa…”. De outros programas, manualmente:
+
 1. Adicione ao Sparrow Torrent o mesmo arquivo `.torrent` ou link magnet.
 2. Na janela de adicionar, escolha a pasta onde os arquivos baixados já estão.
 3. O programa verifica esses arquivos sozinho (estado “Verificando”) e baixa só o que falta. Com um link magnet, a verificação começa quando chegam as informações do torrent.
@@ -89,9 +95,9 @@ Números, tamanhos e tempo seguem as regras do idioma: “0,12×” em portuguê
 
 ## Como conferir que o programa não usa a rede além do necessário
 
-- O teste `tests/test_no_network.py` confere que o código não tem importações de rede proibidas (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` e outras). A única exceção é `torrentclient/updater.py`: ele pode usar `urllib`, `ssl` e `http`, e o teste confere que todos os endereços nele levam só a `https://github.com/Fazilbek-dev/SparrowTorrent/`.
+- O teste `tests/test_no_network.py` confere que o código não tem importações de rede proibidas (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` e outras). As exceções são `torrentclient/updater.py`: ele pode usar `urllib`, `ssl` e `http`, e o teste confere que todos os endereços nele levam só a `https://github.com/Fazilbek-dev/SparrowTorrent/`; e `torrentclient/link_fetch.py`: ele baixa um .torrent só de um link que você mesmo colou ou arrastou (“Por link”), pelo mesmo caminho dos torrents.
 - O módulo `libtorrent` só é importado em `torrentclient/engine.py`.
-- No modo “Por um proxy SOCKS5” o aplicativo se conecta ao proxy que você informou, para verificá-lo (`torrentclient/proxy_check.py` é o único módulo, além das atualizações, ao qual o teste permite usar `socket`).
+- No modo “Por um proxy SOCKS5” o aplicativo se conecta ao proxy que você informou, para verificá-lo (`torrentclient/proxy_check.py` e `torrentclient/link_fetch.py` são os únicos módulos aos quais o teste permite usar `socket`).
 - No “Monitor de Recursos” do Windows, aba “Rede”, devem aparecer apenas conexões com pares, trackers, DHT e o seu roteador. A verificação de atualizações aparece ali só depois de clicar em “Verificar atualizações…” ou com a verificação automática ativada, e só para o GitHub. Não há estatísticas.
 
 ## Como corrigir uma tradução

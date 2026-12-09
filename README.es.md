@@ -57,6 +57,10 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 **Carpeta vigilada.** “Añadir archivos .torrent desde una carpeta”: pon un .torrent en la carpeta elegida y se añade solo; el archivo se renombra a “.torrent.added”.
 
+**Añadir por enlace.** El botón “Por enlace” acepta un enlace magnet o la dirección de un archivo .torrent (http:// o https://); también puedes arrastrar un enlace desde el navegador. El archivo se descarga por el mismo camino que los torrents (con “Ocultar mi dirección”, a través del proxy o solo a través de la VPN). En los sitios que exigen iniciar sesión, descarga el .torrent en el navegador.
+
+**Traer torrents de qBittorrent y uTorrent.** Menú del engranaje → “Traer desde otro programa…” (en el primer inicio la aplicación lo ofrece sola, una vez). Cierra el programa anterior y marca los torrents: pasan con sus carpetas, la pausa, la selección de archivos y las categorías; los archivos se quedan donde están. De qBittorrent, sin volver a comprobar; de uTorrent, tras comprobar los archivos. En el programa anterior no cambia nada.
+
 **Modo silencioso.** La tortuga de abajo en la ventana activa límites de velocidad silenciosos (por defecto 1 MB/s de descarga y 205 KB/s de subida) para que los torrents no estorben cuando necesitas internet. En “Configuración → Velocidad” puedes fijar tus propios límites y un horario por hora y días de la semana.
 
 **Compartir hasta.** “Configuración → General”: sin límite, hasta compartir tanto como pesa, 24 horas o 7 días, y después pausar (“Compartir terminado”) o quitar de la lista (los archivos se quedan). Un torrent puede tener su propio valor en su menú.
@@ -81,6 +85,8 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 ## Traer descargas de otro cliente
 
+De qBittorrent, uTorrent y BitTorrent lo más fácil es traerlo todo de una vez: menú del engranaje → “Traer desde otro programa…”. De otros programas, a mano:
+
 1. Añade a Sparrow Torrent el mismo archivo `.torrent` o enlace magnet.
 2. En la ventana de añadir, elige la carpeta donde ya están los archivos descargados.
 3. El programa comprueba esos archivos por sí solo (estado “Comprobando”) y descarga solo lo que falta. Con un enlace magnet, la comprobación empieza cuando llega la información del torrent.
@@ -89,9 +95,9 @@ Los números, los tamaños y el tiempo siguen las reglas del idioma: “0,12×�
 
 ## Cómo comprobar que el programa no usa la red más de lo necesario
 
-- La prueba `tests/test_no_network.py` comprueba que el código no tiene importaciones de red prohibidas (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` y otras). La única excepción es `torrentclient/updater.py`: puede usar `urllib`, `ssl` y `http`, y la prueba comprueba que todas sus direcciones llevan solo a `https://github.com/Fazilbek-dev/SparrowTorrent/`.
+- La prueba `tests/test_no_network.py` comprueba que el código no tiene importaciones de red prohibidas (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` y otras). Las excepciones son `torrentclient/updater.py`: puede usar `urllib`, `ssl` y `http`, y la prueba comprueba que todas sus direcciones llevan solo a `https://github.com/Fazilbek-dev/SparrowTorrent/`; y `torrentclient/link_fetch.py`: descarga un .torrent solo desde un enlace que tú mismo has pegado o arrastrado (“Por enlace”), por el mismo camino que los torrents.
 - El módulo `libtorrent` solo se importa en `torrentclient/engine.py`.
-- En el modo “A través de un proxy SOCKS5” la aplicación se conecta al proxy que indicaste para comprobarlo (`torrentclient/proxy_check.py` es el único módulo, además de las actualizaciones, al que la prueba permite usar `socket`).
+- En el modo “A través de un proxy SOCKS5” la aplicación se conecta al proxy que indicaste para comprobarlo (`torrentclient/proxy_check.py` y `torrentclient/link_fetch.py` son los únicos módulos a los que la prueba permite usar `socket`).
 - En el “Monitor de recursos” de Windows, pestaña “Red”, solo deben verse conexiones con pares, trackers, DHT y tu router. La búsqueda de actualizaciones aparece ahí solo después de pulsar “Buscar actualizaciones…” o con la búsqueda automática activada, y solo hacia GitHub. No hay estadísticas.
 
 ## Cómo corregir una traducción

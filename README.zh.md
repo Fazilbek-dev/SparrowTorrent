@@ -57,6 +57,10 @@
 
 **监视文件夹。** “从文件夹添加 .torrent 文件”：把 .torrent 放进所选文件夹，它就会自动添加；文件会被重命名为“.torrent.added”。
 
+**按链接添加。** “链接”按钮接受磁力链接或 .torrent 文件的地址（http:// 或 https://）；也可以把链接从浏览器拖进来。文件走与种子相同的途径下载（开启“隐藏我的地址”时，通过代理或仅通过 VPN）。对于需要登录的网站，请在浏览器中下载 .torrent。
+
+**从 qBittorrent 和 uTorrent 导入。** 齿轮菜单 →“从其他程序导入…”（首次启动时程序会自己提议一次）。关闭旧程序并勾选种子：它们会连同文件夹、暂停状态、文件选择和分类一起迁移；文件留在原处。来自 qBittorrent 的无需重新检查，来自 uTorrent 的在文件检查之后。旧程序中不会有任何改变。
+
 **安静模式。** 窗口底部的小乌龟会开启安静限速（默认下载 1 MB/s，上传 205 KB/s），这样需要上网时种子不会碍事。在“设置 → 速度”中可以设置自己的限速，以及按时间和星期几的计划。
 
 **分享至。** “设置 → 常规”：不限制、直到分享量等于种子大小、24 小时或 7 天，之后暂停（“分享已完成”）或从列表中移除（文件保留）。单个种子可以在它的菜单里设置自己的值。
@@ -81,6 +85,8 @@
 
 ## 从其他客户端迁移下载
 
+从 qBittorrent、uTorrent 和 BitTorrent 迁移最简单的办法是一次全部导入：齿轮菜单 →“从其他程序导入…”。从其他程序迁移则手动操作：
+
 1. 把同一个 `.torrent` 文件或磁力链接添加到 Sparrow Torrent。
 2. 在添加窗口中，选择已下载文件所在的文件夹。
 3. 程序会自己检查这些文件（“检查中”状态），只下载缺少的部分。对于磁力链接，收到种子信息后才开始检查。
@@ -89,9 +95,9 @@
 
 ## 如何确认程序不会多用网络
 
-- 测试 `tests/test_no_network.py` 检查代码中没有被禁止的网络导入（`socket`、`urllib`、`http`、`ssl`、`requests`、`QtNetwork` 等）。唯一的例外是 `torrentclient/updater.py`：它可以使用 `urllib`、`ssl` 和 `http`，测试会检查其中所有地址都只指向 `https://github.com/Fazilbek-dev/SparrowTorrent/`。
+- 测试 `tests/test_no_network.py` 检查代码中没有被禁止的网络导入（`socket`、`urllib`、`http`、`ssl`、`requests`、`QtNetwork` 等）。例外有两个：`torrentclient/updater.py`：它可以使用 `urllib`、`ssl` 和 `http`，测试会检查其中所有地址都只指向 `https://github.com/Fazilbek-dev/SparrowTorrent/`；以及 `torrentclient/link_fetch.py`：它只会从你自己粘贴或拖入的链接（“链接”）下载 .torrent，并走与种子相同的途径。
 - `libtorrent` 模块只在 `torrentclient/engine.py` 中导入。
-- 在“通过 SOCKS5 代理”模式下，程序会连接你填写的代理来检查它（`torrentclient/proxy_check.py` 是除更新外，测试允许使用 `socket` 的唯一模块）。
+- 在“通过 SOCKS5 代理”模式下，程序会连接你填写的代理来检查它（`torrentclient/proxy_check.py` 和 `torrentclient/link_fetch.py` 是测试允许使用 `socket` 的仅有的两个模块）。
 - 在 Windows“资源监视器”的“网络”选项卡中，应该只看到与其他用户（peer）、Tracker、DHT 和你的路由器的连接。检查更新只有在点击“检查更新…”后或开启了自动检查时才会出现在那里，而且只连接 GitHub。没有任何统计。
 
 ## 如何修正翻译

@@ -57,6 +57,10 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 **Watched folder.** “Add .torrent files from a folder”: put a .torrent in the chosen folder and it's added by itself; the file is renamed to “.torrent.added”.
 
+**Add by link.** The “By link” button takes a magnet link or a .torrent file address (http:// or https://); you can also drag a link from the browser. The file is downloaded the same way torrents go (with “Hide my address” — through the proxy or only through the VPN). For sites that need you to sign in, download the .torrent in your browser.
+
+**Bringing torrents from qBittorrent and uTorrent.** Gear menu → “Bring in from another program…” (at the first start the app offers this by itself, once). Close the old program and tick the torrents — they come over with their folders, pause, file choices and categories; the files stay where they are. From qBittorrent without a recheck, from uTorrent after the files are checked. Nothing changes in the old program.
+
 **Quiet mode.** The turtle at the bottom of the window turns on quiet speed limits (by default 1 MB/s download, 205 KB/s upload) so torrents don't get in the way when you need the internet. In “Settings → Speed” you can set your own limits and a schedule by time and days of the week.
 
 **Share until.** “Settings → General”: no limit, until I've shared as much, 24 hours or 7 days, and then pause (“Sharing finished”) or remove from the list (the files stay). A torrent can have its own value in its menu.
@@ -81,6 +85,8 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 ## Moving downloads from another client
 
+From qBittorrent, uTorrent and BitTorrent it's easiest to bring everything over at once: gear menu → “Bring in from another program…”. From other programs, by hand:
+
 1. Add the same `.torrent` file or magnet link to Sparrow Torrent.
 2. In the add window, choose the folder where the downloaded files already are.
 3. The app checks those files by itself (the “Checking” state) and downloads only what's missing. For a magnet link, the check starts once the torrent info has arrived.
@@ -89,8 +95,8 @@ Numbers, sizes and time follow the language: “0.12×” in English, “0,12×�
 
 ## How to make sure the app doesn't use the network more than it should
 
-- The test `tests/test_no_network.py` checks that the code has no forbidden network imports (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` and others). The only exception is `torrentclient/updater.py`: it may use `urllib`, `ssl` and `http`, and the test checks that all addresses in it lead only to `https://github.com/Fazilbek-dev/SparrowTorrent/`.
-- In “Through a SOCKS5 proxy” mode the app connects to the proxy you entered to check it (`torrentclient/proxy_check.py` is the only module besides updates that the test allows to use `socket`).
+- The test `tests/test_no_network.py` checks that the code has no forbidden network imports (`socket`, `urllib`, `http`, `ssl`, `requests`, `QtNetwork` and others). The exceptions are `torrentclient/updater.py`: it may use `urllib`, `ssl` and `http`, and the test checks that all addresses in it lead only to `https://github.com/Fazilbek-dev/SparrowTorrent/`; and `torrentclient/link_fetch.py`: it downloads a .torrent only from a link you pasted or dragged in yourself (“By link”), the same way torrents go.
+- In “Through a SOCKS5 proxy” mode the app connects to the proxy you entered to check it (`torrentclient/proxy_check.py` and `torrentclient/link_fetch.py` are the only modules the test allows to use `socket`).
 - The `libtorrent` module is imported only in `torrentclient/engine.py`.
 - In Windows “Resource Monitor”, on the “Network” tab, you should see only connections to peers, trackers, DHT and your router. The update check shows up there only after you press “Check for updates…” or with automatic checking on, and only to GitHub. There are no statistics.
 

@@ -1,5 +1,16 @@
 # O‘zgarishlar jurnali
 
+## 0.6.2
+
+Torrentlarni boshqa dasturlardan olib keling: qBittorrent va uTorrent’dan — bir harakatda, qaytadan yuklab olmasdan. Va .torrent’ni unga havolani qo‘yish bilangina qo‘shing.
+
+- Tishli g‘ildirak menyusidagi “Boshqa dasturdan ko‘chirib olish…”: dastur ushbu kompyuterdagi qBittorrent, uTorrent va BitTorrent torrentlarini topadi va ularni belgi qo‘yiladigan ro‘yxat ko‘rinishida ko‘rsatadi. Fayllar joyida qoladi; jildlar, pauza, fayllar tanlovi va toifalar torrentlar bilan birga ko‘chadi. qBittorrent’dagi torrentlar qayta tekshirilmasdan darhol tayyor bo‘ladi; uTorrent’dagilar — fayllari tekshirilgandan keyin.
+- Ko‘chirishdan oldin eski dasturni yoping: Sparrow Torrent buni o‘zi so‘raydi. Uning ma’lumotlarida hech narsa o‘zgartirilmaydi va o‘chirilmaydi — hammasi joyida ekaniga ishonch hosil qilgach, torrentlarni u yerdan o‘zingiz olib tashlang.
+- Birinchi ishga tushirishda Sparrow Torrent topilgan torrentlarni ko‘chirish-ko‘chirmaslikni bir marta so‘raydi. Rad etsangiz, boshqa so‘ramaydi; menyudagi band qoladi.
+- “Tarqatish muddati…” ko‘chirilgan torrentlar uchun ko‘chirilgan paytdan boshlab hisoblanadi: eski dasturda ko‘p tarqatgan torrentlar darhol to‘xtab qolmaydi.
+- “Havola orqali” tugmasi (avval “Magnet havola”) ham magnet havolani, ham .torrent fayl manzilini (http:// yoki https://) qabul qiladi. Havolani brauzerdan oynaga sudrab ham olib o‘tish mumkin. Dastur faqat shu faylni va torrentlar yuradigan yo‘l bilan yuklab oladi: “Manzilimni yashirish” yoqilganda — proksi orqali yoki faqat VPN orqali.
+- Kirish talab qilinadigan saytlar havola bo‘yicha kirmasdan ochilganda torrent o‘rniga kirish sahifasini beradi va dastur buni aytadi. Bunday .torrent’ni brauzerda yuklab oling va ikki marta bosib oching.
+
 ## 0.6.1
 
 Fayllaringizda tartib: filmlar, musiqa, dasturlar va kitoblar o‘z jildlariga o‘zi joylashadi.

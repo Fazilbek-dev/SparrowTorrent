@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.2
+
+Bring your torrents over from other programs: from qBittorrent and uTorrent in one go, without downloading anything again. And add a .torrent just by pasting a link to it.
+
+- “Bring in from another program…” in the gear menu: the app finds the torrents of qBittorrent, uTorrent and BitTorrent on this computer and lists them with checkboxes. Files stay where they are; folders, pause, file choices and categories come along with the torrents. Torrents from qBittorrent are ready right away, without a recheck; torrents from uTorrent after their files are checked.
+- Close the old program before bringing torrents in: Sparrow Torrent asks you to. Nothing in its data is changed or deleted — remove the torrents there yourself once you've checked everything is in place.
+- At the first start Sparrow Torrent asks once whether to bring in the torrents it found. If you say no, it won't ask again; the menu item stays.
+- “Share until…” counts from the moment a torrent is brought in: torrents that shared a lot in the old program don't stop right away.
+- The “By link” button (formerly “Magnet link”) takes both a magnet link and a .torrent file address (http:// or https://). You can also drag a link from the browser onto the window. The app downloads only that file, and the same way torrents go: with “Hide my address” — through the proxy or only through the VPN.
+- Sites that need you to sign in return a sign-in page instead of the torrent when opened by link without signing in, and the app says so. Download such a .torrent in your browser and open it with a double click.
+
 ## 0.6.1
 
 Order in your files: movies, music, programs and books go into their own folders by themselves.

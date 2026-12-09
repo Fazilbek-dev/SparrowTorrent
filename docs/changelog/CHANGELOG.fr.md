@@ -1,5 +1,16 @@
 # Journal des modifications
 
+## 0.6.2
+
+Rapatriez vos torrents depuis d’autres programmes : depuis qBittorrent et uTorrent en une seule fois, sans rien retélécharger. Et ajoutez un .torrent en collant simplement un lien vers lui.
+
+- « Importer depuis un autre programme… » dans le menu de l’engrenage : l’application trouve les torrents de qBittorrent, uTorrent et BitTorrent sur cet ordinateur et les affiche dans une liste avec des cases à cocher. Les fichiers restent où ils sont ; les dossiers, la pause, le choix des fichiers et les catégories suivent avec les torrents. Les torrents de qBittorrent sont prêts tout de suite, sans revérification ; ceux d’uTorrent après la vérification de leurs fichiers.
+- Fermez l’ancien programme avant d’importer les torrents : Sparrow Torrent vous le demande lui-même. Rien n’est modifié ni supprimé dans ses données : retirez-y les torrents vous-même une fois sûr que tout est en place.
+- Au premier lancement, Sparrow Torrent demande une seule fois s’il faut importer les torrents trouvés. Si vous refusez, il ne redemande plus ; l’entrée du menu reste.
+- « Partager jusqu’à… » compte à partir du moment de l’importation : les torrents qui ont beaucoup partagé dans l’ancien programme ne s’arrêtent pas aussitôt.
+- Le bouton « Par lien » (anciennement « Lien magnet ») accepte aussi bien un lien magnet que l’adresse d’un fichier .torrent (http:// ou https://). Vous pouvez aussi faire glisser un lien du navigateur sur la fenêtre. L’application ne télécharge que ce fichier, et par le même chemin que les torrents : avec « Masquer mon adresse », via le proxy ou uniquement via le VPN.
+- Les sites qui demandent une connexion renvoient, pour un lien ouvert sans connexion, la page de connexion et non le torrent, et l’application le dit. Téléchargez ce .torrent dans le navigateur et ouvrez-le par un double-clic.
+
 ## 0.6.1
 
 De l’ordre dans vos fichiers : les films, la musique, les programmes et les livres se rangent tout seuls dans leurs dossiers.

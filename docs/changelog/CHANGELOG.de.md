@@ -1,5 +1,16 @@
 # Änderungsprotokoll
 
+## 0.6.2
+
+Torrents aus anderen Programmen übernehmen: aus qBittorrent und uTorrent in einem Zug, ohne etwas erneut herunterzuladen. Und eine .torrent-Datei einfach durch Einfügen eines Links hinzufügen.
+
+- „Aus anderem Programm übernehmen…“ im Zahnrad-Menü: Das Programm findet die Torrents von qBittorrent, uTorrent und BitTorrent auf diesem Computer und zeigt sie als Liste mit Häkchen. Die Dateien bleiben, wo sie sind; Ordner, Pause, Dateiauswahl und Kategorien werden mit den Torrents übernommen. Torrents aus qBittorrent stehen sofort bereit, ohne erneute Prüfung; Torrents aus uTorrent nach der Prüfung ihrer Dateien.
+- Schließen Sie das alte Programm, bevor Sie Torrents übernehmen: Sparrow Torrent fordert Sie selbst dazu auf. An seinen Daten wird nichts geändert oder gelöscht – entfernen Sie die Torrents dort selbst, wenn Sie sich überzeugt haben, dass alles an seinem Platz ist.
+- Beim ersten Start fragt Sparrow Torrent einmal, ob die gefundenen Torrents übernommen werden sollen. Lehnen Sie ab, fragt es nicht wieder; der Menüpunkt bleibt.
+- „Teilen bis…“ zählt ab dem Moment der Übernahme: Torrents, die im alten Programm schon viel geteilt haben, werden nicht sofort gestoppt.
+- Die Schaltfläche „Per Link“ (früher „Magnet-Link“) nimmt sowohl einen Magnet-Link als auch eine .torrent-Dateiadresse (http:// oder https://) entgegen. Einen Link können Sie auch aus dem Browser auf das Fenster ziehen. Das Programm lädt nur diese Datei herunter, und zwar auf demselben Weg wie die Torrents: bei „Meine Adresse verbergen“ über den Proxy oder nur über das VPN.
+- Seiten, die eine Anmeldung verlangen, liefern bei einem Link ohne Anmeldung die Anmeldeseite statt des Torrents, und das Programm sagt das auch. Laden Sie eine solche .torrent-Datei im Browser herunter und öffnen Sie sie per Doppelklick.
+
 ## 0.6.1
 
 Ordnung in Ihren Dateien: Filme, Musik, Programme und Bücher landen von selbst in ihren eigenen Ordnern.

@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.6.2
+
+Trae tus torrents de otros programas: de qBittorrent y uTorrent de una vez, sin descargar nada otra vez. Y añade un .torrent con solo pegar un enlace a él.
+
+- “Traer desde otro programa…” en el menú del engranaje: el programa encuentra los torrents de qBittorrent, uTorrent y BitTorrent en este equipo y los muestra en una lista con casillas. Los archivos se quedan donde están; las carpetas, la pausa, la selección de archivos y las categorías pasan junto con los torrents. Los torrents de qBittorrent quedan listos al instante, sin volver a comprobar; los de uTorrent, después de comprobar sus archivos.
+- Cierra el programa anterior antes de traer los torrents: Sparrow Torrent te lo pide él mismo. En sus datos no se cambia ni se borra nada: quita allí los torrents tú mismo cuando compruebes que todo está en su sitio.
+- En el primer inicio Sparrow Torrent pregunta una vez si quieres traer los torrents que ha encontrado. Si dices que no, no vuelve a preguntar; la opción del menú se queda.
+- “Compartir hasta…” cuenta desde el momento en que se trae el torrent: los torrents que ya compartieron mucho en el programa anterior no se detienen enseguida.
+- El botón “Por enlace” (antes “Enlace magnet”) acepta tanto un enlace magnet como la dirección de un archivo .torrent (http:// o https://). También puedes arrastrar un enlace del navegador a la ventana. El programa descarga solo ese archivo y por el mismo camino que los torrents: con “Ocultar mi dirección”, a través del proxy o solo a través de la VPN.
+- Los sitios que exigen iniciar sesión devuelven, al abrirlos por enlace sin sesión, la página de inicio de sesión en lugar del torrent, y el programa lo avisa. Descarga ese .torrent en el navegador y ábrelo con doble clic.
+
 ## 0.6.1
 
 Orden en tus archivos: las películas, la música, los programas y los libros se colocan solos en sus carpetas.
