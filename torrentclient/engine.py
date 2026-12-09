@@ -485,6 +485,41 @@ def single_file_folder(name: str) -> str:
     return p.stem.rstrip(". ") or p.name
 
 
+def _resume_files_present(atp, save_path: str) -> bool:
+    """Данные возобновления другой программы можно принять без проверки: каждый файл, в
+    котором по ним есть скачанные куски, лежит на месте и нужного размера."""
+    pieces = list(atp.have_pieces)
+    if not any(pieces):
+        return True
+    ti = atp.ti
+    layout = ti.layout()
+    renamed = dict(atp.renamed_files)
+    for i in _regular_files(layout):
+        size = layout.file_size(i)
+        if size == 0:
+            continue
+        first = ti.map_file(i, 0, 0).piece
+        last = ti.map_file(i, size - 1, 0).piece
+        if not any(pieces[p] for p in range(first, min(last + 1, len(pieces)))):
+            continue
+        path = os.path.join(save_path, renamed.get(i, layout.file_path(i)))
+        try:
+            if os.path.getsize(path) != size:
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def _root_renames(layout, root: str) -> dict[int, str]:
+    """Папка (или одиночный файл) торрента переименована в другой программе: {индекс: путь}."""
+    out = {}
+    for i in _regular_files(layout):
+        parts = Path(layout.file_path(i)).parts
+        out[i] = str(Path(root, *parts[1:])) if len(parts) > 1 else root
+    return out
+
+
 def _subfolder_renames(layout, subfolder: bool) -> dict[int, str]:
     """Переименования обычных файлов для режима «отдельная папка»: {индекс: новый путь}.
 
@@ -911,6 +946,68 @@ class Engine:
         self._storage.save_torrent_file(tid, torrent)
         return tid
 
+    # --- перенос из других программ (0.6.2) ---
+
+    def import_entry(self, entry, category: str | None) -> str:
+        """Торрент из qBittorrent / uTorrent / BitTorrent (`importers.ImportEntry`). Файлы не
+        двигаются. qBittorrent — по его данным возобновления, без перепроверки; uTorrent —
+        как .torrent в его папку, libtorrent проверяет файлы. «Раздавать до…» считается с
+        момента переноса (`seed_from`). Уже есть — `AlreadyAddedError`."""
+        start = entry.state != "paused"
+        meta: dict = {"imported_from": entry.program}
+        if category:
+            meta["category"] = category
+        if entry.resume is not None and entry.magnet is None:
+            atp = lt.read_resume_data(entry.resume)
+            if atp.ti is None:
+                atp.ti = lt.load_torrent_buffer(entry.torrent).ti
+            if entry.target_dir:
+                meta |= _order_meta(None, entry.target_dir, True)
+            if not _resume_files_present(atp, entry.save_path):
+                # Данные говорят «скачано», а файлов нет или размер другой: libtorrent поверил бы
+                # им и раздавал пустоту. Полная проверка; чего нет — качается туда же.
+                log.info("Файлы перенесённого торрента %s не на месте: полная проверка",
+                         entry.name)
+                atp.have_pieces = []
+                atp.verified_pieces = []
+                atp.unfinished_pieces = {}
+            meta["seed_from"] = [int(atp.total_uploaded), int(atp.finished_time)]
+            tid = self._add(atp, atp.ti.info_hashes(), entry.save_path, start, "normal", meta)
+            data = entry.torrent or b"d4:info" + bytes(atp.ti.info_section()) + b"e"
+            self._storage.save_torrent_file(tid, data)
+            return tid
+        if entry.magnet is not None:
+            trackers = []
+            if entry.resume is not None:
+                try:
+                    trackers = list(lt.read_resume_data(entry.resume).trackers)
+                except RuntimeError:
+                    trackers = []
+            tid = self.add_magnet(entry.magnet, entry.save_path, start, category=category)
+            for url in trackers:
+                self._handles[tid].add_tracker({"url": url})
+            self._meta_update(tid, imported_from=entry.program, seed_from=[0, 0])
+            return tid
+        atp = lt.load_torrent_buffer(entry.torrent)
+        layout = atp.ti.layout()
+        if entry.file_priorities is not None:
+            atp.file_priorities = _file_priorities(layout, entry.file_priorities)
+        if entry.root_name:
+            atp.renamed_files = _root_renames(layout, entry.root_name)
+        meta["seed_from"] = [0, 0]
+        if not start:
+            # Остановленный в uTorrent: libtorrent не проверяет файлы у торрента на паузе, и он
+            # показывал бы 0 %. Проверка без скачивания (upload_mode), затем пауза.
+            meta["check_then_pause"] = True
+            atp.flags = int(atp.flags) | int(lt.torrent_flags.upload_mode)
+        tid = self._add(atp, atp.ti.info_hashes(), entry.save_path, True, "normal", meta)
+        self._storage.save_torrent_file(tid, entry.torrent)
+        return tid
+
+    def imported_from(self, tid: str) -> str | None:
+        """Из какой программы перенесён торрент (`qbittorrent`, `utorrent`, `bittorrent`)."""
+        return self._meta.get(tid, {}).get("imported_from")
+
     def network_reach(self) -> tuple[str, bool | None]:
         """Внешний адрес ("" — неизвестен) и открыт ли порт на роутере (None — не знаем)."""
         return self.external_address, self.port_mapped
@@ -1307,6 +1404,10 @@ class Engine:
             if limit == "none":
                 continue
             uploaded, wanted, seconds, at = self._seed_stats.get(tid, (0, 0, 0, now))
+            # Перенесённый торрент (0.6.2): считается то, что отдано и прошло после переноса.
+            base_up, base_seconds = self._meta.get(tid, {}).get("seed_from") or (0, 0)
+            uploaded = max(uploaded - base_up, 0)
+            seconds = max(seconds - base_seconds, 0)
             if seed_limit_reached(limit, uploaded, wanted, seconds + int(now - at)):
                 done.append(tid)
         if not done:
@@ -1325,6 +1426,14 @@ class Engine:
 
     def _torrent_alert(self, tid: str, a) -> list[Event]:
         if isinstance(a, lt.state_changed_alert):
+            if (a.state not in _CHECKING and a.state != lt.torrent_status.allocating
+                    and self._meta.get(tid, {}).get("check_then_pause")):
+                # Перенесённый остановленным (0.6.2): файлы проверены — на паузу, как был.
+                a.handle.unset_flags(lt.torrent_flags.upload_mode)
+                self.pause([tid])
+                self._meta[tid].pop("check_then_pause", None)
+                self._save_meta()
+                return []
             if a.state == lt.torrent_status.downloading:
                 self._downloading.add(tid)
         elif isinstance(a, lt.torrent_finished_alert):
