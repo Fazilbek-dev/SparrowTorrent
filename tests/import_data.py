@@ -75,14 +75,22 @@ def write_qbt(pl: Places, payload: Payload, resume: dict, *, torrent_file: bool 
     return backup / f"{ih}.fastresume"
 
 
+def _encoded(value):
+    """Строки — в байты, и внутри списков (`targets`)."""
+    if isinstance(value, str):
+        return value.encode()
+    if isinstance(value, list):
+        return [_encoded(v) for v in value]
+    return value
+
+
 def write_ut(folder: str, entries: dict[str, dict], torrents: dict[str, str]) -> None:
     """`resume.dat` в `folder` (+ служебные ключи) и .torrent-файлы рядом (имя → путь)."""
     root = Path(folder)
     root.mkdir(parents=True, exist_ok=True)
     data = {b".fileguard": b"0123456789ABCDEF", b"rec": {b"x": 1}}
     for name, values in entries.items():
-        data[name.encode()] = {k.encode(): (v.encode() if isinstance(v, str) else v)
-                               for k, v in values.items()}
+        data[name.encode()] = {k.encode(): _encoded(v) for k, v in values.items()}
     (root / "resume.dat").write_bytes(lt.bencode(data))
     for name, src in torrents.items():
         shutil.copyfile(src, root / name)

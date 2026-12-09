@@ -1280,7 +1280,9 @@ class MainWindow(QMainWindow):
             self._handling = False
 
     def _handle_one(self, req: AddRequest, arrived: float) -> None:
-        log.info("Запрос на добавление: %s %s", req.kind, req.value)
+        # Ссылка на .torrent часто несёт личный ключ трекера (passkey): в журнал — только сайт.
+        shown = link_fetch.site_of(req.value) if req.kind == "link" else req.value
+        log.info("Запрос на добавление: %s %s", req.kind, shown)
         key = _request_key(req)
         prev = self._handled.get(key)
         # Повтор: пришёл, пока такой же запрос ещё обрабатывался, или вскоре после того, как

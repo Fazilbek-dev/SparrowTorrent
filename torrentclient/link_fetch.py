@@ -17,7 +17,7 @@ import threading
 import time
 from dataclasses import dataclass
 from typing import Literal
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 LIMIT = 10 * 1024 * 1024
 TIMEOUT = 30.0
@@ -26,6 +26,7 @@ CHUNK = 64 * 1024
 USER_AGENT = "SparrowTorrent"
 
 _REDIRECTS = {301, 302, 303, 307, 308}
+_SAFE = "/%:@!$&'()*+,;=?~"
 
 
 class FetchError(Exception):
@@ -73,6 +74,15 @@ def is_link(text: str) -> bool:
         return bool(urlsplit(s).hostname)
     except ValueError:
         return False
+
+
+def site_of(url: str) -> str:
+    """«https://сайт/…» — для журнала: без пути и параметров (в них бывает личный ключ)."""
+    try:
+        parts = urlsplit(url.strip())
+        return f"{parts.scheme}://{parts.hostname}/…"
+    except ValueError:
+        return "?"
 
 
 def route_for(settings, proxy_password: str, vpn_addresses: list[str]) -> Route:
@@ -250,7 +260,9 @@ def _one(url: str, route: Route, abort: _Abort, limit: int) -> tuple[int, str | 
         raise FetchError("only http and https links are supported")
     cls = _Https if scheme == "https" else _Http
     conn = cls(host, port or (443 if scheme == "https" else 80), route, abort)
-    path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    # Русские буквы в адресе — процентной записью; уже закодированное (%XX) не трогается.
+    path = quote(parts.path or "/", safe=_SAFE) + (f"?{quote(parts.query, safe=_SAFE)}"
+                                                   if parts.query else "")
     try:
         conn.request("GET", path, headers={"User-Agent": USER_AGENT, "Accept": "*/*",
                                            "Accept-Encoding": "identity",

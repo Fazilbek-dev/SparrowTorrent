@@ -2179,3 +2179,13 @@ def test_offer_import_skips_torrents_already_here(window, engine, tmp_path, payl
     window.offer_import()
     assert asked == []
     assert window._settings.import_offered
+
+
+def test_link_passkey_is_not_logged(window, engine, dialogs, fetched, messages, caplog):
+    import logging
+    from torrentclient.link_fetch import FetchCancelled
+    fetched.error = FetchCancelled("cancelled")
+    caplog.set_level(logging.INFO)
+    window.handle_requests([AddRequest("link", "https://tracker.example/dl.php?id=1&passkey=SECRET")])
+    assert "SECRET" not in caplog.text
+    assert "tracker.example" in caplog.text

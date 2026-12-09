@@ -293,3 +293,39 @@ def test_running():
 
 def test_process_names_sees_this_python():
     assert "python.exe" in importers.process_names()
+
+
+def test_ut_suffix_and_targets_count_as_present(pl, payload):
+    folder = payload.parent / NAME
+    (folder / "серия 2.bin").rename(folder / "серия 2.bin.!ut")
+    (folder / "серия 1.bin").rename(folder / "первая.bin")
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut_values(folder, completed_on=0,
+                                                         targets=[[0, str(folder / "первая.bin")]])},
+             {f"{NAME}.torrent": payload.torrent})
+    [e] = _one(find(pl, describe_torrent), "utorrent").entries
+    assert not e.files_missing
+    assert e.renames == {0: str(Path(NAME, "первая.bin")), 1: str(Path(NAME, "серия 2.bin.!ut"))}
+    assert e.unsuffix == {1: str(Path(NAME, "серия 2.bin"))}
+
+
+
+def test_qbt_partial_pieces_are_not_finished(pl, payload):
+    """libtorrent 2: упакованные биты; первая часть не скачана — не «раздаётся»."""
+    r = resume_of(payload, str(payload.parent))
+    r[b"pieces"] = b"\x7f" + r[b"pieces"][1:]
+    write_qbt(pl, payload, r)
+    assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].state == "downloading"
+
+
+def test_qbt_libtorrent_12_format(pl, payload):
+    """qBittorrent на libtorrent 1.2: байт на часть."""
+    import libtorrent as lt
+    n = lt.load_torrent_buffer(Path(payload.torrent).read_bytes()).ti.num_pieces()
+    r = resume_of(payload, str(payload.parent))
+    r[b"file-version"] = 1
+    r[b"pieces"] = b"\x01" * n
+    write_qbt(pl, payload, r)
+    assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].state == "seeding"
+    r[b"pieces"] = b"\x01" * (n - 1) + b"\x00"
+    write_qbt(pl, payload, r)
+    assert _one(find(pl, describe_torrent), "qbittorrent").entries[0].state == "downloading"

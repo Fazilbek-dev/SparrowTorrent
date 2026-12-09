@@ -223,3 +223,110 @@ def test_files_of_missing_torrent_are_downloaded_where_they_were(make_engine, tm
     wait_until(lambda: any(isinstance(ev, TorrentFinished) for ev in events), leech, seed,
                events=events, timeout=60)
     assert (old / NAME / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+# --- после итоговой проверки ---
+
+def test_ut_stopped_unfinished_resumed_finishes(make_engine, tmp_path, payload):
+    """Остановленный в uTorrent недокачанный: после проверки — пауза; «Продолжить» — докачан,
+    с событием «Скачано» (уведомление, пометка «из интернета», перенос из временной папки)."""
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    part = tmp_path / "part"
+    shutil.copytree(payload.parent, part)
+    (part / NAME / "серия 2.bin").unlink()
+    pl = places(tmp_path / "progs")
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut(part / NAME, started=0, completed_on=0)},
+             {f"{NAME}.torrent": payload.torrent})
+    leech = make_engine("leech")
+    tid = leech.import_entry(_entry(pl, "utorrent"), None)
+    wait_until(lambda: _view(leech, tid).state == "paused" and _view(leech, tid).progress > 0,
+               leech)
+    leech.resume([tid])
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: any(isinstance(ev, TorrentFinished) for ev in events), leech, seed,
+               events=events, timeout=60)
+
+
+def _claim_first(resume: dict, n: int, total: int) -> None:
+    """Данные возобновления libtorrent 2 «скачаны только первые n частей» (упакованные биты)."""
+    bits = [i < n for i in range(total)]
+    resume[b"pieces"] = bytes(sum(1 << (7 - k) for k in range(8) if i + k < total and bits[i + k])
+                              for i in range(0, total, 8))
+    resume.pop(b"trees", None)
+
+
+def test_qbt_sparse_unfinished_file_is_trusted(make_engine, tmp_path, payload):
+    """qBittorrent на libtorrent 1.2: недокачанный файл короче полного — не повод проверять."""
+    import libtorrent as lt
+    pl = places(tmp_path / "progs")
+    r = resume_of(payload, str(payload.parent))
+    ti = lt.load_torrent_buffer(open(payload.torrent, "rb").read()).ti
+    plen = ti.piece_length()
+    fs = ti.layout()
+    regular = [i for i in range(fs.num_files())
+               if not int(fs.file_flags(i)) & int(lt.file_storage.flag_pad_file)]
+    first2 = ti.map_file(regular[1], 0, 0).piece  # первая часть второго файла
+    _claim_first(r, first2 + 2, ti.num_pieces())
+    write_qbt(pl, payload, r)
+    f2 = payload.parent / NAME / "серия 2.bin"
+    f2.write_bytes(f2.read_bytes()[:2 * plen])  # как разреженный файл старой версии
+    f1 = payload.parent / NAME / "серия 1.bin"
+    data = bytearray(f1.read_bytes())
+    data[0] ^= 0xFF  # проверка нашла бы испорченную первую часть
+    f1.write_bytes(bytes(data))
+    e = make_engine()
+    tid = e.import_entry(_entry(pl), None)
+    wait_until(lambda: _view(e, tid).state not in ("checking",) and _view(e, tid).progress > 0, e)
+    assert e._handles[tid].status().pieces[0]
+
+
+def test_qbt_stopped_with_missing_file_is_checked_then_paused(make_engine, tmp_path, payload):
+    pl = places(tmp_path / "progs")
+    r = resume_of(payload, str(payload.parent))
+    r[b"paused"], r[b"auto_managed"] = 1, 0
+    write_qbt(pl, payload, r)
+    (payload.parent / NAME / "серия 2.bin").unlink()
+    e = make_engine()
+    tid = e.import_entry(_entry(pl), None)
+    wait_until(lambda: _view(e, tid).state == "paused" and 0.5 < _view(e, tid).progress < 1, e)
+
+
+def test_ut_unfinished_suffix_and_renamed_file(make_engine, tmp_path, payload):
+    """«.!ut» у недокачанного и файл, переименованный в uTorrent: данные найдены, ничего не
+    качается заново; по окончании «.!ut» снимается, переименование остаётся."""
+    folder = payload.parent / NAME
+    (folder / "серия 2.bin").rename(folder / "серия 2.bin.!ut")
+    (folder / "серия 1.bin").rename(folder / "первая.bin")
+    pl = places(tmp_path / "progs")
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut(folder, completed_on=0,
+                                                  targets=[[0, str(folder / "первая.bin")]])},
+             {f"{NAME}.torrent": payload.torrent})
+    entry = _entry(pl, "utorrent")
+    assert not entry.files_missing
+    e = make_engine()
+    tid = e.import_entry(entry, None)
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    wait_until(lambda: (folder / "серия 2.bin").exists(), e)
+    assert not (folder / "серия 2.bin.!ut").exists()
+    assert (folder / "первая.bin").read_bytes() == payload.file1_bytes
+    assert not (folder / "серия 1.bin").exists()
+
+
+def test_qbt_per_torrent_limits_are_not_carried(make_engine, tmp_path, payload):
+    import libtorrent as lt
+    pl = places(tmp_path / "progs")
+    r = resume_of(payload, str(payload.parent))
+    r[b"upload_rate_limit"] = 1000
+    r[b"download_rate_limit"] = 1000
+    r[b"super_seeding"] = 1
+    r[b"share_mode"] = 1
+    write_qbt(pl, payload, r)
+    e = make_engine()
+    tid = e.import_entry(_entry(pl), None)
+    h = e._handles[tid]
+    assert h.upload_limit() <= 0 and h.download_limit() <= 0
+    flags = int(h.flags())
+    assert not flags & int(lt.torrent_flags.super_seeding)
+    assert not flags & int(lt.torrent_flags.share_mode)

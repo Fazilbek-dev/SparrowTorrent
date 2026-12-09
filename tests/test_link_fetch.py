@@ -228,3 +228,29 @@ def test_limits():
     assert link_fetch.LIMIT == 10 * 1024 * 1024
     assert link_fetch.TIMEOUT == 30.0
     assert link_fetch.MAX_REDIRECTS == 5
+
+
+class _UnicodeHandler(_Handler):
+    def do_GET(self):  # noqa: N802
+        self.server.requests.append((self.path, dict(self.headers), self.client_address[0]))
+        if self.path == "/%D1%84%D0%B0%D0%B9%D0%BB.torrent?%D0%B8%D0%BC%D1%8F=%D1%8F":
+            self._send(200, TORRENT)
+        else:
+            self._send(404)
+
+
+def test_non_ascii_link_is_percent_encoded():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _UnicodeHandler)
+    srv.daemon_threads = True
+    srv.requests = []
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        got = fetch(f"http://127.0.0.1:{srv.server_port}/файл.torrent?имя=я", DIRECT)
+        assert got.torrent == TORRENT
+        # Уже закодированная ссылка не кодируется второй раз.
+        got = fetch(f"http://127.0.0.1:{srv.server_port}"
+                    "/%D1%84%D0%B0%D0%B9%D0%BB.torrent?%D0%B8%D0%BC%D1%8F=%D1%8F", DIRECT)
+        assert got.torrent == TORRENT
+    finally:
+        srv.shutdown()
+        srv.server_close()

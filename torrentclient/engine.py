@@ -502,13 +502,23 @@ def _resume_files_present(atp, save_path: str) -> bool:
         last = ti.map_file(i, size - 1, 0).piece
         if not any(pieces[p] for p in range(first, min(last + 1, len(pieces)))):
             continue
+        # Старые версии (libtorrent 1.2) пишут разреженно: недокачанный файл длиной до конца
+        # последней скачанной части — нормален. Короче или длиннее полного — нет.
+        claimed = max(p for p in range(first, min(last + 1, len(pieces))) if pieces[p])
+        needed = min((claimed + 1) * ti.piece_length() - layout.file_offset(i), size)
         path = os.path.join(save_path, renamed.get(i, layout.file_path(i)))
         try:
-            if os.path.getsize(path) != size:
-                return False
+            actual = os.path.getsize(path)
         except OSError:
             return False
+        if not needed <= actual <= size:
+            return False
     return True
+
+
+# Режимы торрента из чужих данных возобновления, которые в Sparrow не видны и не снимаются.
+_IMPORT_DROP_FLAGS = (int(lt.torrent_flags.super_seeding) | int(lt.torrent_flags.share_mode)
+                      | int(lt.torrent_flags.upload_mode) | int(lt.torrent_flags.seed_mode))
 
 
 def _root_renames(layout, root: str) -> dict[int, str]:
@@ -601,6 +611,7 @@ def _remove_empty_dirs(d: Path) -> None:
 class TorrentMeta:
     name: str  # имя торрента (корневая папка многофайлового, имя одиночного файла)
     files: list[tuple[str, int]]  # (путь внутри торрента, размер), без pad-файлов
+    pieces: int = 0  # число частей (заполняет describe_torrent)
 
 
 def describe_torrent(data: bytes) -> tuple[str, TorrentMeta]:
@@ -609,7 +620,8 @@ def describe_torrent(data: bytes) -> tuple[str, TorrentMeta]:
     ti = lt.load_torrent_buffer(data).ti
     layout = ti.layout()
     return _tid(ti.info_hashes()), TorrentMeta(
-        ti.name(), [(layout.file_path(i), layout.file_size(i)) for i in _regular_files(layout)])
+        ti.name(), [(layout.file_path(i), layout.file_size(i)) for i in _regular_files(layout)],
+        ti.num_pieces())
 
 
 def read_torrent(path: str) -> TorrentMeta:
@@ -963,14 +975,24 @@ class Engine:
                 atp.ti = lt.load_torrent_buffer(entry.torrent).ti
             if entry.target_dir:
                 meta |= _order_meta(None, entry.target_dir, True)
+            # Ограничения и режимы отдельного торрента из qBittorrent в Sparrow не видны и не
+            # снимаются: торрент остался бы медленным без объяснения.
+            atp.upload_limit = -1
+            atp.download_limit = -1
+            atp.flags = int(atp.flags) & ~_IMPORT_DROP_FLAGS
             if not _resume_files_present(atp, entry.save_path):
-                # Данные говорят «скачано», а файлов нет или размер другой: libtorrent поверил бы
-                # им и раздавал пустоту. Полная проверка; чего нет — качается туда же.
+                # Данные говорят «скачано», а файлов нет или они короче скачанного: libtorrent
+                # поверил бы им и раздавал пустоту. Полная проверка; чего нет — качается туда же.
                 log.info("Файлы перенесённого торрента %s не на месте: полная проверка",
                          entry.name)
                 atp.have_pieces = []
                 atp.verified_pieces = []
                 atp.unfinished_pieces = {}
+                if not start:
+                    # Торрент на паузе libtorrent не проверяет: показывал бы 0 %.
+                    meta["check_then_pause"] = True
+                    atp.flags = int(atp.flags) | int(lt.torrent_flags.upload_mode)
+                    start = True
             meta["seed_from"] = [int(atp.total_uploaded), int(atp.finished_time)]
             tid = self._add(atp, atp.ti.info_hashes(), entry.save_path, start, "normal", meta)
             data = entry.torrent or b"d4:info" + bytes(atp.ti.info_section()) + b"e"
@@ -992,8 +1014,15 @@ class Engine:
         layout = atp.ti.layout()
         if entry.file_priorities is not None:
             atp.file_priorities = _file_priorities(layout, entry.file_priorities)
-        if entry.root_name:
+        regular = _regular_files(layout)
+        if entry.renames:
+            # Файлы, переименованные в uTorrent, и недокачанные с «.!ut»: там их данные.
+            atp.renamed_files = {regular[i]: p for i, p in entry.renames.items()
+                                 if 0 <= i < len(regular)}
+        elif entry.root_name:
             atp.renamed_files = _root_renames(layout, entry.root_name)
+        if entry.unsuffix:
+            meta["unsuffix"] = {str(i): p for i, p in entry.unsuffix.items()}
         meta["seed_from"] = [0, 0]
         if not start:
             # Остановленный в uTorrent: libtorrent не проверяет файлы у торрента на паузе, и он
@@ -1272,7 +1301,17 @@ class Engine:
                         self._moved(tid, a)
 
     def _move_finished(self, tid: str) -> None:
-        """Докачан: из временной папки — в папку назначения."""
+        """Докачан: из временной папки — в папку назначения. Перенесённый из uTorrent — сначала
+        снять «.!ut» с имён файлов (0.6.2)."""
+        unsuffix = self._meta.get(tid, {}).pop("unsuffix", None)
+        if unsuffix:
+            h = self._handles.get(tid)
+            if h is not None and h.torrent_file() is not None:
+                regular = _regular_files(h.torrent_file().layout())
+                for i, path in unsuffix.items():
+                    if 0 <= int(i) < len(regular):
+                        h.rename_file(regular[int(i)], path)
+            self._save_meta()
         target = self._meta.get(tid, {}).get("target_dir")
         if target and self._meta[tid].get("incomplete"):
             self.move(tid, target)
@@ -1433,6 +1472,10 @@ class Engine:
                 self.pause([tid])
                 self._meta[tid].pop("check_then_pause", None)
                 self._save_meta()
+                if a.state == lt.torrent_status.downloading:
+                    # Продолжат позже — состояние libtorrent уже не сменится: без этого не было
+                    # бы «Скачано» (уведомление, пометка «из интернета», перенос).
+                    self._downloading.add(tid)
                 return []
             if a.state == lt.torrent_status.downloading:
                 self._downloading.add(tid)

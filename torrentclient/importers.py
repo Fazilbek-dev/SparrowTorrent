@@ -64,6 +64,11 @@ class ImportEntry:
     target_dir: str | None = None
     files_missing: bool = False
     broken: bool = False
+    # uTorrent: где лежит каждый файл, если не там, где по торренту (номер обычного файла →
+    # путь от save_path): переименованные в uTorrent и недокачанные с «.!ut»/«.!bt».
+    renames: dict[int, str] | None = None
+    # Какие из них по окончании переименовать обратно (снять «.!ut»): номер → путь.
+    unsuffix: dict[int, str] | None = None
 
 
 @dataclass
@@ -211,15 +216,23 @@ def _qbt_state(r: dict, finished: bool) -> State:
     return "seeding" if finished else "downloading"
 
 
-def _qbt_finished(r: dict, num_pieces: int | None) -> bool:
+def _have(r: dict, num_pieces: int) -> list[bool]:
+    """Скачанные части из данных возобновления: libtorrent 1.2 (`file-version` 1) пишет байт на
+    часть (бит 0 — есть), libtorrent 2.x — упакованные биты, старший бит первого байта первый."""
+    pieces = r.get(b"pieces")
+    if not isinstance(pieces, bytes):
+        return []
+    if _int(r, b"file-version") == 1:
+        return [bool(b & 1) for b in pieces[:num_pieces]]
+    bits = [bool(byte >> (7 - k) & 1) for byte in pieces for k in range(8)]
+    return bits[:num_pieces]
+
+
+def _qbt_finished(r: dict, num_pieces: int) -> bool:
     if _int(r, b"qBt-seedStatus"):
         return True
-    pieces = r.get(b"pieces")
-    if not isinstance(pieces, bytes) or not pieces:
-        return False
-    if num_pieces is not None and len(pieces) < num_pieces:
-        return False
-    return all(b & 1 for b in pieces)
+    have = _have(r, num_pieces)
+    return num_pieces > 0 and len(have) == num_pieces and all(have)
 
 
 def _hex_hash(r: dict) -> str | None:
@@ -253,7 +266,7 @@ def _qbt_entry(fast: Path, describe: Describe, categories: dict[str, str]) -> Im
     name = _text(r.get(b"qBt-name", b"")) or (meta.name if meta is not None else "") \
         or _text(r.get(b"name", b"")) or tid
     category = _text(r.get(b"qBt-category", b"")) or None
-    finished = meta is not None and _qbt_finished(r, None)
+    finished = meta is not None and _qbt_finished(r, getattr(meta, "pieces", 0))
     state = _qbt_state(r, finished)
     target = None
     final = _text(r.get(b"qBt-savePath", b""))
@@ -262,7 +275,7 @@ def _qbt_entry(fast: Path, describe: Describe, categories: dict[str, str]) -> Im
         target = os.path.normpath(final)
     pieces = r.get(b"pieces")
     downloaded = (_int(r, b"total_downloaded") > 0 or finished
-                  or (isinstance(pieces, bytes) and any(b & 1 for b in pieces)))
+                  or (isinstance(pieces, bytes) and any(pieces)))
     entry = ImportEntry("qbittorrent", tid, name, 0, save_path, state, category,
                         categories.get(category, "") if category else "", torrent, resume,
                         target_dir=target)
@@ -330,9 +343,51 @@ def _ut_entry(program: str, folder: Path, key: bytes, r: dict,
     entry = ImportEntry(program, tid, caption, sum(s for _, s in meta.files), save_path, state,
                         category, "", torrent, None, file_priorities=priorities,
                         root_name=root_name)
-    entry.files_missing = downloaded and not _files_present(save_path, meta.files, root_name,
-                                                            meta.name)
+    paths, renames, unsuffix = _ut_paths(r, meta, save_path, root_name)
+    entry.renames = renames or None
+    entry.unsuffix = unsuffix or None
+    entry.files_missing = downloaded and not any(
+        os.path.isfile(os.path.join(save_path, p)) for p in paths)
     return entry
+
+
+_SUFFIXES = (".!ut", ".!bt")
+
+
+def _ut_paths(r: dict, meta, save_path: str,
+              root_name: str | None) -> tuple[list[str], dict[int, str], dict[int, str]]:
+    """Пути файлов от save_path с учётом переименований uTorrent (`targets`, корневая папка) и
+    «.!ut»/«.!bt» у недокачанных; какие из них отличаются от путей торрента; какие по окончании
+    переименовать обратно."""
+    targets: dict[int, str] = {}
+    for item in r.get(b"targets", []) if isinstance(r.get(b"targets"), list) else []:
+        if (isinstance(item, list) and len(item) == 2 and isinstance(item[0], int)
+                and isinstance(item[1], bytes)):
+            path = os.path.normpath(_text(item[1]))
+            if os.path.isabs(path):
+                try:
+                    path = os.path.relpath(path, save_path)
+                except ValueError:  # другой диск: оставить полный путь
+                    pass
+            targets[item[0]] = path
+    paths, renames, unsuffix = [], {}, {}
+    for i, (path, _) in enumerate(meta.files):
+        rel = path
+        if root_name:
+            parts = Path(path).parts
+            rel = str(Path(root_name, *parts[1:])) if len(parts) > 1 else root_name
+        rel = targets.get(i, rel)
+        full = os.path.join(save_path, rel)
+        if not os.path.isfile(full):
+            for suffix in _SUFFIXES:
+                if os.path.isfile(full + suffix):
+                    unsuffix[i] = rel
+                    rel += suffix
+                    break
+        if os.path.normcase(rel) != os.path.normcase(os.path.normpath(path)):
+            renames[i] = rel
+        paths.append(rel)
+    return paths, renames, unsuffix
 
 
 def _utorrent(program: str, folder: str, describe: Describe) -> Found | None:
