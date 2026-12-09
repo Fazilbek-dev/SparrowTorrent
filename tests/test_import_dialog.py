@@ -150,3 +150,18 @@ def test_several_programs(qtbot):
     dlg = _dialog(qtbot, found=found)
     assert dlg.import_button.text() == "Перенести (3)"
     assert [e.program for e in dlg.chosen()] == ["qbittorrent", "qbittorrent", "utorrent"]
+
+
+def test_recheck_keeps_person_ticks_and_locks_list(qtbot):
+    pending = []
+    dlg = _dialog(qtbot, refresh=lambda receiver, done: pending.append(done))
+    dlg.items[("qbittorrent", "d" * 40)].setCheckState(0, Qt.CheckState.Checked)  # «не найдены»
+    dlg.items[("qbittorrent", "a" * 40)].setCheckState(0, Qt.CheckState.Unchecked)
+    dlg.recheck_button.click()
+    assert not dlg.tree.isEnabled() and not dlg.import_button.isEnabled()
+    pending[0](_found())
+    assert dlg.tree.isEnabled()
+    assert _checked(dlg.items[("qbittorrent", "d" * 40)])
+    assert not _checked(dlg.items[("qbittorrent", "a" * 40)])
+    assert _checked(dlg.items[("qbittorrent", "b" * 40)])
+    assert [e.name for e in dlg.chosen()] == ["Сериал", "Старый архив"]

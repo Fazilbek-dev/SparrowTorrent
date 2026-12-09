@@ -1913,7 +1913,17 @@ def test_move_failure_is_reported(qtbot, window, monkeypatch):
     monkeypatch.setattr(window, "_show_warning", warnings.append)
     window._on_events([StorageMoveFailed("t1", "файл уже есть")])
     assert warnings and "файл уже есть" in warnings[0]
-    assert warnings[0].endswith("Повторить можно в меню торрента.")
+    assert warnings[0].endswith("Чтобы повторить, выберите категорию ещё раз.")
+
+
+def test_move_failure_hint_points_to_the_menu_item(qtbot, window, engine, monkeypatch):
+    from torrentclient.engine import StorageMoveFailed
+    warnings = []
+    monkeypatch.setattr(window, "_show_warning", warnings.append)
+    monkeypatch.setattr(engine, "can_move_to_target", lambda tid: True)
+    window._on_events([StorageMoveFailed("t1", "нет места", "disk_full")])
+    assert warnings[0].endswith(
+        "Повторить можно в меню торрента: «Перенести в папку назначения».")
 
 
 def test_move_failure_reason_in_app_language(qtbot, window, monkeypatch):

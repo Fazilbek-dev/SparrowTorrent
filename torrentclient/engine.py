@@ -412,7 +412,9 @@ def _move_error_kind(error) -> str:
         key = (error.category().name(), error.value())
     except (AttributeError, RuntimeError):
         return "other"
-    if key in _EXISTS:
+    # libtorrent 2.1.3 при совпадении имён (fail_if_exist) отдаёт ошибку с кодом 0 («операция
+    # успешно завершена»): других причин неудачи с кодом 0 у переноса нет (0.6.4).
+    if key in _EXISTS or key[1] == 0:
         return "exists"
     kind = _ERROR_KINDS.get(key, "other")
     return kind if kind in ("disk_full", "no_access", "not_found") else "other"
@@ -707,7 +709,6 @@ class Engine:
         self.port_mapped: bool | None = None
         self._share_retry: dict[str, float] = {}  # когда последний раз звали адреса из ссылки
         self._moving: set[str] = set()  # торренты, чьи файлы сейчас переносятся
-        self._move_dest: dict[str, str] = {}  # куда переносятся (для вида ошибки, 0.6.3)
         # Повторное подключение через 10 с, а не 60, — только пока качается торрент «только по
         # ссылке»: пока правило «программа» держит файлы на «пропустить», торрент «готов», и
         # libtorrent отключается от раздающего, а у ссылки от друга он единственный.
@@ -1308,7 +1309,6 @@ class Engine:
         if _same_folder(h.status().save_path, path):
             return
         self._moving.add(tid)
-        self._move_dest[tid] = path
         h.move_storage(path, lt.move_flags_t.fail_if_exist)
 
     def owns_file(self, path: str) -> bool:
@@ -1348,7 +1348,6 @@ class Engine:
 
     def _moved(self, tid: str, a) -> list[Event]:
         self._moving.discard(tid)
-        dest = self._move_dest.pop(tid, None)
         if isinstance(a, lt.storage_moved_alert):
             m = self._meta.get(tid)
             if m is not None and (m.pop("target_dir", None) is not None
@@ -1357,24 +1356,9 @@ class Engine:
             self._save(tid)
             return [StorageMoved(tid, a.storage_path())]
         message = a.error.message() if hasattr(a, "error") else a.message()
-        # libtorrent 2.1.3 при совпадении имён (fail_if_exist) отдаёт ошибку с кодом 0 —
-        # «уже есть» видно только по самим файлам в папке назначения.
-        if dest is not None and self._names_taken(tid, dest):
-            kind = "exists"
-        else:
-            kind = _move_error_kind(a.error) if hasattr(a, "error") else "other"
+        kind = _move_error_kind(a.error) if hasattr(a, "error") else "other"
         log.warning("Не удалось перенести %s: %s (%s)", tid, a.message(), kind)
         return [StorageMoveFailed(tid, message, kind)]
-
-    def _names_taken(self, tid: str, dest: str) -> bool:
-        """В `dest` уже лежит файл с путём одного из файлов торрента."""
-        h = self._handles.get(tid)
-        ti = h.torrent_file() if h is not None else None
-        if ti is None:
-            return False
-        files = ti.layout()  # с переименованиями торрента
-        return any(os.path.exists(os.path.join(dest, files.file_path(i)))
-                   for i in _regular_files(files))
 
     def _wait_moves(self, timeout: float) -> None:
         deadline = time.monotonic() + timeout

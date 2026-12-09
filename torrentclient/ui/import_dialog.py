@@ -130,12 +130,26 @@ class ImportDialog(QDialog):
     # --- действия ---
 
     def _recheck(self) -> None:
+        # Пока ждём ответа, список и «Перенести» недоступны: ответ перестроит список (0.6.4).
         self.recheck_button.setEnabled(False)
+        self.tree.setEnabled(False)
+        self.import_button.setEnabled(False)
         self._refresh(self, self._refilled)
 
     def _refilled(self, found: list[Found]) -> None:
+        # Галочки, которые человек ставил или снимал, переносятся на те же торренты.
+        ticks = {key: item.checkState(0) for key, item in self.items.items()
+                 if item.flags() & _ENABLED}
         self.recheck_button.setEnabled(True)
+        self.tree.setEnabled(True)
         self._fill(found)
+        self.tree.blockSignals(True)
+        for key, state in ticks.items():
+            item = self.items.get(key)
+            if item is not None and item.flags() & _ENABLED:
+                item.setCheckState(0, state)
+        self.tree.blockSignals(False)
+        self._update_button()
 
     def _update_button(self) -> None:
         count = len(self.chosen())

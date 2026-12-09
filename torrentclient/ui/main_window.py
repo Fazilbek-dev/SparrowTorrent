@@ -820,8 +820,12 @@ class MainWindow(QMainWindow):
                 view = self._view_of(ev.tid)
                 reason = (t(f"move.reason.{ev.kind}") if ev.kind in _MOVE_REASONS
                           else ev.message)
+                # Подсказка — по случаю (0.6.4): ждёт во временной папке — пункт меню; иначе это
+                # была смена категории — выбрать её ещё раз.
+                hint = ("move.hint.menu" if self._engine.can_move_to_target(ev.tid)
+                        else "move.hint.category")
                 self._show_warning(t("move.failed", name=view.name if view else ev.tid,
-                                     error=reason))
+                                     error=reason) + " " + t(hint))
 
     def _details_shown(self) -> bool:
         """Панель подробностей видна: окно не скрыто, не свёрнуто и разделитель её не свернул."""
