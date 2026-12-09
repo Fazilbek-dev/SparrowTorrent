@@ -239,7 +239,7 @@ class DemoEngine:
     def move(self, tid: str, path: str) -> None:
         pass
 
-    def import_entry(self, entry, category: str | None) -> str:
+    def import_entry(self, entry, category: str | None, subfolder: bool = True) -> str:
         raise RuntimeError("demo: перенос из других программ недоступен")
 
     def imported_from(self, tid: str) -> str | None:
