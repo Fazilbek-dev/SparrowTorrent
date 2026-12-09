@@ -344,3 +344,13 @@ def test_magnet_defaults_to_auto(qtbot, tmp_path, free):
     dlg = _cat_dialog(qtbot, tmp_path, kind="magnet")
     assert dlg.category_combo.currentData() == "auto"
     assert dlg.choice().category == "auto" and dlg.choice().target_dir is None
+
+
+
+def test_source_can_be_given_for_links(qtbot, tmp_path, free):
+    """Окно для скачанного по ссылке: имя торрента и сайт, а не временный файл (0.6.3)."""
+    dlg = AddTorrentDialog(AddRequest("file", str(tmp_path / "3f9a0c.torrent")), str(tmp_path),
+                           META, True, source="Сериал S01", source_tip="https://example.com/…")
+    qtbot.addWidget(dlg)
+    assert dlg.source_label.text() == "Сериал S01"
+    assert dlg.source_label.toolTip() == "https://example.com/…"

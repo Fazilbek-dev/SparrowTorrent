@@ -1999,6 +1999,8 @@ def test_link_opens_add_dialog_and_removes_temp_file(window, engine, payload, di
     assert fetched.made == [(LINK, Route("direct"))]
     [dlg] = dialogs
     assert isinstance(dlg, AddTorrentDialog)
+    assert dlg.source_label.text() == "Сериал S01"
+    assert dlg.source_label.toolTip() == "https://example.com/…"
     assert len(engine.torrents()) == 1
     assert _incoming(window) == []
 
@@ -2094,6 +2096,19 @@ def test_drop_link_into_window(qtbot, window, monkeypatch):
 
 # --- перенос из других программ (0.6.2) ---
 
+@pytest.fixture
+def sync_background(monkeypatch):
+    """run_in_background сразу, в этом же потоке; записывает, что ему передали."""
+    calls = []
+
+    def run(work, receiver, on_done, name="background"):
+        calls.append(name)
+        on_done(work())
+
+    monkeypatch.setattr(main_window, "run_in_background", run)
+    return calls
+
+
 def _qbt_places(tmp_path, payload, **qbt):
     from tests.import_data import places, resume_of, write_qbt
     pl = places(tmp_path / "progs")
@@ -2140,7 +2155,7 @@ def test_import_failures_are_counted(window, engine, tmp_path, payload, messages
     assert "Не удалось перенести: 1" in text
 
 
-def test_import_menu_opens_dialog_and_imports(window, engine, tmp_path, payload, monkeypatch,
+def test_import_menu_opens_dialog_and_imports(sync_background, window, engine, tmp_path, payload, monkeypatch,
                                               messages):
     window._import_places = _qbt_places(tmp_path, payload)
     seen = []
@@ -2156,7 +2171,7 @@ def test_import_menu_opens_dialog_and_imports(window, engine, tmp_path, payload,
     assert len(engine.torrents()) == 1
 
 
-def test_offer_import_nothing_found(window, monkeypatch):
+def test_offer_import_nothing_found(sync_background, window, monkeypatch):
     asked = []
     monkeypatch.setattr(window, "_ask_import", lambda text: asked.append(text) or True)
     window.offer_import()
@@ -2165,7 +2180,7 @@ def test_offer_import_nothing_found(window, monkeypatch):
     assert window._storage.load_settings().import_offered
 
 
-def test_offer_import_asks_once(window, tmp_path, payload, monkeypatch):
+def test_offer_import_asks_once(sync_background, window, tmp_path, payload, monkeypatch):
     window._import_places = _qbt_places(tmp_path, payload)
     asked, opened = [], []
 
@@ -2184,7 +2199,7 @@ def test_offer_import_asks_once(window, tmp_path, payload, monkeypatch):
     assert len(asked) == 1
 
 
-def test_offer_import_yes_opens_window(window, tmp_path, payload, monkeypatch):
+def test_offer_import_yes_opens_window(sync_background, window, tmp_path, payload, monkeypatch):
     window._import_places = _qbt_places(tmp_path, payload)
     opened = []
     monkeypatch.setattr(window, "_ask_import", lambda text: True)
@@ -2193,7 +2208,7 @@ def test_offer_import_yes_opens_window(window, tmp_path, payload, monkeypatch):
     assert len(opened) == 1
 
 
-def test_offer_import_skips_torrents_already_here(window, engine, tmp_path, payload, monkeypatch):
+def test_offer_import_skips_torrents_already_here(sync_background, window, engine, tmp_path, payload, monkeypatch):
     window._import_places = _qbt_places(tmp_path, payload)
     engine.add_torrent_file(payload.torrent, str(payload.parent), start=False)
     asked = []
@@ -2211,3 +2226,56 @@ def test_link_passkey_is_not_logged(window, engine, dialogs, fetched, messages, 
     window.handle_requests([AddRequest("link", "https://tracker.example/dl.php?id=1&passkey=SECRET")])
     assert "SECRET" not in caplog.text
     assert "tracker.example" in caplog.text
+
+
+
+def test_import_summary_when_nothing_new(window, engine, tmp_path, payload, messages):
+    from torrentclient.importers import find
+    from torrentclient.engine import describe_torrent
+    pl = _qbt_places(tmp_path, payload)
+    entries = [e for f in find(pl, describe_torrent) for e in f.entries]
+    engine.add_torrent_file(payload.torrent, str(payload.parent), start=False)
+    assert window._import(entries) == 0
+    [(text,)] = messages[0].calls
+    assert text == "Ничего не перенесено: эти торренты уже есть в Sparrow Torrent"
+
+
+def test_import_summary_when_all_failed(window, engine, tmp_path, payload, messages, monkeypatch):
+    from torrentclient.importers import find
+    from torrentclient.engine import describe_torrent
+    pl = _qbt_places(tmp_path, payload)
+    entries = [e for f in find(pl, describe_torrent) for e in f.entries]
+    monkeypatch.setattr(engine, "import_entry", lambda *a, **k: (_ for _ in ()).throw(
+        RuntimeError("bad")))
+    window._import(entries)
+    [(text,)] = messages[0].calls
+    assert text == "Не удалось перенести: 1 (подробности — в журнале)."
+
+
+def test_offer_import_searches_in_background(window, tmp_path, payload, monkeypatch):
+    window._import_places = _qbt_places(tmp_path, payload)
+    pending, asked = [], []
+    monkeypatch.setattr(main_window, "run_in_background",
+                        lambda work, receiver, on_done, name="": pending.append(
+                            (work, receiver, on_done)))
+    monkeypatch.setattr(window, "_ask_import", lambda text: asked.append(text) or False)
+    window.offer_import()
+    assert window._storage.load_settings().import_offered  # до поиска
+    assert asked == []
+    [(work, receiver, on_done)] = pending
+    assert receiver is window
+    on_done(work())
+    assert len(asked) == 1
+
+
+def test_offer_import_survives_broken_search(sync_background, window, monkeypatch):
+    asked = []
+    monkeypatch.setattr(window, "_ask_import", lambda text: asked.append(text))
+
+    def broken(*a):
+        raise RecursionError("deep resume.dat")
+
+    monkeypatch.setattr(main_window.importers, "find", broken)
+    window.offer_import()
+    assert asked == []
+    assert window._storage.load_settings().import_offered

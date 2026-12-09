@@ -225,6 +225,7 @@ TEXTS: dict[str, str] = {
     "import.broken": "can't be read",
     "import.done": "Torrents brought in: {count}. They're still in {program} — remove them there once you've checked everything is in place.",
     "import.failed_some": "Couldn't bring in: {count} (details are in the log).",
+    "import.nothing_new": "Nothing was brought in: these torrents are already in Sparrow Torrent",
     "import.offer": "Found torrents in {program}: {count}. Bring them into Sparrow Torrent?",
     "import.offer_yes": "Bring in…",
     "import.offer_no": "No, thanks",

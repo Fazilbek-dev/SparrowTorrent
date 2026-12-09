@@ -120,8 +120,11 @@ def _set_role(widget: QWidget, role: str) -> None:
 class AddTorrentDialog(QDialog):
     def __init__(self, request: AddRequest, default_dir: str, meta: TorrentMeta | None,
                  subfolder: bool, parent: QWidget | None = None,
-                 categories: list | None = None) -> None:
+                 categories: list | None = None, source: str | None = None,
+                 source_tip: str | None = None) -> None:
         super().__init__(parent)
+        # Скачанный по ссылке (0.6.3): в заголовке — имя торрента и сайт, а не временный файл.
+        self._source, self._source_tip = source, source_tip
         self._categories = list(categories or [])
         self._default_dir = default_dir
         self._manual_dir = False  # папку правили руками — категория её не трогает
@@ -302,10 +305,11 @@ class AddTorrentDialog(QDialog):
         row.addWidget(_label(t("add.title"), "title"))
         row.addStretch(1)
         source = t("add.magnet_title") if request.kind == "magnet" else Path(request.value).name
+        source = self._source or source
         self.source_label = _label("", "small")
         self.source_label.setText(self.source_label.fontMetrics().elidedText(
             source, Qt.TextElideMode.ElideMiddle, SOURCE_WIDTH))
-        self.source_label.setToolTip(request.value)
+        self.source_label.setToolTip(self._source_tip or request.value)
         row.addWidget(self.source_label)
         return head
 

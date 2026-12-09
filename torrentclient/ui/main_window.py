@@ -946,16 +946,33 @@ class MainWindow(QMainWindow):
     # --- перенос из других программ (0.6.2) ---
 
     def _find_other(self) -> list[importers.Found]:
-        return importers.find(self._import_places, describe_torrent)
+        """Поиск других программ; любая ошибка (повреждённые данные) — в журнал, ничего не
+        найдено (0.6.3)."""
+        try:
+            return importers.find(self._import_places, describe_torrent)
+        except Exception:  # noqa: BLE001 — окно и запуск не должны падать из-за чужих данных
+            log.exception("Не удалось посмотреть другие программы")
+            return []
+
+    def _find_other_async(self, receiver, done) -> None:
+        """Поиск в фоне (чужие папки могут быть на спящем или сетевом диске): `done(found)` — в
+        потоке окна, если `receiver` ещё жив."""
+        run_in_background(self._find_other, receiver, done, name="other-programs")
 
     def _present_tids(self) -> set[str]:
         return {v.tid for v in self._engine.torrents()}
 
     def open_import(self, found: list[importers.Found] | None = None) -> None:
-        """Окно переноса; «Перенести» — выбранные торренты в Sparrow Torrent."""
-        found = self._find_other() if found is None else found
-        dialog = ImportDialog(found, self._present_tids(), importers.running, self._find_other,
-                              self)
+        """Окно переноса; «Перенести» — выбранные торренты в Sparrow Torrent. Без готового
+        списка — сначала поиск в фоне."""
+        if found is None:
+            self._find_other_async(self, self._open_import_dialog)
+            return
+        self._open_import_dialog(found)
+
+    def _open_import_dialog(self, found: list[importers.Found]) -> None:
+        dialog = ImportDialog(found, self._present_tids(), importers.running,
+                              self._find_other_async, self)
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
@@ -1002,9 +1019,14 @@ class MainWindow(QMainWindow):
             if name not in programs:
                 programs.append(name)
         log.info("Перенесено из других программ: %d, не удалось: %d", added, failed)
-        text = t("import.done", count=added, program=", ".join(programs) or "—")
-        if failed:
-            text += " " + t("import.failed_some", count=failed)
+        if added:
+            text = t("import.done", count=added, program=", ".join(programs))
+            if failed:
+                text += " " + t("import.failed_some", count=failed)
+        elif failed:
+            text = t("import.failed_some", count=failed)
+        else:
+            text = t("import.nothing_new")
         self._show_info(text)
         return added
 
@@ -1026,11 +1048,14 @@ class MainWindow(QMainWindow):
         s = self._settings
         if s.import_offered:
             return
+        s.import_offered = True
         try:
-            found = self._find_other()
+            self._storage.save_settings(s)
         except OSError:
-            log.exception("Не удалось посмотреть другие программы")
-            found = []
+            log.exception("Не удалось сохранить настройки")
+        self._find_other_async(self, self._offer_found)
+
+    def _offer_found(self, found: list[importers.Found]) -> None:
         present = self._present_tids()
         total, programs = 0, []
         for f in found:
@@ -1038,11 +1063,6 @@ class MainWindow(QMainWindow):
             if n:
                 total += n
                 programs.append(importers.PROGRAM_NAMES.get(f.program, f.program))
-        s.import_offered = True
-        try:
-            self._storage.save_settings(s)
-        except OSError:
-            log.exception("Не удалось сохранить настройки")
         if not total:
             return
         if self._ask_import(t("import.offer", count=total, program=", ".join(programs))):
@@ -1306,7 +1326,8 @@ class MainWindow(QMainWindow):
                          if now - h.finished < DUPLICATE_SECONDS}
         self._handled[key] = _Handled(now, tid)
 
-    def _add(self, req: AddRequest) -> str | None:
+    def _add(self, req: AddRequest, source: str | None = None,
+             source_tip: str | None = None) -> str | None:
         """Диалог добавления и добавление в движок. Возвращает tid добавленного (или уже
         бывшего в списке) торрента, None — если отменено или не удалось."""
         if req.kind == "link":
@@ -1320,7 +1341,8 @@ class MainWindow(QMainWindow):
                 return None
         s = self._settings
         dialog = AddTorrentDialog(req, s.last_save_dir or s.download_dir, meta,
-                                  s.create_subfolder, self, categories=categories.of(s))
+                                  s.create_subfolder, self, categories=categories.of(s),
+                                  source=source, source_tip=source_tip)
         try:
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return None
@@ -1438,11 +1460,12 @@ class MainWindow(QMainWindow):
             folder.mkdir(parents=True, exist_ok=True)
             path.write_bytes(result.torrent)
             try:
-                read_torrent(str(path))
+                name = read_torrent(str(path)).name
             except RuntimeError:
                 self._show_warning(t("link.not_torrent"))
                 return None
-            return self._add(AddRequest("file", str(path)))
+            return self._add(AddRequest("file", str(path)), source=name,
+                             source_tip=link_fetch.site_of(url))
         except OSError as e:
             self._show_warning(t("main.open_failed", error=e))
             return None

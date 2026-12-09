@@ -229,6 +229,7 @@ TEXTS: dict[str, str] = {
     "import.broken": "не читается",
     "import.done": "Перенесено торрентов: {count}. В {program} они остались — уберите их там, когда убедитесь, что всё на месте.",
     "import.failed_some": "Не удалось перенести: {count} (подробности — в журнале).",
+    "import.nothing_new": "Ничего не перенесено: эти торренты уже есть в Sparrow Torrent",
     "import.offer": "Нашёл торрентов в {program}: {count}. Перенести их в Sparrow Torrent?",
     "import.offer_yes": "Перенести…",
     "import.offer_no": "Не нужно",

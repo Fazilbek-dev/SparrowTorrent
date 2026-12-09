@@ -29,7 +29,8 @@ def _found():
 def _dialog(qtbot, found=None, present=frozenset({"c" * 40}), running=lambda p: False,
             refresh=None):
     found = _found() if found is None else found
-    dlg = ImportDialog(found, set(present), running, refresh or (lambda: found), None)
+    dlg = ImportDialog(found, set(present), running,
+                       refresh or (lambda receiver, done: done(found)), None)
     qtbot.addWidget(dlg)
     return dlg
 
@@ -88,18 +89,46 @@ def test_running_program_blocks_until_checked_again(qtbot):
     assert dlg.import_button.text() == "Перенести (2)"
 
 
-def test_recheck_reads_again(qtbot):
+def test_recheck_reads_again_in_background(qtbot):
     calls = []
 
-    def refresh():
-        calls.append(1)
-        return [Found("utorrent", [_e("e" * 40, "Новый", program="utorrent")])]
+    def refresh(receiver, done):
+        calls.append((receiver, done))
 
     dlg = _dialog(qtbot, refresh=refresh)
     dlg.recheck_button.click()
-    assert calls == [1]
+    [(receiver, done)] = calls
+    assert receiver is dlg
+    assert not dlg.recheck_button.isEnabled()  # ждёт ответа
+    done([Found("utorrent", [_e("e" * 40, "Новый", program="utorrent")])])
+    assert dlg.recheck_button.isEnabled()
     assert list(dlg.items) == [("utorrent", "e" * 40)]
     assert dlg.import_button.text() == "Перенести (1)"
+
+
+def test_answer_after_dialog_is_gone_is_ignored(qtbot):
+    """Окно закрыли, пока шёл поиск: ответ не трогает удалённые виджеты."""
+    import threading
+    from PySide6.QtWidgets import QApplication
+    from torrentclient.ui.background import run_in_background
+    gate = threading.Event()
+    answered = []
+
+    def slow():
+        gate.wait(5)
+        return []
+
+    def refresh(receiver, done):
+        run_in_background(slow, receiver, lambda found: (answered.append(1), done(found)))
+
+    dlg = ImportDialog(_found(), set(), lambda p: False, refresh, None)
+    dlg.recheck_button.click()
+    dlg.deleteLater()
+    QApplication.sendPostedEvents(None, 0)  # DeferredDelete
+    qtbot.wait(50)
+    gate.set()
+    qtbot.wait(300)
+    assert answered == []
 
 
 def test_sqlite_notice(qtbot):

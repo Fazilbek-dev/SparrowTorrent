@@ -33,7 +33,10 @@ _CHECKABLE = Qt.ItemFlag.ItemIsUserCheckable
 
 class ImportDialog(QDialog):
     def __init__(self, found: list[Found], present: set[str], running: Callable[[str], bool],
-                 refresh: Callable[[], list[Found]], parent=None) -> None:
+                 refresh: Callable[[object, Callable[[list[Found]], None]], None],
+                 parent=None) -> None:
+        """`refresh(receiver, done)` — перечитать данные в фоне и вызвать `done(found)` в потоке
+        окна, если `receiver` (это окно) ещё жив."""
         super().__init__(parent)
         self.setWindowTitle(t("import.title"))
         self._present = present
@@ -127,7 +130,12 @@ class ImportDialog(QDialog):
     # --- действия ---
 
     def _recheck(self) -> None:
-        self._fill(self._refresh())
+        self.recheck_button.setEnabled(False)
+        self._refresh(self, self._refilled)
+
+    def _refilled(self, found: list[Found]) -> None:
+        self.recheck_button.setEnabled(True)
+        self._fill(found)
 
     def _update_button(self) -> None:
         count = len(self.chosen())
