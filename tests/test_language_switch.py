@@ -389,7 +389,7 @@ def test_compact_toolbar_button_tooltip_follows_language(qtbot, window):
     assert window.magnet_button.toolTip() == window.magnet_button.text()
     assert CYRILLIC.search(window.magnet_button.toolTip())
     window._apply_settings(replace(window._settings, language="en"))
-    assert window.magnet_button.toolTip() == "Magnet link"
+    assert window.magnet_button.toolTip() == "By link"
 
 
 # --- язык при запуске: чтение настроек до окна ---

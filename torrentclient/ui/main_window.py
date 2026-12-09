@@ -40,6 +40,7 @@ from torrentclient import (
     __version__,
     categories,
     i18n,
+    importers,
     link_fetch,
     netif,
     power,
@@ -58,6 +59,7 @@ from torrentclient.engine import (
     StorageMoveFailed,
     TorrentFinished,
     TorrentView,
+    describe_torrent,
     read_torrent,
 )
 from torrentclient.i18n import t
@@ -69,6 +71,7 @@ from torrentclient.storage import Storage
 from torrentclient.ui import icons, window_geometry
 from torrentclient.ui.add_dialog import AddTorrentDialog
 from torrentclient.ui.details import DetailsPanel
+from torrentclient.ui.import_dialog import ImportDialog
 from torrentclient.ui.link_fetch_dialog import LinkFetchDialog
 from torrentclient.ui.qt_translations import install_qt_translations
 from torrentclient.ui.remove_flow import RemoveFlow
@@ -215,6 +218,8 @@ class MainWindow(QMainWindow):
         self.vpn_guard = VpnGuard(engine, list_adapters)
         self._vpn_state = "off"
         self._storage = storage
+        # Где искать другие программы (0.6.2); тесты подменяют.
+        self._import_places = importers.Places.default()
         self._settings = settings
         self._theme = theme
         self.setWindowIcon(app_icon())
@@ -331,6 +336,7 @@ class MainWindow(QMainWindow):
         self.act_add_file = QAction(self)
         self.act_add_magnet = QAction(self)
         self.act_share = QAction(self)
+        self.act_import = QAction(self)
         self.act_shutdown_when_done = QAction(self)
         self.act_shutdown_when_done.setCheckable(True)
         self.act_resume = QAction(self)
@@ -345,6 +351,7 @@ class MainWindow(QMainWindow):
         self.act_add_file.triggered.connect(self._add_file)
         self.act_add_magnet.triggered.connect(self._add_magnet)
         self.act_share.triggered.connect(self.open_share)
+        self.act_import.triggered.connect(lambda: self.open_import())
         self.act_shutdown_when_done.triggered.connect(self._arm_shutdown)
         self.act_resume.triggered.connect(lambda: self._engine.resume(self.selected_tids()))
         self.act_pause.triggered.connect(lambda: self._engine.pause(self.selected_tids()))
@@ -362,6 +369,7 @@ class MainWindow(QMainWindow):
         # Строки меню нет (в макете её нет): эти пункты — в меню шестерёнки.
         self.gear_menu = QMenu(self)
         self.gear_menu.addAction(self.act_share)
+        self.gear_menu.addAction(self.act_import)
         self.gear_menu.addSeparator()
         self.gear_menu.addAction(self.act_shutdown_when_done)
         self.gear_menu.addSeparator()
@@ -539,6 +547,7 @@ class MainWindow(QMainWindow):
                              (self.act_open_folder, action_label("folder")),
                              (self.act_settings, t("main.settings")),
                              (self.act_share, t("share.action")),
+                             (self.act_import, t("import.action")),
                              (self.act_shutdown_when_done, t("shutdown.action")),
                              (self.act_check_updates, t("main.check_updates")),
                              (self.act_about, t("main.about")),
@@ -926,6 +935,111 @@ class MainWindow(QMainWindow):
             dialog.deleteLater()
         if tid is not None:
             self.select_tid(tid)
+
+    # --- перенос из других программ (0.6.2) ---
+
+    def _find_other(self) -> list[importers.Found]:
+        return importers.find(self._import_places, describe_torrent)
+
+    def _present_tids(self) -> set[str]:
+        return {v.tid for v in self._engine.torrents()}
+
+    def open_import(self, found: list[importers.Found] | None = None) -> None:
+        """Окно переноса; «Перенести» — выбранные торренты в Sparrow Torrent."""
+        found = self._find_other() if found is None else found
+        dialog = ImportDialog(found, self._present_tids(), importers.running, self._find_other,
+                              self)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            entries = dialog.chosen()
+        finally:
+            dialog.deleteLater()
+        if entries:
+            self._import(entries)
+
+    def _import(self, entries: list[importers.ImportEntry]) -> int:
+        """Переносит записи; категории другой программы — в набор категорий (та же по имени или
+        новая). Сводка — одним сообщением. Возвращает, сколько перенесено."""
+        s = self._settings
+        raw = list(s.categories) if s.categories is not None else categories.defaults(
+            s.download_dir)
+        before = len(raw)
+        ids: list[str | None] = []
+        for entry in entries:
+            cid = None
+            if entry.category:
+                raw, cid = categories.find_or_add(raw, entry.category, entry.category_path,
+                                                  s.download_dir)
+            ids.append(cid)
+        if len(raw) != before:
+            s.categories = raw
+            self._engine.apply_settings(s)
+            try:
+                self._storage.save_settings(s)
+            except OSError:
+                log.exception("Не удалось сохранить настройки")
+            self.sidebar.set_categories(categories.of(s))
+        added, failed, programs = 0, 0, []
+        for entry, cid in zip(entries, ids):
+            try:
+                self._engine.import_entry(entry, cid)
+            except AlreadyAddedError:
+                continue
+            except (RuntimeError, OSError, ValueError, KeyError):
+                log.exception("Не удалось перенести %s из %s", entry.name, entry.program)
+                failed += 1
+                continue
+            added += 1
+            name = importers.PROGRAM_NAMES.get(entry.program, entry.program)
+            if name not in programs:
+                programs.append(name)
+        log.info("Перенесено из других программ: %d, не удалось: %d", added, failed)
+        text = t("import.done", count=added, program=", ".join(programs) or "—")
+        if failed:
+            text += " " + t("import.failed_some", count=failed)
+        self._show_info(text)
+        return added
+
+    def _ask_import(self, text: str) -> bool:
+        """Вопрос при первом запуске: True — «Перенести…», False — «Не нужно» или закрыто."""
+        box = QMessageBox(QMessageBox.Icon.Question, APP_NAME, text, parent=self)
+        yes = box.addButton(t("import.offer_yes"), QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(t("import.offer_no"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(yes)
+        try:
+            box.exec()
+            return box.clickedButton() is yes
+        finally:
+            box.deleteLater()
+
+    def offer_import(self) -> None:
+        """Один раз за всё время: если у других программ есть торренты, которых нет здесь, —
+        спросить, перенести ли их. Флаг сохраняется до вопроса: любой исход — больше не спросит."""
+        s = self._settings
+        if s.import_offered:
+            return
+        try:
+            found = self._find_other()
+        except OSError:
+            log.exception("Не удалось посмотреть другие программы")
+            found = []
+        present = self._present_tids()
+        total, programs = 0, []
+        for f in found:
+            n = sum(1 for e in f.entries if not e.broken and e.tid not in present)
+            if n:
+                total += n
+                programs.append(importers.PROGRAM_NAMES.get(f.program, f.program))
+        s.import_offered = True
+        try:
+            self._storage.save_settings(s)
+        except OSError:
+            log.exception("Не удалось сохранить настройки")
+        if not total:
+            return
+        if self._ask_import(t("import.offer", count=total, program=", ".join(programs))):
+            self.open_import(found)
 
     def open_settings(self) -> None:
         dialog = SettingsDialog(self._settings, self, preview=self._preview_appearance,

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from torrentclient import categories
 from torrentclient.categories import Category, by_id, content_kind, defaults, of, parse, suggest
 from torrentclient.settings import Settings
 
@@ -66,3 +67,32 @@ def test_suggest_falls_back():
     assert suggest([("b.epub", 10)], [c for c in no_books if c.id != "other"]) is None
     assert by_id(cats, "audio").name == "Музыка" and by_id(cats, "zzz") is None
     assert isinstance(by_id(cats, "video"), Category)
+
+
+# --- перенос из других программ (0.6.2) ---
+
+def test_find_or_add_matches_name_without_case(tmp_path):
+    raw = [{"id": "c1", "name": "Сериалы", "path": str(tmp_path / "S"), "kind": ""}]
+    out, cid = categories.find_or_add(raw, "сериалы", r"E:\Другое", str(tmp_path))
+    assert (out, cid) == (raw, "c1")
+
+
+def test_find_or_add_new_with_full_path(tmp_path):
+    out, cid = categories.find_or_add([], "Movies", r"E:\Movies", str(tmp_path))
+    assert out == [{"id": cid, "name": "Movies", "path": r"E:\Movies", "kind": ""}]
+    assert len(cid) == 8 and int(cid, 16) >= 0
+
+
+def test_find_or_add_relative_path_goes_under_downloads(tmp_path):
+    raw = [{"id": "c1", "name": "A", "path": str(tmp_path / "A"), "kind": ""}]
+    for path in ("", "Movies", "./x"):
+        out, cid = categories.find_or_add(raw, "Фильмы", path, str(tmp_path / "Загрузки"))
+        assert out[-1]["path"] == str(tmp_path / "Загрузки" / "Фильмы")
+        assert out[:-1] == raw  # исходный список не меняется
+    assert len(raw) == 1
+
+
+def test_find_or_add_ids_are_unique(tmp_path):
+    raw, a = categories.find_or_add([], "A", "", str(tmp_path))
+    raw, b = categories.find_or_add(raw, "B", "", str(tmp_path))
+    assert a != b and len(raw) == 2

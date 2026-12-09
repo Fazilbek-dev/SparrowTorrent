@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -105,3 +106,20 @@ def suggest(files: list[tuple[str, int]], categories: list[Category]) -> str | N
         if found is not None:
             return found.id
     return None
+
+
+def find_or_add(raw: list[dict], name: str, path: str,
+                download_dir: str) -> tuple[list[dict], str]:
+    """Категория из другой программы (0.6.2): с тем же именем (без учёта регистра) — её id;
+    иначе новая с этим именем и папкой (неполный путь — подпапка папки загрузок, как в 0.6.1),
+    без подсказки по содержимому. Исходный список не меняется."""
+    wanted = name.casefold()
+    for item in raw:
+        if str(item.get("name", "")).casefold() == wanted:
+            return list(raw), item["id"]
+    ids = {item.get("id") for item in raw}
+    cid = uuid.uuid4().hex[:8]
+    while cid in ids:
+        cid = uuid.uuid4().hex[:8]
+    folder = path if path and Path(path).is_absolute() else str(Path(download_dir) / name)
+    return list(raw) + [{"id": cid, "name": name, "path": folder, "kind": ""}], cid

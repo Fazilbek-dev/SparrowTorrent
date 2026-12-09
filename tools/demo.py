@@ -239,6 +239,12 @@ class DemoEngine:
     def move(self, tid: str, path: str) -> None:
         pass
 
+    def import_entry(self, entry, category: str | None) -> str:
+        raise RuntimeError("demo: перенос из других программ недоступен")
+
+    def imported_from(self, tid: str) -> str | None:
+        return None
+
     def share_link(self, tid: str, addresses: list[str]) -> str:
         return ""
 

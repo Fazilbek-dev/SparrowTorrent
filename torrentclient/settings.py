@@ -72,6 +72,8 @@ class Settings:
     categories: list | None = None
     incomplete_dir: str = ""
     watch_dir: str = ""
+    # Перенос из других программ (0.6.2): предложение при запуске уже было (один раз).
+    import_offered: bool = False
 
     @classmethod
     def from_dict(cls, d: dict) -> Settings:

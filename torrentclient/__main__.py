@@ -7,6 +7,7 @@ import sys
 import traceback
 from collections.abc import Callable
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from torrentclient import APP_NAME, DATA_DIR_NAME, INTERNAL_NAME, __version__, i18n
@@ -189,6 +190,8 @@ def main() -> int:
         window.show()
         if reqs:
             window.handle_requests(reqs)
+        # Один раз: перенести торренты из qBittorrent / uTorrent (0.6.2) — когда окно уже видно.
+        QTimer.singleShot(0, window.offer_import)
         # Окно, значок и сессию закрывает обработчик aboutToQuit (connect_shutdown).
         return app.exec()
     finally:

@@ -87,3 +87,11 @@ def test_calm_work_defaults_and_bad_values():
     assert (s.seed_limit, s.seed_after) == ("none", "pause")
     bad = Settings.from_dict({"quiet_manual": "bad", "seed_limit": "bad", "seed_after": "x"})
     assert (bad.quiet_manual, bad.seed_limit, bad.seed_after) == ("", "none", "pause")
+
+
+def test_import_offered_roundtrip(tmp_path):
+    assert Settings().import_offered is False
+    st = Storage(tmp_path)
+    st.save_settings(Settings(import_offered=True))
+    assert st.load_settings().import_offered is True
+    assert Settings.from_dict({"import_offered": "да"}).import_offered is False

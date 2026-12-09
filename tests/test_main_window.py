@@ -1131,13 +1131,15 @@ def test_drag_without_torrent_is_ignored(window, tmp_path):
 def test_gear_menu_has_settings_updates_about_exit(window, monkeypatch):
     actions = window.gear_menu.actions()
     assert [a.isSeparator() for a in actions] == [
-        False, True, False, True, False, False, False, True, False]
+        False, False, True, False, True, False, False, False, True, False]
     items = [a for a in actions if not a.isSeparator()]
     assert [a.text() for a in items] == [
-        "Поделиться…", "Выключить компьютер, когда всё скачается", "Настройки…",
+        "Поделиться…", "Перенести из другой программы…",
+        "Выключить компьютер, когда всё скачается", "Настройки…",
         "Проверить обновления…", "О программе", "Выход"]
-    assert items == [window.act_share, window.act_shutdown_when_done, window.act_settings,
-                     window.act_check_updates, window.act_about, window.act_exit]
+    assert items == [window.act_share, window.act_import, window.act_shutdown_when_done,
+                     window.act_settings, window.act_check_updates, window.act_about,
+                     window.act_exit]
     shown = []
     monkeypatch.setattr(window.gear_menu, "popup", lambda pos, *a: shown.append(pos))
     window.gear_button.click()
@@ -2066,3 +2068,114 @@ def test_drop_link_into_window(qtbot, window, monkeypatch):
     window.dropEvent(drop)
     qtbot.waitUntil(lambda: len(handled.calls) == 1, timeout=2000)
     assert handled.calls == [([AddRequest("link", LINK)],)]
+
+
+# --- перенос из других программ (0.6.2) ---
+
+def _qbt_places(tmp_path, payload, **qbt):
+    from tests.import_data import places, resume_of, write_qbt
+    pl = places(tmp_path / "progs")
+    write_qbt(pl, payload, resume_of(payload, str(payload.parent)), **qbt)
+    return pl
+
+
+def test_import_two_torrents_with_category(window, engine, tmp_path, payload, messages):
+    from tests.import_data import places, write_ut
+    from torrentclient.importers import find
+    from torrentclient.engine import describe_torrent
+    pl = _qbt_places(tmp_path, payload, category="Сериалы")
+    other = make_payload(tmp_path / "other", "Другой")
+    write_ut(pl.utorrent, {"Другой.torrent": {"caption": "Другой",
+                                              "path": str(other.parent / "Другой"),
+                                              "started": 1, "completed_on": 1,
+                                              "downloaded": 1, "prio": bytes([8, 8])}},
+             {"Другой.torrent": other.torrent})
+    entries = [e for f in find(pl, describe_torrent) for e in f.entries]
+    assert window._import(entries) == 2
+    assert len(engine.torrents()) == 2
+    s = window._storage.load_settings()
+    [cat] = [c for c in s.categories if c["name"] == "Сериалы"]
+    qbt_tid = next(e.tid for e in entries if e.program == "qbittorrent")
+    assert engine.category(qbt_tid) == cat["id"]
+    assert cat["id"] in window.sidebar._cat_rows
+    [(text,)] = messages[0].calls
+    assert text.startswith("Перенесено торрентов: 2.")
+    assert "qBittorrent" in text and "uTorrent" in text
+
+
+def test_import_failures_are_counted(window, engine, tmp_path, payload, messages, monkeypatch):
+    from torrentclient.importers import find
+    from torrentclient.engine import describe_torrent
+    pl = _qbt_places(tmp_path, payload)
+    entries = [e for f in find(pl, describe_torrent) for e in f.entries]
+
+    def boom(entry, category):
+        raise RuntimeError("bad resume")
+
+    monkeypatch.setattr(engine, "import_entry", boom)
+    assert window._import(entries) == 0
+    [(text,)] = messages[0].calls
+    assert "Не удалось перенести: 1" in text
+
+
+def test_import_menu_opens_dialog_and_imports(window, engine, tmp_path, payload, monkeypatch,
+                                              messages):
+    window._import_places = _qbt_places(tmp_path, payload)
+    seen = []
+
+    def fake_exec(dlg):
+        seen.append(dlg)
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(main_window.ImportDialog, "exec", fake_exec)
+    monkeypatch.setattr(main_window.importers, "running", lambda program, *a: False)
+    window.act_import.trigger()
+    assert len(seen) == 1
+    assert len(engine.torrents()) == 1
+
+
+def test_offer_import_nothing_found(window, monkeypatch):
+    asked = []
+    monkeypatch.setattr(window, "_ask_import", lambda text: asked.append(text) or True)
+    window.offer_import()
+    assert asked == []
+    assert window._settings.import_offered
+    assert window._storage.load_settings().import_offered
+
+
+def test_offer_import_asks_once(window, tmp_path, payload, monkeypatch):
+    window._import_places = _qbt_places(tmp_path, payload)
+    asked, opened = [], []
+
+    def ask(text):
+        # Флаг сохранён ещё до ответа: закрытие крестиком или сбой — больше не спросит.
+        assert window._storage.load_settings().import_offered
+        asked.append(text)
+        return False
+
+    monkeypatch.setattr(window, "_ask_import", ask)
+    monkeypatch.setattr(window, "open_import", lambda *a: opened.append(a))
+    window.offer_import()
+    assert asked == ["Нашёл торрентов в qBittorrent: 1. Перенести их в Sparrow Torrent?"]
+    assert opened == []
+    window.offer_import()
+    assert len(asked) == 1
+
+
+def test_offer_import_yes_opens_window(window, tmp_path, payload, monkeypatch):
+    window._import_places = _qbt_places(tmp_path, payload)
+    opened = []
+    monkeypatch.setattr(window, "_ask_import", lambda text: True)
+    monkeypatch.setattr(window, "open_import", lambda *a: opened.append(a))
+    window.offer_import()
+    assert len(opened) == 1
+
+
+def test_offer_import_skips_torrents_already_here(window, engine, tmp_path, payload, monkeypatch):
+    window._import_places = _qbt_places(tmp_path, payload)
+    engine.add_torrent_file(payload.torrent, str(payload.parent), start=False)
+    asked = []
+    monkeypatch.setattr(window, "_ask_import", lambda text: asked.append(text))
+    window.offer_import()
+    assert asked == []
+    assert window._settings.import_offered
