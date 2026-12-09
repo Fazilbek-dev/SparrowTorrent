@@ -38,6 +38,7 @@ from pathlib import Path
 import libtorrent as lt
 import pytest
 
+from torrentclient import importers
 from torrentclient.engine import Engine
 from torrentclient.settings import Settings
 from torrentclient.storage import Storage
@@ -91,6 +92,15 @@ LOCAL = {
 # Предел на один тест, с. Зависший тест (например, взаимная блокировка GUI-потока и фонового)
 # не вешает весь прогон: faulthandler печатает стеки всех потоков и завершает процесс.
 HANG_SECONDS = 180
+
+
+@pytest.fixture(autouse=True)
+def no_real_programs(monkeypatch, tmp_path_factory):
+    """Настоящие папки qBittorrent/uTorrent человека тесты не читают (0.6.2)."""
+    root = tmp_path_factory.getbasetemp() / "no-programs"
+    fake = importers.Places(str(root / "qbt-data"), str(root / "qbt-config"),
+                            str(root / "utorrent"), str(root / "bittorrent"))
+    monkeypatch.setattr(importers.Places, "default", staticmethod(lambda: fake))
 
 
 @pytest.fixture(autouse=True)

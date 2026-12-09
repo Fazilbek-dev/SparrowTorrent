@@ -568,6 +568,15 @@ class TorrentMeta:
     files: list[tuple[str, int]]  # (путь внутри торрента, размер), без pad-файлов
 
 
+def describe_torrent(data: bytes) -> tuple[str, TorrentMeta]:
+    """tid, имя и файлы .torrent по его байтам (перенос из других программ, 0.6.2).
+    Неправильные данные — `RuntimeError` от libtorrent."""
+    ti = lt.load_torrent_buffer(data).ti
+    layout = ti.layout()
+    return _tid(ti.info_hashes()), TorrentMeta(
+        ti.name(), [(layout.file_path(i), layout.file_size(i)) for i in _regular_files(layout)])
+
+
 def read_torrent(path: str) -> TorrentMeta:
     """Имя и файлы `.torrent` (файлы — в порядке списка приоритетов, без переименований).
 
