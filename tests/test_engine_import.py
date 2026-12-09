@@ -330,3 +330,49 @@ def test_qbt_per_torrent_limits_are_not_carried(make_engine, tmp_path, payload):
     flags = int(h.flags())
     assert not flags & int(lt.torrent_flags.super_seeding)
     assert not flags & int(lt.torrent_flags.share_mode)
+
+
+# --- 0.6.3 ---
+
+def test_ut_resumed_during_check_is_not_paused_afterwards(make_engine, tmp_path, payload):
+    pl = places(tmp_path / "progs")
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut(payload.parent / NAME, started=0)},
+             {f"{NAME}.torrent": payload.torrent})
+    e = make_engine()
+    tid = e.import_entry(_entry(pl, "utorrent"), None)
+    e.resume([tid])  # человек нажал «Продолжить», пока идёт проверка
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    for _ in range(10):
+        e.poll()
+    assert _view(e, tid).state == "seeding"
+
+
+def test_ut_paused_during_check_stays_paused_and_resumes(make_engine, tmp_path, payload):
+    pl = places(tmp_path / "progs")
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut(payload.parent / NAME, started=0)},
+             {f"{NAME}.torrent": payload.torrent})
+    e = make_engine()
+    tid = e.import_entry(_entry(pl, "utorrent"), None)
+    e.pause([tid])
+    e.resume([tid])
+    e.pause([tid])
+    wait_until(lambda: _view(e, tid).state == "paused", e)
+    e.resume([tid])
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    for _ in range(10):
+        e.poll()
+    assert _view(e, tid).state == "seeding"
+
+
+def test_qbt_magnet_respects_separate_folder_choice(make_engine, tmp_path, payload):
+    seed = make_engine("seed")
+    seed.add_torrent_file(payload.torrent, str(payload.parent))
+    pl = places(tmp_path / "progs")
+    write_qbt(pl, payload, resume_of(payload, str(tmp_path / "dl")), torrent_file=False)
+    leech = make_engine("leech")
+    tid = leech.import_entry(_entry(pl), None, subfolder=False)
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: any(isinstance(ev, TorrentFinished) for ev in events), leech, seed,
+               events=events, timeout=60)
+    assert (tmp_path / "dl" / "серия 1.bin").read_bytes() == payload.file1_bytes

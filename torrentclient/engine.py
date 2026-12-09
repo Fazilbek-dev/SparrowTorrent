@@ -938,7 +938,7 @@ class Engine:
     def add_magnet(self, uri: str, save_path: str, start: bool = True,
                    subfolder: bool = True, priority: Priority = "normal",
                    category: str | None = None, target_dir: str | None = None,
-                   incomplete: bool = False) -> str:
+                   incomplete: bool = False, fallback_dir: str | None = None) -> str:
         """Выбор `subfolder` запоминается в meta.json и применяется, когда придут сведения."""
         atp = lt.parse_magnet_uri(uri)
         private = SHARE_MARK in uri
@@ -958,7 +958,11 @@ class Engine:
                         | ({"magnet_files": chosen} if chosen else {})
                         | ({"private_share": True, "share_peers": share_peers}
                            if private else {})
-                        | _order_meta(category, target_dir, incomplete))
+                        | _order_meta(category, target_dir, incomplete)
+                        # «Определится сама» во временной папке: куда, если категория не
+                        # найдётся (0.6.3) — папка окна добавления.
+                        | ({"fallback_dir": fallback_dir}
+                           if fallback_dir and category == "auto" and incomplete else {}))
         if not subfolder:
             self._names_before[tid] = (save_path, before)
         return tid
@@ -980,7 +984,7 @@ class Engine:
 
     # --- перенос из других программ (0.6.2) ---
 
-    def import_entry(self, entry, category: str | None) -> str:
+    def import_entry(self, entry, category: str | None, subfolder: bool = True) -> str:
         """Торрент из qBittorrent / uTorrent / BitTorrent (`importers.ImportEntry`). Файлы не
         двигаются. qBittorrent — по его данным возобновления, без перепроверки; uTorrent —
         как .torrent в его папку, libtorrent проверяет файлы. «Раздавать до…» считается с
@@ -1025,7 +1029,8 @@ class Engine:
                     trackers = list(lt.read_resume_data(entry.resume).trackers)
                 except RuntimeError:
                     trackers = []
-            tid = self.add_magnet(entry.magnet, entry.save_path, start, category=category)
+            tid = self.add_magnet(entry.magnet, entry.save_path, start, subfolder,
+                                  category=category)
             for url in trackers:
                 self._handles[tid].add_tracker({"url": url})
             self._meta_update(tid, imported_from=entry.program, seed_from=[0, 0])
@@ -1294,6 +1299,22 @@ class Engine:
         self._move_dest[tid] = path
         h.move_storage(path, lt.move_flags_t.fail_if_exist)
 
+    def can_move_to_target(self, tid: str) -> bool:
+        """Готовый торрент всё ещё во временной папке (перенос не удался): можно повторить
+        «Перенести в папку назначения» (0.6.3)."""
+        h = self._handles.get(tid)
+        m = self._meta.get(tid, {})
+        if h is None or self.is_own_share(tid) or tid in self._moving:
+            return False
+        if not (m.get("incomplete") and m.get("target_dir")):
+            return False
+        st = h.status()
+        return st.has_metadata and st.progress >= 1.0 and st.state not in _CHECKING
+
+    def move_to_target(self, tid: str) -> None:
+        if self.can_move_to_target(tid):
+            self.move(tid, self._meta[tid]["target_dir"])
+
     def _moved(self, tid: str, a) -> list[Event]:
         self._moving.discard(tid)
         dest = self._move_dest.pop(tid, None)
@@ -1352,6 +1373,12 @@ class Engine:
             self._save_meta()
         target = self._meta.get(tid, {}).get("target_dir")
         if target and self._meta[tid].get("incomplete"):
+            h = self._handles.get(tid)
+            st = h.status() if h is not None else None
+            # У magnet-ссылки до сведений все файлы «пропущены», и libtorrent зовёт это
+            # «готово»: переносить нечего, файлы ещё не скачаны.
+            if st is None or not st.has_metadata or st.total_wanted <= 0                     or st.total_wanted_done < st.total_wanted:
+                return
             self.move(tid, target)
 
     def _apply_auto_category(self, tid: str) -> None:
@@ -1363,11 +1390,14 @@ class Engine:
             return
         files = [(f.path, f.size) for f in self.files(tid)]
         cid = categories.suggest(files, categories.of(self._settings))
+        fallback = m.pop("fallback_dir", None)
         if cid is None:
             m.pop("category", None)
         else:
             m["category"] = cid
         dest = self._category_dir(cid)
+        if dest is None and m.get("incomplete") and not m.get("target_dir") and fallback:
+            m["target_dir"] = fallback
         if dest is not None and not m.get("target_dir"):
             if m.get("incomplete"):
                 m["target_dir"] = dest
@@ -1507,9 +1537,7 @@ class Engine:
                     and self._meta.get(tid, {}).get("check_then_pause")):
                 # Перенесённый остановленным (0.6.2): файлы проверены — на паузу, как был.
                 a.handle.unset_flags(lt.torrent_flags.upload_mode)
-                self.pause([tid])
-                self._meta[tid].pop("check_then_pause", None)
-                self._save_meta()
+                self.pause([tid])  # снимает и признак check_then_pause
                 if a.state == lt.torrent_status.downloading:
                     # Продолжат позже — состояние libtorrent уже не сменится: без этого не было
                     # бы «Скачано» (уведомление, пометка «из интернета», перенос).
@@ -1891,12 +1919,27 @@ class Engine:
         # Поставил на паузу человек: пауза из-за VPN больше не числится, и возвращение VPN этот
         # торрент не продолжит (set_vpn_addresses ставит признак уже после своей паузы).
         self._clear_vpn_paused(tids)
+        self._drop_check_then_pause(tids)
         # Без снятия auto_managed очередь сессии сама возобновила бы торрент.
         for h in self._each(tids):
             h.unset_flags(lt.torrent_flags.auto_managed)
             h.pause()
         for tid in tids:
             self._set_waiting(tid, "")
+
+    def _drop_check_then_pause(self, tids: list[str]) -> None:
+        """Человек сам поставил на паузу или продолжил перенесённый торрент, пока тот
+        проверялся (0.6.3): решение человека главнее — после проверки пауза не ставится."""
+        dropped = False
+        for tid in tids:
+            m = self._meta.get(tid)
+            if m is not None and m.pop("check_then_pause", None) is not None:
+                dropped = True
+                h = self._handles.get(tid)
+                if h is not None:
+                    h.unset_flags(lt.torrent_flags.upload_mode)
+        if dropped:
+            self._save_meta()
 
     def _clear_vpn_paused(self, tids: list[str]) -> None:
         cleared = False
@@ -1912,6 +1955,7 @@ class Engine:
     def resume(self, tids: list[str]) -> None:
         # Продолжил человек или вернулся VPN: пауза из-за VPN больше не числится.
         self._clear_vpn_paused(tids)
+        self._drop_check_then_pause(tids)
         # Раздача, остановленная правилом «Раздавать до…», дальше идёт без ограничения.
         changed = False
         for tid in tids:

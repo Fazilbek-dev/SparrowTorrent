@@ -245,6 +245,12 @@ class DemoEngine:
     def imported_from(self, tid: str) -> str | None:
         return None
 
+    def can_move_to_target(self, tid: str) -> bool:
+        return False
+
+    def move_to_target(self, tid: str) -> None:
+        pass
+
     def share_link(self, tid: str, addresses: list[str]) -> str:
         return ""
 

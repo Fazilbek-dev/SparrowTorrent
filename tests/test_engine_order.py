@@ -188,3 +188,86 @@ def test_deleted_category_means_no_category(make_engine, tmp_path, payload):
     e.apply_settings(Settings(categories=_cats(tmp_path)[1:]))
     assert e.category(tid) is None
     wait_until(lambda: _view(e, tid).category is None, e)
+
+
+# --- 0.6.3 ---
+
+def test_magnet_auto_without_category_leaves_temp_folder(make_engine, tmp_path, payload):
+    """«Определится сама» во временной папке, категория не нашлась — туда, куда указывало окно."""
+    seed = _seed(make_engine, payload)
+    only_video = [{"id": "video", "name": "Фильмы", "path": str(tmp_path / "Фильмы"),
+                   "kind": "video"}]
+    leech = make_engine("leech", Settings(categories=only_video))
+    fallback = tmp_path / "Загрузки"
+    tid = leech.add_magnet(_magnet(payload.torrent), str(tmp_path / "incomplete"),
+                           category="auto", incomplete=True, fallback_dir=str(fallback))
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: any(isinstance(ev, StorageMoved) for ev in events), seed, leech,
+               events=events, timeout=60)
+    assert any(isinstance(ev, TorrentFinished) for ev in events)  # переезд — после докачки
+    assert leech.category(tid) is None
+    assert (fallback / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+def test_magnet_auto_with_category_ignores_fallback(make_engine, tmp_path):
+    payload = make_payload(tmp_path / "p", file_names=("film.mkv", "cover.jpg"))
+    seed = _seed(make_engine, payload)
+    leech = make_engine("leech", Settings(categories=_cats(tmp_path)))
+    tid = leech.add_magnet(_magnet(payload.torrent), str(tmp_path / "incomplete"),
+                           category="auto", incomplete=True,
+                           fallback_dir=str(tmp_path / "Загрузки"))
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: any(isinstance(ev, StorageMoved) for ev in events), seed, leech,
+               events=events, timeout=60)
+    assert (tmp_path / "Фильмы" / "Сериал S01" / "film.mkv").exists()
+    assert not (tmp_path / "Загрузки").exists()
+
+
+def test_move_to_target_on_request(make_engine, tmp_path, payload):
+    blocker = tmp_path / "target"
+    blocker.write_bytes(b"not a folder")
+    e = make_engine()
+    events = []
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent), target_dir=str(blocker),
+                             incomplete=True)
+    wait_until(lambda: any(isinstance(ev, StorageMoveFailed) for ev in events), e,
+               events=events)
+    wait_until(lambda: e.can_move_to_target(tid), e)
+    blocker.unlink()
+    e.move_to_target(tid)
+    assert not e.can_move_to_target(tid)  # уже переносится
+    wait_until(lambda: any(isinstance(ev, StorageMoved) for ev in events), e, events=events)
+    assert (blocker / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+    assert not e.can_move_to_target(tid)
+
+
+def test_move_to_target_not_for_unfinished_or_plain(make_engine, tmp_path, payload):
+    e = make_engine()
+    unfinished = e.add_torrent_file(payload.torrent, str(tmp_path / "empty"),
+                                    target_dir=str(tmp_path / "t"), incomplete=True)
+    other = make_payload(tmp_path / "o", "Другой")
+    plain = e.add_torrent_file(other.torrent, str(other.parent))
+    wait_until(lambda: _view(e, plain).state == "seeding", e)
+    assert not e.can_move_to_target(unfinished)
+    assert not e.can_move_to_target(plain)
+    assert not e.can_move_to_target("0" * 40)
+
+
+
+def test_magnet_in_temp_folder_moves_only_after_download(make_engine, tmp_path, payload):
+    """Пока сведений нет, все файлы magnet-ссылки «пропущены», и libtorrent считает торрент
+    готовым: переносить по этому нельзя — файлы ещё не скачаны (ошибка 0.6.1)."""
+    seed = _seed(make_engine, payload)
+    leech = make_engine("leech")
+    target = tmp_path / "Готовое"
+    tid = leech.add_magnet(_magnet(payload.torrent), str(tmp_path / "incomplete"),
+                           target_dir=str(target), incomplete=True)
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: any(isinstance(ev, StorageMoved) for ev in events), seed, leech,
+               events=events, timeout=60)
+    kinds = [type(ev).__name__ for ev in events]
+    assert kinds.index("TorrentFinished") < kinds.index("StorageMoved")
+    assert (target / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
