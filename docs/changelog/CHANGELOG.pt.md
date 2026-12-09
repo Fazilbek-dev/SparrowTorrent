@@ -1,5 +1,15 @@
 # Registro de alterações
 
+## 0.6.4
+
+Os últimos detalhes pendentes depois da 0.6.1–0.6.3.
+
+- A pasta monitorada só pega um .torrent depois que ele foi totalmente copiado, em vez de marcar como danificado um arquivo copiado pela metade. Ela pode ser a mesma pasta dos seus downloads: um .torrent salvo pelo navegador é adicionado sozinho, mas um .torrent dentro dos seus próprios downloads não. Se a pasta for desconectada, isso vai para o registro. A configuração se chama “Adicionar arquivos .torrent de uma pasta”.
+- Os nomes padrão das categorias seguem o idioma, e as pastas delas não mudam mais: depois de trocar o idioma, “Filmes” leva à mesma pasta de antes. As categorias que você renomeou continuam como estão.
+- A dica depois de uma movimentação que falhou diz como repetir nesse caso: pelo item de menu “Mover para a pasta de destino” ou escolhendo a categoria mais uma vez.
+- Na janela de importação, “Verificar novamente” não desmarca mais as suas caixas.
+- Um torrent iniciado à força no uTorrent chega em execução. Um torrent incompleto do qBittorrent com gerenciamento automático sabe para onde ir quando terminar.
+
 ## 0.6.3
 
 Acabamento depois de 0.6.1 e 0.6.2: mensagens claras e pequenas correções.

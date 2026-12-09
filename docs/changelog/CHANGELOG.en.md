@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.4
+
+Leftover small things after 0.6.1–0.6.3.
+
+- The watched folder takes a .torrent only once it has been fully copied instead of marking a half-copied file as damaged. It can be the same folder as your downloads: a .torrent saved by the browser is added by itself, while a .torrent inside your own downloads isn't. If the folder is disconnected, that goes to the log.
+- Default category names follow the language, and their folders no longer change: after switching the language “Movies” leads to the same folder as before. Categories you renamed stay as they are.
+- The hint after a failed move says how to retry in that case: with “Move to destination folder” in the menu or by choosing the category again.
+- In the bring-in window, “Check again” no longer resets your ticks.
+- A torrent force-started in uTorrent comes over running. An unfinished auto-managed torrent from qBittorrent knows where to move once it finishes.
+
 ## 0.6.3
 
 Polish after 0.6.1 and 0.6.2: clear messages and small fixes.

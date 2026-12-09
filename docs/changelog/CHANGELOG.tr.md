@@ -1,5 +1,15 @@
 # Değişiklik günlüğü
 
+## 0.6.4
+
+0.6.1–0.6.3 sonrasında kalan küçük işler.
+
+- İzlenen klasör, yarım kopyalanmış bir dosyayı bozuk diye işaretlemek yerine bir .torrent dosyasını yalnızca tamamen kopyalandığında alır. İndirmelerinizle aynı klasör olabilir: tarayıcının kaydettiği .torrent kendiliğinden eklenir, kendi indirmelerinizin içindeki .torrent ise eklenmez. Klasörün bağlantısı kesilmişse bu günlüğe yazılır. Ayarın adı “Bir klasörden .torrent dosyalarını ekle”.
+- Kategorilerin varsayılan adları dile uyar, klasörleri ise artık değişmez: dili değiştirdikten sonra “Filmler” eskisiyle aynı klasöre götürür. Kendi yeniden adlandırdığınız kategoriler olduğu gibi kalır.
+- Başarısız bir taşımadan sonraki ipucu, o duruma uygun yeniden deneme yolunu söyler: menüdeki “Hedef klasöre taşı” öğesi veya kategoriyi bir kez daha seçmek.
+- Aktarma penceresinde “Yeniden denetle” artık işaretlerinizi sıfırlamaz.
+- uTorrent’te zorla başlatılmış bir torrent çalışır durumda taşınır. qBittorrent’teki otomatik yönetimli, bitmemiş bir torrent, bittikten sonra nereye taşınacağını bilir.
+
 ## 0.6.3
 
 0.6.1 ve 0.6.2 sonrası cilalama: anlaşılır iletiler ve küçük düzeltmeler.

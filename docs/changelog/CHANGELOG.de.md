@@ -1,5 +1,15 @@
 # Änderungsprotokoll
 
+## 0.6.4
+
+Die letzten Kleinigkeiten nach 0.6.1–0.6.3.
+
+- Der überwachte Ordner nimmt eine .torrent-Datei erst, wenn sie vollständig kopiert ist, und meldet eine halb kopierte Datei nicht mehr als beschädigt. Er kann derselbe Ordner wie Ihre Downloads sein: Eine vom Browser gespeicherte .torrent-Datei wird von selbst hinzugefügt, eine .torrent-Datei in Ihren eigenen Downloads dagegen nicht. Wird der Ordner getrennt, steht das im Protokoll. Die Einstellung heißt „.torrent-Dateien aus einem Ordner hinzufügen“.
+- Die Standardnamen der Kategorien folgen der Sprache, ihre Ordner ändern sich aber nicht mehr: Nach einem Sprachwechsel führt „Filme“ in denselben Ordner wie zuvor. Kategorien, die Sie selbst umbenannt haben, bleiben, wie sie sind.
+- Der Hinweis nach einem fehlgeschlagenen Verschieben sagt, wie Sie es im jeweiligen Fall wiederholen: über den Menüpunkt „In den Zielordner verschieben“ oder indem Sie die Kategorie noch einmal auswählen.
+- Im Übernahmefenster setzt „Erneut prüfen“ Ihre Häkchen nicht mehr zurück.
+- Ein in uTorrent erzwungen gestarteter Torrent kommt laufend herüber. Ein unfertiger, automatisch verwalteter Torrent aus qBittorrent weiß, wohin er nach dem Fertigladen verschoben werden soll.
+
 ## 0.6.3
 
 Feinschliff nach 0.6.1 und 0.6.2: verständliche Meldungen und kleine Korrekturen.

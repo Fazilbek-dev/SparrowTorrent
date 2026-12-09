@@ -1,5 +1,15 @@
 # Journal des modifications
 
+## 0.6.4
+
+Les dernières petites choses après 0.6.1–0.6.3.
+
+- Le dossier surveillé ne prend un .torrent qu’une fois celui-ci entièrement copié, au lieu de signaler comme endommagé un fichier à moitié copié. Ce peut être le même dossier que vos téléchargements : un .torrent enregistré par le navigateur est ajouté tout seul, mais pas un .torrent situé dans vos propres téléchargements. Si le dossier est déconnecté, cela est consigné dans le journal. Le réglage s’appelle « Ajouter les fichiers .torrent d’un dossier ».
+- Les noms par défaut des catégories suivent la langue, et leurs dossiers ne changent plus : après un changement de langue, « Films » mène au même dossier qu’avant. Les catégories que vous avez renommées restent telles quelles.
+- L’indication après un déplacement raté explique comment réessayer dans ce cas précis : avec l’élément de menu « Déplacer vers le dossier de destination » ou en choisissant à nouveau la catégorie.
+- Dans la fenêtre d’importation, « Vérifier à nouveau » ne décoche plus vos cases.
+- Un torrent démarré de force dans uTorrent arrive en cours d’exécution. Un torrent inachevé de qBittorrent en gestion automatique sait où se déplacer une fois terminé.
+
 ## 0.6.3
 
 Finitions après 0.6.1 et 0.6.2 : des messages clairs et de petites corrections.

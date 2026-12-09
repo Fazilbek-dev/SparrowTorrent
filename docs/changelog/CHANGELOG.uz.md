@@ -1,5 +1,15 @@
 # O‘zgarishlar jurnali
 
+## 0.6.4
+
+0.6.1–0.6.3 dan keyin qolgan mayda ishlar.
+
+- Kuzatiladigan jild .torrent faylni yarim ko‘chirilgan faylni buzuq deb belgilash o‘rniga, u to‘liq ko‘chirib bo‘lingandagina oladi. U yuklamalaringiz jildi bilan bir xil bo‘lishi mumkin: brauzer saqlagan .torrent o‘zi qo‘shiladi, o‘z yuklamalaringiz ichidagi .torrent esa qo‘shilmaydi. Jild uzib qo‘yilgan bo‘lsa, bu jurnalga yoziladi. Sozlama “Jilddan .torrent fayllarini qo‘shish” deb ataladi.
+- Toifalarning standart nomlari tilga qarab o‘zgaradi, jildlari esa endi o‘zgarmaydi: tilni almashtirgandan keyin ham “Filmlar” avvalgi jildga olib boradi. O‘zingiz nomini o‘zgartirgan toifalar o‘z holicha qoladi.
+- Ko‘chirish bajarilmagandan keyingi maslahat aynan shu holatda qanday qayta urinishni aytadi: menyudagi “Maqsad jildiga ko‘chirish” bandi orqali yoki toifani yana bir marta tanlab.
+- Ko‘chirib olish oynasida “Qayta tekshirish” endi belgilaringizni olib tashlamaydi.
+- uTorrent’da majburan ishga tushirilgan torrent ishlab turgan holda ko‘chadi. qBittorrent’dagi avtomatik boshqariladigan tugallanmagan torrent tugagach qayerga ko‘chishini biladi.
+
 ## 0.6.3
 
 0.6.1 va 0.6.2 dan keyingi sayqal: tushunarli xabarlar va mayda tuzatishlar.

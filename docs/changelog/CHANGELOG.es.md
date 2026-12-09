@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.6.4
+
+Los últimos detalles pendientes tras 0.6.1–0.6.3.
+
+- La carpeta vigilada toma un .torrent solo cuando ya se ha copiado por completo, en lugar de marcar como dañado un archivo a medio copiar. Puede ser la misma carpeta que la de tus descargas: un .torrent guardado por el navegador se añade solo, pero uno dentro de tus propias descargas no. Si la carpeta se desconecta, queda constancia en el registro. El ajuste se llama “Añadir archivos .torrent desde una carpeta”.
+- Los nombres predeterminados de las categorías siguen al idioma, y sus carpetas ya no cambian: tras cambiar el idioma, “Películas” lleva a la misma carpeta que antes. Las categorías que has renombrado se quedan como están.
+- La sugerencia tras un movimiento fallido dice cómo repetirlo en ese caso concreto: con la opción “Mover a la carpeta de destino” del menú o eligiendo la categoría otra vez.
+- En la ventana de importación, “Comprobar de nuevo” ya no borra tus casillas marcadas.
+- Un torrent iniciado a la fuerza en uTorrent llega en ejecución. Un torrent sin terminar de qBittorrent con gestión automática sabe adónde moverse cuando termine.
+
 ## 0.6.3
 
 Pulido tras 0.6.1 y 0.6.2: mensajes claros y pequeñas correcciones.
