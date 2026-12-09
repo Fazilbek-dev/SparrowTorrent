@@ -107,6 +107,10 @@ class TorrentActions(QObject):
         menu.addMenu(self._priority_menu(menu, tids))
         menu.addMenu(self._seed_menu(menu, tids))
         menu.addMenu(self._category_menu(menu, tids))
+        # Перенос из временной папки не удался (0.6.3): повторить.
+        if tids and all(e.can_move_to_target(tid) for tid in tids):
+            menu.addAction(menu_label("move_to_target")).triggered.connect(
+                lambda: [e.move_to_target(tid) for tid in tids])
         self._add_watch_items(menu, tids)
         menu.addAction(action_label("folder")).triggered.connect(
             lambda: self.open_folder(tids[0]))

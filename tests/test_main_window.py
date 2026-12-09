@@ -508,6 +508,7 @@ def test_add_file_request_uses_dialog_and_remembers_folder(qtbot, window, engine
         dlg.file_items()[1].setCheckState(0, Qt.CheckState.Unchecked)
         dlg.start_check.setChecked(False)
         dlg.dir_edit.setText(str(chosen))
+        dlg.dir_edit.textEdited.emit(str(chosen))  # как при вводе руками
         return QDialog.DialogCode.Accepted
 
     dialogs.answer = answer
@@ -2146,7 +2147,7 @@ def test_import_failures_are_counted(window, engine, tmp_path, payload, messages
     pl = _qbt_places(tmp_path, payload)
     entries = [e for f in find(pl, describe_torrent) for e in f.entries]
 
-    def boom(entry, category):
+    def boom(entry, category, subfolder=True):
         raise RuntimeError("bad resume")
 
     monkeypatch.setattr(engine, "import_entry", boom)
@@ -2279,3 +2280,68 @@ def test_offer_import_survives_broken_search(sync_background, window, monkeypatc
     window.offer_import()
     assert asked == []
     assert window._storage.load_settings().import_offered
+
+
+# --- 0.6.3: папка окна добавления, перенос в папку назначения ---
+
+def test_category_folder_is_not_remembered(window, engine, payload, tmp_path, dialogs, messages):
+    window._settings.last_save_dir = ""
+    window.handle_requests([AddRequest("file", payload.torrent)])
+    [dlg] = dialogs
+    assert dlg.category_combo.currentData() == "other"  # подсказана «Разное»
+    assert window._settings.last_save_dir == ""
+
+
+def test_no_category_folder_is_remembered(window, engine, payload, tmp_path, dialogs, messages):
+    window._settings.last_save_dir = ""
+
+    def answer(dlg):
+        dlg.category_combo.setCurrentIndex(dlg.category_combo.findData(None))
+        return QDialog.DialogCode.Accepted
+
+    dialogs.answer = answer
+    window.handle_requests([AddRequest("file", payload.torrent)])
+    assert window._settings.last_save_dir == str(tmp_path / "Загрузки")
+
+
+def test_magnet_auto_passes_dialog_folder_as_fallback(window, engine, tmp_path, dialogs,
+                                                      monkeypatch):
+    window._settings.incomplete_dir = str(tmp_path / "temp")
+    calls = []
+    real = engine.add_magnet
+
+    def spy(*args, **kwargs):
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "add_magnet", spy)
+    window.handle_requests([AddRequest("magnet", "magnet:?xt=urn:btih:" + "12" * 20)])
+    [kw] = calls
+    assert kw["category"] == "auto"
+    assert kw["fallback_dir"] == dialogs[0].dir_edit.text()
+
+
+def test_move_to_target_menu_item(window, engine, payload, monkeypatch):
+    tid = engine.add_torrent_file(payload.torrent, str(payload.parent), start=False)
+    assert "Перенести в папку назначения" not in [a.text() for a in _items(window.context_menu([tid]))]
+    moved = []
+    monkeypatch.setattr(engine, "can_move_to_target", lambda t: True)
+    monkeypatch.setattr(engine, "move_to_target", moved.append)
+    texts = [a.text() for a in _items(window.context_menu([tid]))]
+    assert texts[texts.index("Категория") + 1] == "Перенести в папку назначения"
+    _item(window.context_menu([tid]), "Перенести в папку назначения").trigger()
+    assert moved == [tid]
+
+
+def test_import_passes_separate_folder_choice(window, engine, tmp_path, payload, monkeypatch,
+                                              messages):
+    from torrentclient.importers import find
+    from torrentclient.engine import describe_torrent
+    pl = _qbt_places(tmp_path, payload)
+    entries = [e for f in find(pl, describe_torrent) for e in f.entries]
+    seen = []
+    monkeypatch.setattr(engine, "import_entry",
+                        lambda entry, category, subfolder=True: seen.append(subfolder) or "t")
+    window._settings.create_subfolder = False
+    window._import(entries)
+    assert seen == [False]

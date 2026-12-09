@@ -88,6 +88,7 @@ TEXTS: dict[str, str] = {
     "move.reason.no_access": "no access to the folder",
     "move.reason.not_found": "the folder wasn't found",
     "menu.category": "Category",
+    "menu.move_to_target": "Move to destination folder",
     "settings.section.categories": "Categories",
     "settings.incomplete": "While downloading, keep files in a folder",
     "settings.incomplete_hint": "When done, the app moves them to the category folder",

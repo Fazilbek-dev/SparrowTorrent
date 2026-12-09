@@ -1007,7 +1007,7 @@ class MainWindow(QMainWindow):
         added, failed, programs = 0, 0, []
         for entry, cid in zip(entries, ids):
             try:
-                self._engine.import_entry(entry, cid)
+                self._engine.import_entry(entry, cid, subfolder=s.create_subfolder)
             except AlreadyAddedError:
                 continue
             except (RuntimeError, OSError, ValueError, KeyError):
@@ -1367,7 +1367,9 @@ class MainWindow(QMainWindow):
                     req.value, save_dir, choice.start, choice.subfolder,
                     category=choice.category,
                     target_dir=choice.target_dir if choice.category == "auto" else target,
-                    incomplete=incomplete)
+                    incomplete=incomplete,
+                    # Категория не найдётся — по окончании туда, куда указывало окно (0.6.3).
+                    fallback_dir=choice.save_dir if choice.category == "auto" else None)
         except AlreadyAddedError as e:
             self.select_tid(e.tid)
             self._show_info(t("main.already_added"))
@@ -1377,7 +1379,10 @@ class MainWindow(QMainWindow):
             return None
         if choice.first:
             self._engine.move_to_top([tid])
-        s.last_save_dir = choice.save_dir
+        # Запоминается только папка, выбранная человеком: подставленная категорией — нет
+        # (иначе следующее окно предлагало бы её и для «Без категории», 0.6.3).
+        if choice.target_dir or choice.category is None:
+            s.last_save_dir = choice.save_dir
         s.create_subfolder = choice.subfolder
         try:
             self._storage.save_settings(s)

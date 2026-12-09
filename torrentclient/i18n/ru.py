@@ -92,6 +92,7 @@ TEXTS: dict[str, str] = {
     "move.reason.no_access": "нет доступа к папке",
     "move.reason.not_found": "папка не найдена",
     "menu.category": "Категория",
+    "menu.move_to_target": "Перенести в папку назначения",
     "settings.section.categories": "Категории",
     "settings.incomplete": "Пока качается — держать в папке",
     "settings.incomplete_hint": "Готовое программа сама перенесёт в папку категории",
