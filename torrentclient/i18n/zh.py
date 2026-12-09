@@ -214,6 +214,8 @@ TEXTS: dict[str, str] = {
     "link.reason.not_socks5": "这不是 SOCKS5 代理",
     "link.reason.cut_short": "下载中断了",
     "link.reason.bad_link": "链接不正确",
+    "link.reason.not_found": "找不到该网站——请检查网络连接",
+    "link.reason.certificate": "网站出示了不可信任的证书",
     "import.action": "从其他程序导入…",
     "import.title": "从其他程序导入种子",
     "import.nothing": "在这台电脑上没有找到 qBittorrent、uTorrent 或 BitTorrent",

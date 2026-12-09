@@ -271,3 +271,32 @@ def test_magnet_in_temp_folder_moves_only_after_download(make_engine, tmp_path, 
     kinds = [type(ev).__name__ for ev in events]
     assert kinds.index("TorrentFinished") < kinds.index("StorageMoved")
     assert (target / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+def test_destination_equal_to_temp_folder_needs_no_move(make_engine, tmp_path, payload):
+    e = make_engine()
+    tid = e.add_torrent_file(payload.torrent, str(payload.parent),
+                             target_dir=str(payload.parent), incomplete=True)
+    wait_until(lambda: _view(e, tid).state == "seeding", e)
+    for _ in range(10):
+        e.poll()
+    assert not e.can_move_to_target(tid)
+    m = e._meta.get(tid, {})
+    assert "target_dir" not in m and "incomplete" not in m
+
+
+def test_no_category_before_metadata_uses_dialog_folder(make_engine, tmp_path, payload):
+    """«Определится сама» во временной папке, человек до сведений выбрал «Без категории»:
+    готовое уезжает в папку окна добавления, а не остаётся во временной навсегда."""
+    seed = _seed(make_engine, payload)
+    leech = make_engine("leech", Settings(categories=_cats(tmp_path)))
+    fallback = tmp_path / "Загрузки"
+    tid = leech.add_magnet(_magnet(payload.torrent), str(tmp_path / "incomplete"),
+                           category="auto", incomplete=True, fallback_dir=str(fallback))
+    leech.set_category([tid], None)
+    leech.connect_peer(tid, "127.0.0.1", seed.listen_port())
+    events = []
+    wait_until(lambda: any(isinstance(ev, StorageMoved) for ev in events), seed, leech,
+               events=events, timeout=60)
+    assert leech.category(tid) is None
+    assert (fallback / "Сериал S01" / "серия 1.bin").read_bytes() == payload.file1_bytes

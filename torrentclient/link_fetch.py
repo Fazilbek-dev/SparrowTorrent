@@ -308,6 +308,19 @@ def _one(url: str, route: Route, abort: _Abort, limit: int) -> tuple[int, str | 
         conn.close()
 
 
+def _kind_of(e: Exception) -> str:
+    """Частые сбои, текст которых Windows-Python даёт по-английски, — свой вид (0.6.3)."""
+    if isinstance(e, socket.gaierror):
+        return "not_found"
+    if isinstance(e, ssl.SSLCertVerificationError):
+        return "certificate"
+    if isinstance(e, (http.client.RemoteDisconnected, http.client.IncompleteRead)):
+        return "cut_short"
+    if isinstance(e, UnicodeError):
+        return "bad_link"
+    return "network"
+
+
 def fetch(url: str, route: Route, *, timeout: float = TIMEOUT, limit: int = LIMIT,
           cancel: threading.Event | None = None) -> Fetched:
     """Скачивает .torrent по ссылке. Перенаправление на `magnet:?…` — `Fetched.magnet`.
@@ -323,7 +336,7 @@ def fetch(url: str, route: Route, *, timeout: float = TIMEOUT, limit: int = LIMI
             except (OSError, http.client.HTTPException, UnicodeError, ValueError) as e:
                 abort.check()
                 reason = getattr(e, "strerror", None) or str(e) or type(e).__name__
-                raise FetchError(reason) from e
+                raise FetchError(reason, _kind_of(e)) from e
             if status == 200:
                 if not body.startswith(b"d") or b"4:info" not in body:
                     raise NotTorrent("not a torrent")

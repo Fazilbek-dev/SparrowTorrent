@@ -399,6 +399,13 @@ def _state(st) -> State:
 _EXISTS = {("generic", 17), ("system", 80), ("system", 183)}
 
 
+def _all_wanted_done(st) -> bool:
+    """Скачано всё выбранное (и что-то выбрано). У magnet-ссылки до сведений все файлы
+    «пропущены», и libtorrent зовёт это «готово»: переносить нечего."""
+    return (st is not None and st.has_metadata and st.total_wanted > 0
+            and st.total_wanted_done >= st.total_wanted)
+
+
 def _move_error_kind(error) -> str:
     """Вид ошибки переноса для текста на языке программы (0.6.3)."""
     try:
@@ -748,7 +755,7 @@ class Engine:
         # Пауза из-за VPN осталась, а режим уже не VPN (программа закрылась между сохранением
         # настроек и их применением, файл правили): продолжить, иначе пауза навсегда.
         if settings.hide_mode != "vpn" and self.vpn_paused():
-            self.resume(self.vpn_paused())
+            self.resume(self.vpn_paused(), by_person=False)
 
     def _session_params(self, s: Settings):
         """Сохранённое состояние сессии (узлы DHT и т. п.), поверх — текущие настройки."""
@@ -874,7 +881,7 @@ class Engine:
             self._bind = None  # в режим VPN — до первого опроса подключения привязка к 127.0.0.1
         self._ses.apply_settings(self._pack(s))
         if was_vpn and s.hide_mode != "vpn":
-            self.resume(self.vpn_paused())
+            self.resume(self.vpn_paused(), by_person=False)
 
     # --- «Через VPN» ---
 
@@ -899,12 +906,12 @@ class Engine:
         self.port_mapped = None
         self._ses.apply_settings(self._pack(self._settings))
         if addresses:
-            self.resume(self.vpn_paused())
+            self.resume(self.vpn_paused(), by_person=False)
             return
         running = [tid for tid, h in self._handles.items()
                    if int(h.flags()) & _AUTO_MANAGED]
         if running:
-            self.pause(running)
+            self.pause(running, by_person=False)
             for tid in running:
                 self._meta.setdefault(tid, {})["vpn_paused"] = True
             self._save_meta()
@@ -1270,8 +1277,13 @@ class Engine:
             if tid not in self._handles:
                 continue
             m = self._meta.setdefault(tid, {})
+            fallback = m.pop("fallback_dir", None)
             if cid is None:
                 m.pop("category", None)
+                # «Определится сама» во временной папке, а человек выбрал «Без категории»:
+                # готовое — в папку окна добавления (итоговая проверка 0.6.3).
+                if fallback and m.get("incomplete") and not m.get("target_dir"):
+                    m["target_dir"] = fallback
             else:
                 m["category"] = cid
             if not move or dest is None or m.get("own_share"):
@@ -1309,7 +1321,8 @@ class Engine:
         if not (m.get("incomplete") and m.get("target_dir")):
             return False
         st = h.status()
-        return st.has_metadata and st.progress >= 1.0 and st.state not in _CHECKING
+        return (_all_wanted_done(st) and st.state not in _CHECKING
+                and not _same_folder(st.save_path, m["target_dir"]))
 
     def move_to_target(self, tid: str) -> None:
         if self.can_move_to_target(tid):
@@ -1375,9 +1388,16 @@ class Engine:
         if target and self._meta[tid].get("incomplete"):
             h = self._handles.get(tid)
             st = h.status() if h is not None else None
+            if st is not None and _same_folder(st.save_path, target):
+                # Папка назначения — та же временная: переносить нечего (итоговая проверка 0.6.3).
+                m = self._meta[tid]
+                m.pop("target_dir", None)
+                m.pop("incomplete", None)
+                self._save_meta()
+                return
             # У magnet-ссылки до сведений все файлы «пропущены», и libtorrent зовёт это
             # «готово»: переносить нечего, файлы ещё не скачаны.
-            if st is None or not st.has_metadata or st.total_wanted <= 0                     or st.total_wanted_done < st.total_wanted:
+            if not _all_wanted_done(st):
                 return
             self.move(tid, target)
 
@@ -1915,11 +1935,12 @@ class Engine:
     def _each(self, tids: list[str]):
         return [h for h in map(self._handles.get, tids) if h is not None]
 
-    def pause(self, tids: list[str]) -> None:
+    def pause(self, tids: list[str], by_person: bool = True) -> None:
         # Поставил на паузу человек: пауза из-за VPN больше не числится, и возвращение VPN этот
         # торрент не продолжит (set_vpn_addresses ставит признак уже после своей паузы).
         self._clear_vpn_paused(tids)
-        self._drop_check_then_pause(tids)
+        if by_person:
+            self._drop_check_then_pause(tids)
         # Без снятия auto_managed очередь сессии сама возобновила бы торрент.
         for h in self._each(tids):
             h.unset_flags(lt.torrent_flags.auto_managed)
@@ -1952,10 +1973,11 @@ class Engine:
         if cleared:
             self._save_meta()
 
-    def resume(self, tids: list[str]) -> None:
+    def resume(self, tids: list[str], by_person: bool = True) -> None:
         # Продолжил человек или вернулся VPN: пауза из-за VPN больше не числится.
         self._clear_vpn_paused(tids)
-        self._drop_check_then_pause(tids)
+        if by_person:
+            self._drop_check_then_pause(tids)
         # Раздача, остановленная правилом «Раздавать до…», дальше идёт без ограничения.
         changed = False
         for tid in tids:

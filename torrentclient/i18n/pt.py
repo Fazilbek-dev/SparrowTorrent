@@ -213,6 +213,8 @@ TEXTS: dict[str, str] = {
     "link.reason.not_socks5": "isto não é um proxy SOCKS5",
     "link.reason.cut_short": "o download foi interrompido",
     "link.reason.bad_link": "o link está errado",
+    "link.reason.not_found": "o site não foi encontrado — verifique a conexão com a internet",
+    "link.reason.certificate": "o site apresentou um certificado em que não se pode confiar",
     "import.action": "Trazer de outro programa…",
     "import.title": "Trazer torrents de outro programa",
     "import.nothing": "qBittorrent, uTorrent e BitTorrent não foram encontrados neste computador",

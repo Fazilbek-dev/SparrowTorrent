@@ -107,6 +107,7 @@ WATCH_MS = 5000  # папка-наблюдатель
 DUPLICATE_SECONDS = 10.0
 # Виды ошибок со своим текстом (0.6.3); остальное — текст ошибки как есть.
 _FETCH_REASONS = frozenset({"http", "too_big", "timeout", "redirects", "bad_redirect",
+                            "not_found", "certificate",
                             "proxy_unreachable", "proxy_login", "proxy_refused", "not_socks5",
                             "cut_short", "bad_link"})
 _MOVE_REASONS = frozenset({"exists", "disk_full", "no_access", "not_found"})
@@ -225,6 +226,7 @@ class MainWindow(QMainWindow):
         self._storage = storage
         # Где искать другие программы (0.6.2); тесты подменяют.
         self._import_places = importers.Places.default()
+        self._import_searching = False  # идёт поиск других программ (0.6.3)
         self._settings = settings
         self._theme = theme
         self.setWindowIcon(app_icon())
@@ -959,6 +961,21 @@ class MainWindow(QMainWindow):
         потоке окна, если `receiver` ещё жив."""
         run_in_background(self._find_other, receiver, done, name="other-programs")
 
+    def _search_other(self, done) -> None:
+        """Поиск для меню и первого запуска — по одному за раз: пока он идёт, пункт меню
+        недоступен, а повторный запрос ничего не начинает (итоговая проверка 0.6.3)."""
+        if self._import_searching:
+            return
+        self._import_searching = True
+        self.act_import.setEnabled(False)
+
+        def finished(found) -> None:
+            self._import_searching = False
+            self.act_import.setEnabled(True)
+            done(found)
+
+        self._find_other_async(self, finished)
+
     def _present_tids(self) -> set[str]:
         return {v.tid for v in self._engine.torrents()}
 
@@ -966,7 +983,7 @@ class MainWindow(QMainWindow):
         """Окно переноса; «Перенести» — выбранные торренты в Sparrow Torrent. Без готового
         списка — сначала поиск в фоне."""
         if found is None:
-            self._find_other_async(self, self._open_import_dialog)
+            self._search_other(self._open_import_dialog)
             return
         self._open_import_dialog(found)
 
@@ -1053,7 +1070,7 @@ class MainWindow(QMainWindow):
             self._storage.save_settings(s)
         except OSError:
             log.exception("Не удалось сохранить настройки")
-        self._find_other_async(self, self._offer_found)
+        self._search_other(self._offer_found)
 
     def _offer_found(self, found: list[importers.Found]) -> None:
         present = self._present_tids()

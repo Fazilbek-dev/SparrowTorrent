@@ -305,10 +305,10 @@ class DemoEngine:
             if tid in self._views:
                 self._views[tid] = replace(self._views[tid], **changes)
 
-    def pause(self, tids: list[str]) -> None:
+    def pause(self, tids: list[str], by_person: bool = True) -> None:
         self._set(tids, state="paused", down_rate=0, up_rate=0, eta=None)
 
-    def resume(self, tids: list[str]) -> None:
+    def resume(self, tids: list[str], by_person: bool = True) -> None:
         for tid in tids:
             v = self._views.get(tid)
             if v is not None and v.state == "paused":

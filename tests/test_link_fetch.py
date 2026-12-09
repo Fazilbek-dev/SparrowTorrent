@@ -303,3 +303,50 @@ def test_other_kinds():
     assert FetchCancelled("x").kind == "cancelled"
     assert NotTorrent("x").kind == "not_torrent"
     assert FetchError("x").kind == "network"
+
+
+# --- частые ошибки без текста Windows на языке системы (итоговая проверка 0.6.3) ---
+
+def _raising(exc):
+    def connect(*a, **k):
+        raise exc
+    return connect
+
+
+def test_site_not_found_kind(monkeypatch):
+    monkeypatch.setattr(link_fetch.socket, "create_connection",
+                        _raising(socket.gaierror(11001, "getaddrinfo failed")))
+    assert _kind(lambda: fetch("http://example.invalid/a.torrent", DIRECT))[0] == "not_found"
+
+
+def test_certificate_kind(monkeypatch):
+    import ssl
+    monkeypatch.setattr(link_fetch.socket, "create_connection",
+                        _raising(ssl.SSLCertVerificationError(1, "CERTIFICATE_VERIFY_FAILED")))
+    assert _kind(lambda: fetch("https://example.com/a.torrent", DIRECT))[0] == "certificate"
+
+
+def test_bad_host_name_kind(monkeypatch):
+    monkeypatch.setattr(link_fetch.socket, "create_connection",
+                        _raising(UnicodeError("label too long")))
+    assert _kind(lambda: fetch("http://example.com/a.torrent", DIRECT))[0] == "bad_link"
+
+
+class _HangUp(_Handler):
+    def do_GET(self):  # noqa: N802
+        self.server.requests.append((self.path, {}, ""))
+        self.close_connection = True
+        self.connection.shutdown(socket.SHUT_RDWR)
+
+
+def test_closed_without_answer_kind():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), _HangUp)
+    srv.daemon_threads = True
+    srv.requests = []
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        assert _kind(lambda: fetch(f"http://127.0.0.1:{srv.server_port}/a", DIRECT))[0] \
+            == "cut_short"
+    finally:
+        srv.shutdown()
+        srv.server_close()

@@ -218,6 +218,8 @@ TEXTS: dict[str, str] = {
     "link.reason.not_socks5": "SOCKS5 プロキシではありません",
     "link.reason.cut_short": "ダウンロードが途中で切れました",
     "link.reason.bad_link": "リンクが正しくありません",
+    "link.reason.not_found": "サイトが見つかりません。インターネット接続を確認してください",
+    "link.reason.certificate": "サイトが信頼できない証明書を提示しました",
     "import.action": "ほかのプログラムから取り込む…",
     "import.title": "ほかのプログラムからトレントを取り込む",
     "import.nothing": "このコンピューターに qBittorrent、uTorrent、BitTorrent が見つかりませんでした",

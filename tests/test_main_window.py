@@ -2345,3 +2345,27 @@ def test_import_passes_separate_folder_choice(window, engine, tmp_path, payload,
     window._settings.create_subfolder = False
     window._import(entries)
     assert seen == [False]
+
+
+def test_fetch_error_text_for_common_failures(window):
+    from torrentclient.link_fetch import FetchError
+    assert window._fetch_error_text(FetchError("getaddrinfo failed", "not_found")) == (
+        "Не удалось скачать торрент: сайт не найден — проверьте подключение к интернету")
+    assert window._fetch_error_text(FetchError("CERTIFICATE_VERIFY_FAILED", "certificate")) == (
+        "Не удалось скачать торрент: сайт показал сертификат, которому нельзя доверять")
+
+
+def test_import_search_runs_once_at_a_time(window, monkeypatch):
+    pending = []
+    monkeypatch.setattr(main_window, "run_in_background",
+                        lambda work, receiver, on_done, name="": pending.append(on_done))
+    opened = []
+    monkeypatch.setattr(window, "_open_import_dialog", opened.append)
+    window.act_import.trigger()
+    assert not window.act_import.isEnabled()
+    window.act_import.trigger()
+    window.offer_import()  # первый запуск, пока идёт поиск из меню
+    assert len(pending) == 1
+    pending[0]([])
+    assert window.act_import.isEnabled()
+    assert opened == [[]]

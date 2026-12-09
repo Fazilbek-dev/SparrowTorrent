@@ -376,3 +376,20 @@ def test_qbt_magnet_respects_separate_folder_choice(make_engine, tmp_path, paylo
     wait_until(lambda: any(isinstance(ev, TorrentFinished) for ev in events), leech, seed,
                events=events, timeout=60)
     assert (tmp_path / "dl" / "серия 1.bin").read_bytes() == payload.file1_bytes
+
+
+def test_vpn_blip_during_check_keeps_stopped_torrent_stopped(make_engine, tmp_path, payload):
+    """Пропал и вернулся VPN, пока перенесённый остановленным торрент проверялся: решение
+    «остановлен» не теряется — после проверки он на паузе (итоговая проверка 0.6.3)."""
+    pl = places(tmp_path / "progs")
+    write_ut(pl.utorrent, {f"{NAME}.torrent": _ut(payload.parent / NAME, started=0)},
+             {f"{NAME}.torrent": payload.torrent})
+    e = make_engine("data", Settings(hide_mode="vpn"))
+    e.set_vpn_addresses(["127.0.0.1"])
+    tid = e.import_entry(_entry(pl, "utorrent"), None)
+    e.set_vpn_addresses(None)
+    e.set_vpn_addresses(["127.0.0.1"])
+    wait_until(lambda: _view(e, tid).state == "paused" and _view(e, tid).progress == 1.0, e)
+    for _ in range(10):
+        e.poll()
+    assert _view(e, tid).state == "paused"

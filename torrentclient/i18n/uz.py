@@ -220,6 +220,8 @@ TEXTS: dict[str, str] = {
     "link.reason.not_socks5": "bu SOCKS5 proksi emas",
     "link.reason.cut_short": "yuklab olish uzilib qoldi",
     "link.reason.bad_link": "havola noto‘g‘ri",
+    "link.reason.not_found": "sayt topilmadi — internet ulanishini tekshiring",
+    "link.reason.certificate": "sayt ishonib bo‘lmaydigan sertifikat ko‘rsatdi",
     "import.action": "Boshqa dasturdan ko‘chirib olish…",
     "import.title": "Torrentlarni boshqa dasturdan ko‘chirib olish",
     "import.nothing": "Bu kompyuterda qBittorrent, uTorrent yoki BitTorrent topilmadi",
